@@ -1,0 +1,1 @@
+{"run": ["haxe", "tools/pack.hxml", "dist/check.zip"], "inputs": ["tools/**", "src/**", "run.hxml", "haxelib.json", "README.md", "LICENSE"]}

@@ -3,3 +3,4 @@ run.n
 reports/
 fixtures/*/reports/
 fixtures/*/out/
+dist/
