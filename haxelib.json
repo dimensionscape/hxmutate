@@ -1,0 +1,12 @@
+{
+  "name": "hxmutate",
+  "url": "",
+  "license": "MIT",
+  "tags": ["test", "testing", "mutation", "cross"],
+  "description": "Mutation testing for Haxe: finds the code your tests don't pin down.",
+  "version": "0.1.0",
+  "classPath": "src",
+  "releasenote": "First release: four type-safe mutators, --interp test builds, a report in Stryker's format.",
+  "contributors": [],
+  "dependencies": {}
+}

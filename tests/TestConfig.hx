@@ -1,0 +1,54 @@
+import hxmutate.Config;
+import hxmutate.Failure;
+import utest.Assert;
+
+class TestConfig extends utest.Test {
+	function fails(text:String):String {
+		try {
+			Config.parse(text);
+		} catch (f:Failure) {
+			return f.message;
+		}
+		return null;
+	}
+
+	function testDefaults() {
+		var s = Config.parse('{"hxml": "test.hxml"}');
+		Assert.equals("test.hxml", s.hxml);
+		Assert.same(["src/**/*.hx"], s.mutate);
+		Assert.equals(5000.0, s.timeoutMS);
+		Assert.equals(1.5, s.timeoutFactor);
+		Assert.isNull(s.breakAt);
+		Assert.equals("reports", s.reportDir);
+	}
+
+	function testEveryField() {
+		var s = Config.parse('{"hxml": "a.hxml", "mutate": ["lib/**/*.hx"], "timeoutMS": 100, "timeoutFactor": 2, "thresholds": {"break": 75}, "reportDir": "out/r/"}');
+		Assert.same(["lib/**/*.hx"], s.mutate);
+		Assert.equals(100.0, s.timeoutMS);
+		Assert.equals(2.0, s.timeoutFactor);
+		Assert.equals(75.0, s.breakAt);
+		Assert.equals("out/r", s.reportDir);
+	}
+
+	function testErrorsNameTheFileAndField() {
+		Assert.equals('hxmutate.json: field "hxml" is required', fails('{}'));
+		Assert.equals('hxmutate.json: unknown field "timeout"', fails('{"hxml": "t.hxml", "timeout": 1}'));
+		Assert.equals('hxmutate.json: unknown field "thresholds.high"', fails('{"hxml": "t.hxml", "thresholds": {"high": 80}}'));
+		Assert.equals('hxmutate.json: field "thresholds.break" must be a number from 0 to 100', fails('{"hxml": "t.hxml", "thresholds": {"break": 101}}'));
+		Assert.equals('hxmutate.json: field "timeoutMS" must be a number 0 or more', fails('{"hxml": "t.hxml", "timeoutMS": -1}'));
+		Assert.equals('hxmutate.json: field "timeoutMS" must be a number 0 or more', fails('{"hxml": "t.hxml", "timeoutMS": "5"}'));
+		Assert.equals('hxmutate.json: field "mutate" must be a list of glob patterns', fails('{"hxml": "t.hxml", "mutate": "src"}'));
+		Assert.equals('hxmutate.json: must be a JSON object', fails('[1]'));
+		Assert.stringContains('hxmutate.json: not valid JSON', fails('{"hxml": '));
+	}
+
+	function testLoad() {
+		try {
+			Config.load("fixtures/no-such-project");
+			Assert.fail("expected a Failure");
+		} catch (f:Failure) {
+			Assert.stringContains("hxmutate.json: not found", f.message);
+		}
+	}
+}
