@@ -25,6 +25,31 @@ class TestExec extends utest.Test {
 		}
 	}
 
+	function testAPathThatIsMissingIsAFailure() {
+		try {
+			Exec.run("bin/hxmutate-no-such-program", []);
+			Assert.fail("expected a Failure");
+		} catch (f:Failure) {
+			Assert.stringContains("can't start bin/hxmutate-no-such-program", f.message);
+		}
+	}
+
+	/** A program found on the PATH still starts, also when the PATH names a folder that isn't there first. **/
+	function testAProgramFoundOnThePathStarts() {
+		var saved = Sys.getEnv("PATH");
+		var sep = Sys.systemName() == "Windows" ? ";" : ":";
+		Sys.putEnv("PATH", "hxmutate-no-such-dir" + sep + saved);
+		try {
+			var r = Exec.run("haxe", ["--version"]);
+			Assert.equals(0, r.code);
+			Assert.isFalse(r.timedOut);
+		} catch (e:Dynamic) {
+			Sys.putEnv("PATH", saved);
+			throw e;
+		}
+		Sys.putEnv("PATH", saved);
+	}
+
 	/**
 		On Windows, `haxe` is often a `haxe.cmd` shim (lix, npm) and not a `haxe.exe`: the shell starts
 		it, and so must hxmutate. The PATH here holds only the shim's folder and the system folder, so

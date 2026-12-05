@@ -66,27 +66,73 @@ class Exec {
 	}
 
 	/**
-		The program to start for `cmd`. On Windows the process call finds only `.exe` files on the
-		PATH, but the shell also runs a `.cmd` or `.bat` (lix's and npm's `haxe` are these), so when
-		the first match on the PATH is one of those it is started through `cmd /c`, as the shell does.
-		A name with a folder in it, and a name the PATH doesn't hold, are started as they are.
+		The program to start for `cmd`, found the way the shell finds it, so a program that isn't
+		there is a Failure that names it on every OS (on Linux the process call would fork and the
+		child would just exit non-zero). A name with a folder in it is a path and must be a file; on
+		Windows `path.exe` is also tried, as the process call does. A bare name is looked up in each
+		folder of the PATH: on Windows with each program extension of PATHEXT, elsewhere as a plain
+		file. On Windows a `.cmd` or `.bat` is started through `cmd /c`, as the shell does, since the
+		process call starts only programs: lix's and npm's `haxe` are these.
 	**/
 	public static function command(cmd:String, args:Array<String>):Command {
-		var plain:Command = {program: cmd, args: args};
-		if (Sys.systemName() != "Windows" || cmd.indexOf("\\") >= 0 || cmd.indexOf("/") >= 0)
-			return plain;
+		var windows = Sys.systemName() == "Windows";
+		if (cmd.indexOf("\\") >= 0 || cmd.indexOf("/") >= 0) {
+			if (isFile(cmd) || (windows && isFile(cmd + ".exe")))
+				return {program: cmd, args: args};
+			throw notFound(cmd, "no such file");
+		}
+		var found = onPath(cmd, windows);
+		if (found == null)
+			throw notFound(cmd, "not on the PATH");
+		if (windows && endsWithAny(found.toLowerCase(), [".cmd", ".bat"]))
+			return {program: "cmd", args: ["/c", cmd].concat(args)};
+		return {program: cmd, args: args};
+	}
+
+	/** The file that `cmd` names in a folder of the PATH, or null. **/
+	static function onPath(cmd:String, windows:Bool):Null<String> {
 		var path = Sys.getEnv("PATH");
 		if (path == null)
-			return plain;
-		for (dir in path.split(";")) {
-			if (dir == "")
+			return null;
+		// A name that already ends in a program extension is looked up as it is.
+		var suffixes = [""];
+		if (windows && !endsWithAny(cmd.toLowerCase(), runnableSuffixes()))
+			suffixes = runnableSuffixes();
+		for (dir in path.split(windows ? ";" : ":")) {
+			if (dir == "" && windows)
 				continue;
-			if (FileSystem.exists(Path.join([dir, cmd + ".exe"])))
-				return plain;
-			for (ext in [".cmd", ".bat"])
-				if (FileSystem.exists(Path.join([dir, cmd + ext])))
-					return {program: "cmd", args: ["/c", cmd].concat(args)};
+			var where = dir == "" ? "." : dir;
+			for (suffix in suffixes) {
+				var file = Path.join([where, cmd + suffix]);
+				if (isFile(file))
+					return file;
+			}
 		}
-		return plain;
+		return null;
+	}
+
+	/** The PATHEXT extensions that name a program the process call or `cmd /c` can start. **/
+	static function runnableSuffixes():Array<String> {
+		var pathExt = Sys.getEnv("PATHEXT");
+		var suffixes = [];
+		for (ext in (pathExt == null ? ".COM;.EXE;.BAT;.CMD" : pathExt).split(";"))
+			if ([".com", ".exe", ".bat", ".cmd"].indexOf(ext.toLowerCase()) >= 0)
+				suffixes.push(ext);
+		return suffixes.length > 0 ? suffixes : [".COM", ".EXE", ".BAT", ".CMD"];
+	}
+
+	static function endsWithAny(name:String, suffixes:Array<String>):Bool {
+		for (suffix in suffixes)
+			if (StringTools.endsWith(name, suffix.toLowerCase()))
+				return true;
+		return false;
+	}
+
+	static function isFile(path:String):Bool {
+		return FileSystem.exists(path) && !FileSystem.isDirectory(path);
+	}
+
+	static function notFound(cmd:String, why:String):Failure {
+		return new Failure('can\'t start $cmd: $why');
 	}
 }

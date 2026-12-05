@@ -36,24 +36,54 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $failed = @()
           foreach ($file in Get-ChildItem -Path .checks -Filter *.json) {
             $spec = Get-Content -Raw -Path $file.FullName | ConvertFrom-Json
             $cmd = @($spec.run)
+            $rest = @($cmd | Select-Object -Skip 1)
             Write-Host "== $($file.Name): $($cmd -join ' ')"
-            & $cmd[0] @($cmd[1..($cmd.Length - 1)])
-            if ($LASTEXITCODE -ne 0) { throw "$($file.Name) failed with exit $LASTEXITCODE" }
+            $code = 0
+            try {
+              & $cmd[0] @rest
+              $code = $LASTEXITCODE
+            } catch {
+              Write-Host $_
+              $code = 1
+            }
+            if ($code -eq 0) {
+              Write-Host "PASS $($file.Name)"
+            } else {
+              Write-Host "FAIL $($file.Name) (exit $code)"
+              $failed += $file.Name
+            }
+          }
+          if ($failed.Count -gt 0) {
+            Write-Host "Failed checks: $($failed -join ', ')"
+            exit 1
           }
 
       - name: Run every check (Linux)
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          failed=()
           for file in .checks/*.json; do
             mapfile -t cmd < <(jq -r '.run[]' "$file")
             echo "== $file: ${cmd[*]}"
-            "${cmd[@]}"
+            rc=0
+            "${cmd[@]}" || rc=$?
+            if [ "$rc" -eq 0 ]; then
+              echo "PASS $file"
+            else
+              echo "FAIL $file (exit $rc)"
+              failed+=("$file")
+            fi
           done
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "Failed checks: ${failed[*]}"
+            exit 1
+          fi
 
       - name: Pack the zip
         run: haxe tools/pack.hxml dist/hxmutate-install.zip
