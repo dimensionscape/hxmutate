@@ -1,0 +1,70 @@
+name: ci
+
+# design.md section 9: on every push, Windows and Linux, Haxe 4.3.7, every check, then pack
+# and the install-from-zip check. The weekly Lime run is not here yet.
+#
+# The checks (.checks/*.json) run from the folder that holds them. If the mirror keeps this
+# folder at its root, `working-directory` below is `.`; if the export puts it elsewhere, change it.
+
+on:
+  push:
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: .
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Haxe 4.3.7
+        uses: krdlab/setup-haxe@v1.5.1
+        with:
+          haxe-version: 4.3.7
+
+      - name: Install utest 1.13.2
+        run: haxelib install utest 1.13.2 --always
+
+      - name: Run every check (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($file in Get-ChildItem -Path .checks -Filter *.json) {
+            $spec = Get-Content -Raw -Path $file.FullName | ConvertFrom-Json
+            $cmd = @($spec.run)
+            Write-Host "== $($file.Name): $($cmd -join ' ')"
+            & $cmd[0] @($cmd[1..($cmd.Length - 1)])
+            if ($LASTEXITCODE -ne 0) { throw "$($file.Name) failed with exit $LASTEXITCODE" }
+          }
+
+      - name: Run every check (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in .checks/*.json; do
+            mapfile -t cmd < <(jq -r '.run[]' "$file")
+            echo "== $file: ${cmd[*]}"
+            "${cmd[@]}"
+          done
+
+      - name: Pack the zip
+        run: haxe tools/pack.hxml dist/hxmutate-install.zip
+
+      - name: Upload the zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: hxmutate-zip-${{ matrix.os }}
+          path: dist/hxmutate-install.zip
+
+      # The install-from-zip check (.checks/install.json) already ran above. This step runs its
+      # program on its own, which packs its own zip and installs it into an empty local repository.
+      - name: Install from the zip (every OS)
+        run: haxe tests/install.hxml
