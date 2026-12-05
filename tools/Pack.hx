@@ -63,7 +63,8 @@ class Pack {
 			throw '$JSON: version "$version" is not the VERSION in $versionFile';
 
 		// The changelog's newest section is this version, with its date: "## 0.2.0 - 2026-12-04".
-		var changelog = File.getContent("CHANGELOG.md");
+		// The file is stored with CRLF: its \r is dropped, since on Linux `$` won't match before "\r".
+		var changelog = File.getContent("CHANGELOG.md").split("\r").join("");
 		var newest = new EReg("^## ([^\n]*)$", "m");
 		if (!newest.match(changelog) || !new EReg("^" + EReg.escape(version) + " - \\d{4}-\\d{2}-\\d{2}$", "").match(newest.matched(1)))
 			throw 'CHANGELOG.md: the newest section must be "## $version - YYYY-MM-DD"';
