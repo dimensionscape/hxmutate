@@ -1,0 +1,4 @@
+-cp tests
+-main install.Main
+-neko bin/install.n
+--cmd neko bin/install.n

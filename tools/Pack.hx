@@ -23,7 +23,7 @@ import sys.io.File;
 class Pack {
 	static inline var JSON = "haxelib.json";
 	static inline var RUNNER = "run.n";
-	static final docs = ["README.md", "LICENSE"];
+	static final docs = ["README.md", "LICENSE", "CHANGELOG.md"];
 
 	/** Folders that never ship: if the class path ever pulls one in, packing fails. **/
 	static final notShipped = ["tests/", "fixtures/", "tools/", "bin/", "dist/", "reports/", ".checks/", ".phasor/"];
@@ -50,6 +50,17 @@ class Pack {
 		for (d in docs)
 			if (!FileSystem.exists(d))
 				throw '$d is missing: it ships in the zip';
+
+		// No dependencies: a zip that asks haxelib for another library is refused.
+		var deps:Dynamic = Reflect.field(meta, "dependencies");
+		if (deps != null && Reflect.fields(deps).length > 0)
+			throw '$JSON: dependencies must be empty: hxmutate depends on no other library';
+		// The version haxelib.json names is the one hxmutate reports (Version.VERSION).
+		var versionFile = classPath + "/hxmutate/Version.hx";
+		var declared = FileSystem.exists(versionFile) ? File.getContent(versionFile) : "";
+		var declaredVersion = new EReg('VERSION = "([^"]*)"', "");
+		if (!declaredVersion.match(declared) || declaredVersion.matched(1) != version)
+			throw '$JSON: version "$version" is not the VERSION in $versionFile';
 
 		// Always rebuild the runner, so the zip can't carry a stale one.
 		if (FileSystem.exists(RUNNER))
