@@ -19,9 +19,10 @@ typedef Settings = {
 	// What to mutate
 	mutate:Array<String>,
 
-	// How long a run may take (D3: dryRunTimeoutMinutes)
+	// How long a run may take
 	timeoutMS:Float,
 	timeoutFactor:Float,
+	dryRunTimeoutMinutes:Float,
 
 	// What to do with the result
 	breakAt:Null<Float>,
@@ -41,6 +42,7 @@ class Config {
 		// timing
 		"timeoutMS",
 		"timeoutFactor",
+		"dryRunTimeoutMinutes",
 		// result
 		"thresholds",
 		"reportDir"
@@ -100,6 +102,9 @@ class Config {
 		var timeoutFactor = number(data, "timeoutFactor", 1.5, 0, null);
 		if (timeoutFactor == 0)
 			throw new Failure('$FILE: field "timeoutFactor" must be more than 0');
+		var dryRunTimeoutMinutes = number(data, "dryRunTimeoutMinutes", 5, 0, null);
+		if (dryRunTimeoutMinutes == 0)
+			throw new Failure('$FILE: field "dryRunTimeoutMinutes" must be more than 0');
 
 		// --- result
 		var breakAt:Null<Float> = null;
@@ -131,6 +136,7 @@ class Config {
 			// timing
 			timeoutMS: timeoutMS,
 			timeoutFactor: timeoutFactor,
+			dryRunTimeoutMinutes: dryRunTimeoutMinutes,
 			// result
 			breakAt: breakAt,
 			reportDir: reportDir

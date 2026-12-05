@@ -7,12 +7,17 @@ using StringTools;
 
 /**
 	The baseline: the tests run once with no mutant active, and must pass. The time they take is
-	what the timeout of each mutant is worked out from. Item D3 adds the limit on how long they may take.
+	what the timeout of each mutant is worked out from, and they may take no longer than
+	`dryRunTimeoutMinutes` (in `hxmutate.json`).
 **/
 class Baseline {
 	/** The seconds the baseline took. **/
-	public static function run(plan:PlanData):Float {
-		var baseline = Exec.run(plan.test.program, plan.test.args);
+	public static function run(plan:PlanData, dryRunTimeoutMinutes:Float):Float {
+		var baseline = Exec.run(plan.test.program, plan.test.args, dryRunTimeoutMinutes * 60);
+		if (baseline.timedOut) {
+			var unit = dryRunTimeoutMinutes == 1 ? "minute" : "minutes";
+			throw new Failure('the tests ran for more than ${dryRunTimeoutMinutes} $unit with no mutant active (dryRunTimeoutMinutes)');
+		}
 		if (baseline.code != 0)
 			throw new Failure('the tests fail with no mutant active; they must pass before mutation testing.\n' + tail(baseline.stdout + "\n" + baseline.stderr));
 		return baseline.seconds;

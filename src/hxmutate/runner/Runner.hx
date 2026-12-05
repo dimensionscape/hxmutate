@@ -58,7 +58,7 @@ class Runner {
 		var built = Build.run(plan, cfg);
 		if (built.mutants.length == 0)
 			throw new Failure(nothingToMutate(dir, cfg));
-		var baselineSeconds = Baseline.run(plan);
+		var baselineSeconds = Baseline.run(plan, cfg.dryRunTimeoutMinutes);
 		print(Mutants.announce(Mutants.toRun(built), baselineSeconds));
 		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print);
 

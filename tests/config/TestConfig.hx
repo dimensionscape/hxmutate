@@ -20,6 +20,7 @@ class TestConfig extends utest.Test {
 		Assert.same(["src/**/*.hx"], s.mutate);
 		Assert.equals(5000.0, s.timeoutMS);
 		Assert.equals(1.5, s.timeoutFactor);
+		Assert.equals(5.0, s.dryRunTimeoutMinutes);
 		Assert.isNull(s.breakAt);
 		Assert.equals("reports", s.reportDir);
 	}
@@ -31,10 +32,11 @@ class TestConfig extends utest.Test {
 	}
 
 	function testEveryField() {
-		var s = Config.parse('{"hxml": "a.hxml", "mutate": ["lib/**/*.hx"], "timeoutMS": 100, "timeoutFactor": 2, "thresholds": {"break": 75}, "reportDir": "out/r/"}');
+		var s = Config.parse('{"hxml": "a.hxml", "mutate": ["lib/**/*.hx"], "timeoutMS": 100, "timeoutFactor": 2, "dryRunTimeoutMinutes": 12.5, "thresholds": {"break": 75}, "reportDir": "out/r/"}');
 		Assert.same(["lib/**/*.hx"], s.mutate);
 		Assert.equals(100.0, s.timeoutMS);
 		Assert.equals(2.0, s.timeoutFactor);
+		Assert.equals(12.5, s.dryRunTimeoutMinutes);
 		Assert.equals(75.0, s.breakAt);
 		Assert.equals("out/r", s.reportDir);
 	}
@@ -46,6 +48,8 @@ class TestConfig extends utest.Test {
 		Assert.equals('hxmutate.json: field "thresholds.break" must be a number from 0 to 100', fails('{"hxml": "t.hxml", "thresholds": {"break": 101}}'));
 		Assert.equals('hxmutate.json: field "timeoutMS" must be a number 0 or more', fails('{"hxml": "t.hxml", "timeoutMS": -1}'));
 		Assert.equals('hxmutate.json: field "timeoutMS" must be a number 0 or more', fails('{"hxml": "t.hxml", "timeoutMS": "5"}'));
+		Assert.equals('hxmutate.json: field "dryRunTimeoutMinutes" must be a number 0 or more', fails('{"hxml": "t.hxml", "dryRunTimeoutMinutes": -1}'));
+		Assert.equals('hxmutate.json: field "dryRunTimeoutMinutes" must be more than 0', fails('{"hxml": "t.hxml", "dryRunTimeoutMinutes": 0}'));
 		Assert.equals('hxmutate.json: field "mutate" must be a list of glob patterns', fails('{"hxml": "t.hxml", "mutate": "src"}'));
 		Assert.equals('hxmutate.json: must be a JSON object', fails('[1]'));
 		Assert.stringContains('hxmutate.json: not valid JSON', fails('{"hxml": '));
