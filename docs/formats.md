@@ -69,8 +69,21 @@ The names are constants in `rt/Env.hx`; the runner uses them from there. A new v
 
 ## The compiler's errors (built)
 
-The runner reads the compiler's output for lines `hxmutate-mutant[KEY]:LINE: ... : MESSAGE` and takes the first message per key. The format of an error line depends on the hxml (`-D message.reporting=pretty` changes it): that is a known gap C1 closes.
+`runner/CompilerErrors.hx` turns the compiler's output into errors: `{key, at, trace, message}` (`CompilerErrors.parse`). The same errors come out of `classic` (`FILE:LINE: characters A-B : MESSAGE`), `indent` (the same, with the lines that follow an error indented) and `pretty` (`[ERROR] PLACE`, a code excerpt, `| MESSAGE`, and `->  FILE:LINE:` for each place in the call trace) reporting, so `-D message.reporting` in the hxml makes no difference. Colour codes are removed first; warnings are not errors.
 
+- `key`: the error is in a mutant's replacement (its position's file is `hxmutate-mutant[KEY]`, above). Then `at` is null.
+- `at`: the file and line the compiler reported it at, as it wrote the file (relative to the project folder, or absolute for the standard library).
+- `trace`: the further places its lines name (`Called from here`, `... For function argument`): where a macro that failed was called from.
+- `message`: its first line.
+
+`runner/Build.hx` leaves out mutants by the ladder of `hxmutate.md`, "Type safety", and gives each mutant it leaves out `MESSAGE (at FILE:LINE)` as its `statusReason` (a mutant named by its own error has `MESSAGE` alone):
+
+1. an error with a `key` leaves out that mutant;
+2. an error with a place `at` inside a function that has mutants leaves out the mutants of that function;
+3. else the first file with mutants among `at` and `trace` leaves out all its mutants;
+4. else one more build with `mutate` empty (no mutant): if it fails the run stops with `the test build doesn't compile`, if it passes with `a mutant breaks the test build and the compiler doesn't say which`.
+
+Rung 2 asks the mutants for their function: **an entry may have `"function": {"name": "pack.Type.field", "first": LINE, "last": LINE}`** (lines of its own `file`, from 1, inclusive: the planned B1 field). An entry without it gets the function found by scanning the file's text for the outermost function with a braced body that holds the mutant's line, so the ladder works with a manifest that has no function. Rungs 2 and 3 read the manifest the failed build wrote: the mutator writes it when typing ends, errors or not; when there is none, only rung 1 and rung 4 apply.
 ## The report (built)
 
 `reports/mutation.json` in Stryker's mutation-testing-report-schema, version 2, and `reports/mutation.html` showing it. Built by `runner/Report.hx` from `MutantResult`s (`id`, `file`, `mutatorName`, `replacement`, `location`, `status`, optionally `statusReason` and `duration`). The summary lines and the score are in the same module.

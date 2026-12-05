@@ -4,8 +4,12 @@ import hxmutate.Failure;
 import hxmutate.Manifest;
 import hxmutate.Manifest.ManifestEntry;
 import hxmutate.MutatorSettings;
+import hxmutate.runner.CompilerErrors.CompilerError;
+import hxmutate.runner.CompilerErrors.Place;
 import hxmutate.runner.Config.Settings;
 import hxmutate.runner.Plan.PlanData;
+import sys.FileSystem;
+import sys.io.File;
 
 using StringTools;
 
@@ -16,39 +20,314 @@ typedef Built = {
 	reasons:Map<String, String>
 }
 
+private typedef Range = {
+	first:Int,
+	last:Int
+}
+
 /**
 	Builds the tests with every mutant in them and leaves out the mutants that don't type-check:
-	write the settings, run the compiler, read its errors, and try again until it types. Item C1
-	replaces the one rule here (an error at a mutant's own position) with the ladder of the design.
+	write the settings, run the compiler, read its errors, leave out what they point to, and try
+	again until it types. Haxe often reports a mutant's error somewhere else, so there are rungs
+	(`design.md`, section 4, "Type safety: a ladder"; `hxmutate.md`, "Type safety"):
+
+	1. an error at a mutant's own position leaves out that mutant;
+	2. an error anywhere else leaves out the mutants of the function it is in;
+	3. an error in no function that has mutants leaves out the mutants of the first file with
+	   mutants that its lines name (a macro that fails on a mutated argument says where it was called from);
+	4. anything else: build once with no mutant. If that fails the project's own code is wrong; if it
+	   passes a mutant did it and the compiler doesn't say which. Both stop the run.
+
+	Every pass leaves out at least one mutant or stops, so the loop ends.
 **/
 class Build {
+	/** The longest message kept as a mutant's `statusReason`. **/
+	static inline var MAX_REASON = 300;
+
+	var plan:PlanData;
+	var cfg:Settings;
+	var exclude:Array<String> = [];
+	var reasons = new Map<String, String>();
+	var left = new Map<String, Bool>();
+	var ranges = new Map<String, Array<Range>>();
+
 	public static function run(plan:PlanData, cfg:Settings):Built {
-		var exclude:Array<String> = [];
-		var reasons = new Map<String, String>();
+		return new Build(plan, cfg).build();
+	}
+
+	function new(plan:PlanData, cfg:Settings) {
+		this.plan = plan;
+		this.cfg = cfg;
+	}
+
+	function build():Built {
 		while (true) {
-			MutatorSettings.write(plan.settingsPath, {
-				root: plan.dir,
-				mutate: cfg.mutate,
-				manifest: plan.manifestPath,
-				exclude: exclude
-			});
-			Manifest.delete(plan.manifestPath);
-			var check = Exec.run(plan.typeCheck.program, plan.typeCheck.args);
-			if (check.code == 0)
+			var check = typeCheck(cfg.mutate);
+			if (check.ok)
 				break;
-			var output = (check.stderr + "\n" + check.stdout).trim();
-			var found = CompilerErrors.inMutants(output);
-			var fresh = [for (k in found.keys()) if (exclude.indexOf(k) < 0) k];
-			if (fresh.length == 0)
-				throw new Failure('the test build doesn\'t compile:\n$output');
-			for (k in fresh) {
-				exclude.push(k);
-				reasons.set(k, found.get(k));
-			}
+			var entries = Manifest.read(plan.manifestPath);
+			var before = exclude.length;
+			for (e in CompilerErrors.parse(check.output))
+				answer(e, entries);
+			if (exclude.length == before)
+				giveUp(check.output);
 		}
 		var mutants = Manifest.read(plan.manifestPath);
 		if (mutants == null)
 			throw new Failure('the test build wrote no list of mutants: is ${cfg.hxml} a Haxe build?');
 		return {mutants: mutants, reasons: reasons};
+	}
+
+	function typeCheck(mutate:Array<String>):{ok:Bool, output:String} {
+		MutatorSettings.write(plan.settingsPath, {
+			root: plan.dir,
+			mutate: mutate,
+			manifest: plan.manifestPath,
+			exclude: exclude
+		});
+		Manifest.delete(plan.manifestPath);
+		var r = Exec.run(plan.typeCheck.program, plan.typeCheck.args);
+		return {ok: r.code == 0, output: CompilerErrors.plain((r.stderr + "\n" + r.stdout).trim())};
+	}
+
+	/** Rung 4: the compiler named nothing to leave out. **/
+	function giveUp(output:String):Void {
+		var bare = typeCheck([]);
+		if (!bare.ok)
+			throw new Failure('the test build doesn\'t compile:\n${bare.output}');
+		throw new Failure('a mutant breaks the test build and the compiler doesn\'t say which:\n$output');
+	}
+
+	/** Leaves out what one error points to: rungs 1 to 3. **/
+	function answer(e:CompilerError, entries:Null<Array<ManifestEntry>>):Void {
+		if (e.key != null) {
+			leaveOut([e.key], e.message);
+			return;
+		}
+		if (entries == null)
+			return;
+		var live = [for (m in entries) if (!m.excluded && !left.exists(m.key)) m];
+		if (e.at != null) {
+			var f = project(e.at.file);
+			var inFunction = [for (m in live) if (m.file == f && contains(m, e.at.line)) m.key];
+			if (inFunction.length > 0) {
+				leaveOut(inFunction, reason(e.message, f, e.at.line));
+				return;
+			}
+		}
+		var named = e.at == null ? e.trace : [e.at].concat(e.trace);
+		for (p in named) {
+			var f = project(p.file);
+			var inFile = [for (m in live) if (m.file == f) m.key];
+			if (inFile.length > 0) {
+				leaveOut(inFile, reason(e.message, f, p.line));
+				return;
+			}
+		}
+	}
+
+	function leaveOut(keys:Array<String>, why:String):Void {
+		for (k in keys) {
+			if (left.exists(k))
+				continue;
+			left.set(k, true);
+			exclude.push(k);
+			reasons.set(k, why);
+		}
+	}
+
+	static function reason(message:String, file:String, line:Int):String {
+		var m = message.length > MAX_REASON ? message.substr(0, MAX_REASON) + "..." : message;
+		return '$m (at $file:$line)';
+	}
+
+	/** A file as the compiler names it, written the way the manifest does: relative to the project, forward slashes. **/
+	function project(file:String):String {
+		var f = file.replace("\\", "/");
+		while (f.startsWith("./"))
+			f = f.substr(2);
+		var root = plan.dir.endsWith("/") ? plan.dir : plan.dir + "/";
+		return f.startsWith(root) ? f.substr(root.length) : f;
+	}
+
+	/**
+		Whether the function of mutant `m` has `line`. The manifest names the function when the mutator
+		knows it (`"function": {"name": ..., "first": LINE, "last": LINE}`, see `docs/formats.md`); else
+		the function around the mutant is found in the source text.
+	**/
+	function contains(m:ManifestEntry, line:Int):Bool {
+		var fn:Dynamic = Reflect.field(m, "function");
+		if (fn != null && Std.isOfType(fn.first, Int) && Std.isOfType(fn.last, Int))
+			return line >= fn.first && line <= fn.last;
+		var at = m.location.start.line;
+		for (r in functionsOf(m.file))
+			if (at >= r.first && at <= r.last)
+				return line >= r.first && line <= r.last;
+		return false;
+	}
+
+	function functionsOf(file:String):Array<Range> {
+		var found = ranges.get(file);
+		if (found == null) {
+			var path = plan.dir + "/" + file;
+			found = FileSystem.exists(path) ? Functions.scan(File.getContent(path)) : [];
+			ranges.set(file, found);
+		}
+		return found;
+	}
+}
+
+/**
+	The lines of the functions that have a braced body in Haxe source text, outermost only (a function
+	inside another is part of it): a rough scan for when the manifest doesn't say.
+**/
+private class Functions {
+	var s:String;
+	var n:Int;
+	var i = 0;
+	var line = 1;
+
+	public static function scan(text:String):Array<Range> {
+		return new Functions(text).all();
+	}
+
+	function new(text:String) {
+		s = text;
+		n = text.length;
+	}
+
+	function at(k:Int):Int {
+		return k < n ? s.charCodeAt(k) : -1;
+	}
+
+	function step():Void {
+		if (at(i) == "\n".code)
+			line++;
+		i++;
+	}
+
+	function word(c:Int):Bool {
+		return (c >= "a".code && c <= "z".code) || (c >= "A".code && c <= "Z".code) || (c >= "0".code && c <= "9".code) || c == "_".code;
+	}
+
+	/** Skips a comment or a string at `i`. **/
+	function literal():Bool {
+		var c = at(i);
+		if (c == "/".code && at(i + 1) == "/".code) {
+			while (i < n && at(i) != "\n".code)
+				i++;
+			return true;
+		}
+		if (c == "/".code && at(i + 1) == "*".code) {
+			step();
+			step();
+			while (i < n && !(at(i) == "*".code && at(i + 1) == "/".code))
+				step();
+			if (i < n) {
+				step();
+				step();
+			}
+			return true;
+		}
+		if (c == "\"".code || c == "'".code) {
+			step();
+			while (i < n && at(i) != c) {
+				if (at(i) == "\\".code)
+					step();
+				if (i < n)
+					step();
+			}
+			if (i < n)
+				step();
+			return true;
+		}
+		return false;
+	}
+
+	/** From an opening bracket at `i` to just after its closing one. **/
+	function balanced(open:Int, close:Int):Void {
+		var depth = 0;
+		while (i < n) {
+			if (literal())
+				continue;
+			var c = at(i);
+			if (c == open)
+				depth++;
+			else if (c == close)
+				depth--;
+			step();
+			if (depth == 0)
+				return;
+		}
+	}
+
+	function blank():Void {
+		while (i < n) {
+			if (literal())
+				continue;
+			var c = at(i);
+			if (c != " ".code && c != "\t".code && c != "\n".code && c != "\r".code)
+				return;
+			step();
+		}
+	}
+
+	/** After `function`: to the `{` of its body, or false when it has none or it is not braced. **/
+	function body():Bool {
+		while (i < n && at(i) != "(".code) {
+			if (at(i) == ";".code || at(i) == "{".code)
+				return false;
+			if (!literal())
+				step();
+		}
+		if (i >= n)
+			return false;
+		balanced("(".code, ")".code);
+		blank();
+		if (at(i) == ":".code) {
+			step();
+			// the return type: an anonymous structure in it has braces too
+			var prev = ":".code;
+			while (i < n) {
+				if (literal())
+					continue;
+				var c = at(i);
+				if (c == ";".code || c == "=".code && at(i + 1) != ">".code)
+					return false;
+				if (c == "{".code) {
+					var inType = prev == ":".code || prev == "<".code || prev == ",".code || prev == "(".code || prev == "&".code
+						|| (prev == ">".code && at(i - 2) == "-".code);
+					if (!inType)
+						return true;
+					balanced("{".code, "}".code);
+					prev = "}".code;
+					continue;
+				}
+				if (c != " ".code && c != "\t".code && c != "\n".code && c != "\r".code)
+					prev = c;
+				step();
+			}
+			return false;
+		}
+		return at(i) == "{".code;
+	}
+
+	function all():Array<Range> {
+		var out:Array<Range> = [];
+		while (i < n) {
+			if (literal())
+				continue;
+			if (at(i) == "f".code && s.substr(i, 8) == "function" && !word(at(i - 1)) && !word(at(i + 8))) {
+				var first = line;
+				i += 8;
+				if (body()) {
+					balanced("{".code, "}".code);
+					out.push({first: first, last: line});
+				}
+				continue;
+			}
+			step();
+		}
+		return out;
 	}
 }
