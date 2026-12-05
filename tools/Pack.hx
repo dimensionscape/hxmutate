@@ -62,6 +62,12 @@ class Pack {
 		if (!declaredVersion.match(declared) || declaredVersion.matched(1) != version)
 			throw '$JSON: version "$version" is not the VERSION in $versionFile';
 
+		// The changelog's newest section is this version, with its date: "## 0.2.0 - 2026-12-04".
+		var changelog = File.getContent("CHANGELOG.md");
+		var newest = new EReg("^## ([^\n]*)$", "m");
+		if (!newest.match(changelog) || !new EReg("^" + EReg.escape(version) + " - \\d{4}-\\d{2}-\\d{2}$", "").match(newest.matched(1)))
+			throw 'CHANGELOG.md: the newest section must be "## $version - YYYY-MM-DD"';
+
 		// Always rebuild the runner, so the zip can't carry a stale one.
 		if (FileSystem.exists(RUNNER))
 			FileSystem.deleteFile(RUNNER);
