@@ -10,6 +10,11 @@ import hxmutate.runner.Runner;
 class Run {
 	static function main() {
 		var args = Sys.args().copy();
+		// Answered before any option is parsed: `--version` prints the name and the version, and exits 0.
+		if (args.indexOf("--version") >= 0) {
+			Sys.println('hxmutate ${Version.VERSION}');
+			Sys.exit(0);
+		}
 		var libDir = Sys.getCwd();
 		var projectDir = Sys.getCwd();
 		if (Sys.getEnv("HAXELIB_RUN") == "1" && args.length > 0)

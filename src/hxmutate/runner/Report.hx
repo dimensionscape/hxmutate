@@ -1,6 +1,7 @@
 package hxmutate.runner;
 
 import haxe.Json;
+import hxmutate.Version;
 
 using StringTools;
 
@@ -97,6 +98,7 @@ class Report {
 			});
 		return {
 			schemaVersion: "2",
+			framework: {name: "hxmutate", version: Version.VERSION},
 			thresholds: {high: 80, low: 60},
 			projectRoot: projectRoot,
 			files: files

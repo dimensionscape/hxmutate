@@ -4,9 +4,9 @@
   "license": "MIT",
   "tags": ["test", "testing", "mutation", "cross"],
   "description": "Mutation testing for Haxe: finds the code your tests don't pin down.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "classPath": "src",
-  "releasenote": "First release: four type-safe mutators, --interp test builds, a report in Stryker's format.",
+  "releasenote": "Second release: --version, Windows haxe.cmd shims, dryRunTimeoutMinutes, and the mutators' exceptions (no mutant equal to the original, no mutant that leaves a variable unassigned).",
   "contributors": [],
   "dependencies": {}
 }

@@ -1,5 +1,6 @@
 package report;
 
+import hxmutate.Version;
 import hxmutate.runner.Report;
 import utest.Assert;
 
@@ -17,6 +18,12 @@ class TestReport extends utest.Test {
 		Assert.equals("100.0%", Report.formatScore(Report.score({total: 3, killed: 1, timeout: 0, survived: 0, compileErrors: 2})));
 		Assert.equals("0.0%", Report.formatScore(Report.score({total: 1, killed: 0, timeout: 0, survived: 1, compileErrors: 0})));
 		Assert.equals("n/a", Report.formatScore(Report.score({total: 2, killed: 0, timeout: 0, survived: 0, compileErrors: 2})));
+	}
+
+	function testFrameworkIsTheReleaseVersion() {
+		var report = Report.build("C:/p", [], []);
+		Assert.equals("hxmutate", report.framework.name);
+		Assert.equals(Version.VERSION, report.framework.version);
 	}
 
 	function testHtmlKeepsTheScriptClosed() {
