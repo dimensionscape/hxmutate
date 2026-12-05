@@ -20,7 +20,7 @@ src/hxmutate/
     Env.hx                the names the runner and the runtime agree on
   runner/                 runs in Neko (`run.n`): one run, step by step
     Runner.hx             puts the steps in order; the exit status; the report files
-    Cli.hx                the command line's options (parsed to nothing yet)
+    Cli.hx                the command line's options: `--mutate`, `--list`, and the errors for the rest
     Config.hx             hxmutate.json
     Plan.hx               the folders and the two commands (type-check, test run)
     Hxml.hx               reads the hxml: the target, the --cmd lines, the copy that builds once

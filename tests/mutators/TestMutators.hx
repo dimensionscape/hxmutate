@@ -1,5 +1,6 @@
 package mutators;
 
+import hxmutate.runner.Runner;
 import utest.Assert;
 
 /**
@@ -7,9 +8,12 @@ import utest.Assert;
 	mutants it should give. Add a mutator by adding a fixture folder and a method here.
 **/
 class TestMutators extends FixtureTest {
+	/** `--list` over the fixture: one type-check and a text comparison, no test run. **/
 	function check(mutator:String) {
-		Assert.equals(0, run("mutators/" + mutator));
-		Assert.same(Expect.expected(mutator), Expect.lines(report("mutators/" + mutator)));
+		out = [];
+		err = [];
+		Assert.equals(0, Runner.run("fixtures/mutators/" + mutator, Sys.getCwd(), s -> out.push(s), s -> err.push(s), {list: true}));
+		Assert.same(Expect.withoutStatus(Expect.expected(mutator)), Expect.listed(out));
 	}
 
 	function testEqualityOperator() {

@@ -1,15 +1,48 @@
 package hxmutate.runner;
 
+using StringTools;
+
 /**
-	The options of `haxelib run hxmutate`. None are parsed yet: item A3 adds `--mutate` and
-	`--list` here, and the error for an option hxmutate doesn't know. Whatever is parsed reaches
-	the run in `Options`, so `Run.hx` and `Runner.run`'s signature don't change again.
+	The options of `haxelib run hxmutate`:
+
+	- `--mutate PATTERN`, any number of times: for this run, these patterns replace `mutate` of the
+	  configuration (`null` when there is none);
+	- `--list`: print the mutants and stop, with no test run (see `Runner.run`).
+
+	`error` says what is wrong with the command line (an option hxmutate doesn't know, a missing
+	pattern, a stray word); `Runner.run` stops with it as its message and exit status 2.
 **/
-typedef Options = {}
+typedef Options = {
+	?mutate:Array<String>,
+	?list:Bool,
+	?error:String
+}
 
 class Cli {
-	/** `args` is what the command line holds after the project folder haxelib appends. Ignored for now. **/
+	/** `args` is what the command line holds after the project folder haxelib appends. **/
 	public static function parse(args:Array<String>):Options {
-		return {};
+		var o:Options = {list: false};
+		var i = 0;
+		while (i < args.length) {
+			var a = args[i];
+			if (a == "--list") {
+				o.list = true;
+			} else if (a == "--mutate") {
+				var pattern = i + 1 < args.length ? args[i + 1] : "";
+				if (pattern == "" || pattern.startsWith("--")) {
+					o.error = "--mutate needs a pattern, such as src/**/*.hx";
+					return o;
+				}
+				if (o.mutate == null)
+					o.mutate = [];
+				o.mutate.push(pattern);
+				i++;
+			} else {
+				o.error = a.startsWith("-") ? 'unknown option $a' : 'unexpected argument $a';
+				return o;
+			}
+			i++;
+		}
+		return o;
 	}
 }

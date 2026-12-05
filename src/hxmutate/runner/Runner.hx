@@ -3,6 +3,7 @@ package hxmutate.runner;
 import hxmutate.Failure;
 import hxmutate.Glob;
 import hxmutate.Manifest;
+import hxmutate.Manifest.ManifestEntry;
 import hxmutate.Paths;
 import hxmutate.rt.Env;
 import hxmutate.runner.Cli.Options;
@@ -20,16 +21,21 @@ class Runner {
 	/**
 		Runs hxmutate in `projectDir`, with hxmutate's own sources in `libDir/src`.
 		Returns the exit status: 0 done, 1 below `thresholds.break`, 2 couldn't run.
-		`options` are the command line's (see `Cli`); none is used yet.
+		`options` are the command line's (see `Cli`): `--mutate` replaces the configuration's `mutate`,
+		`--list` prints the mutants and returns 0 without a test run, and an error in them is exit 2.
 	**/
 	public static function run(projectDir:String, libDir:String, ?print:String->Void, ?printError:String->Void, ?options:Options):Int {
 		if (print == null)
 			print = Sys.println;
 		if (printError == null)
 			printError = s -> Sys.stderr().writeString(s + "\n");
+		if (options != null && options.error != null) {
+			printError("hxmutate: error: " + options.error);
+			return 2;
+		}
 		var cwd = Sys.getCwd();
 		try {
-			var status = runIn(projectDir, libDir, print, printError);
+			var status = runIn(projectDir, libDir, print, printError, options);
 			Sys.setCwd(cwd);
 			return status;
 		} catch (f:Failure) {
@@ -41,11 +47,13 @@ class Runner {
 		}
 	}
 
-	static function runIn(projectDir:String, libDir:String, print:String->Void, printError:String->Void):Int {
+	static function runIn(projectDir:String, libDir:String, print:String->Void, printError:String->Void, options:Null<Options>):Int {
 		if (!FileSystem.exists(projectDir) || !FileSystem.isDirectory(projectDir))
 			throw new Failure('no folder at $projectDir');
 		var dir = Paths.normalize(FileSystem.fullPath(projectDir));
 		var cfg = Config.load(dir);
+		if (options != null && options.mutate != null)
+			cfg.mutate = options.mutate;
 
 		var plan = Plan.make(dir, cfg, libDir);
 		Sys.setCwd(plan.runDir);
@@ -61,6 +69,12 @@ class Runner {
 		var built = Build.run(plan, cfg);
 		if (built.mutants.length == 0)
 			throw new Failure(nothingToMutate(dir, cfg));
+		if (options != null && options.list) {
+			for (line in listLines(dir, built.mutants))
+				print(line);
+			removeDir(plan.workDir);
+			return 0;
+		}
 		var compiled = Manifest.readData(plan.manifestPath);
 		if (compiled != null && compiled.files != null) {
 			var outside = Manifest.notInBuild(dir, cfg.mutate, compiled.files);
@@ -91,6 +105,47 @@ class Runner {
 			return 1;
 		}
 		return 0;
+	}
+
+	/**
+		`--list`: one line per mutant, `ID FILE:LINE:COLUMN MUTATOR ORIGINAL -> REPLACEMENT`, with
+		` CompileError` at the end when the mutant doesn't type-check, then the count
+		(`2 mutants in 1 file`). A line break in the original or the replacement is shown as a space.
+	**/
+	static function listLines(dir:String, mutants:Array<ManifestEntry>):Array<String> {
+		var sources = new Map<String, Array<String>>();
+		var lines:Array<String> = [];
+		var files:Array<String> = [];
+		for (m in mutants) {
+			if (!sources.exists(m.file))
+				sources.set(m.file, try File.getContent(dir + "/" + m.file).replace("\r", "").split("\n") catch (_:Dynamic) []);
+			var original = code(sources.get(m.file), m.location);
+			var text = '${m.id} ${m.file}:${m.location.start.line}:${m.location.start.column} ${m.mutatorName} $original -> ${spaced(m.replacement)}';
+			lines.push(m.excluded ? text + " CompileError" : text);
+			if (files.indexOf(m.file) < 0)
+				files.push(m.file);
+		}
+		var n = mutants.length;
+		lines.push('$n ' + (n == 1 ? "mutant" : "mutants") + ' in ${files.length} ' + (files.length == 1 ? "file" : "files"));
+		return lines;
+	}
+
+	/** The source between two positions (lines from 1, columns from 1, the end exclusive). **/
+	static function code(lines:Array<String>, loc:{start:{line:Int, column:Int}, end:{line:Int, column:Int}}):String {
+		function line(n:Int):String
+			return n >= 1 && n <= lines.length ? lines[n - 1] : "";
+		if (loc.start.line == loc.end.line)
+			return spaced(line(loc.start.line).substring(loc.start.column - 1, loc.end.column - 1));
+		var parts = [line(loc.start.line).substr(loc.start.column - 1)];
+		for (n in loc.start.line + 1...loc.end.line)
+			parts.push(line(n));
+		parts.push(line(loc.end.line).substr(0, loc.end.column - 1));
+		return spaced(parts.join("\n"));
+	}
+
+	/** The text with each line trimmed and the lines joined by a space, and nothing else. **/
+	static function spaced(text:String):String {
+		return [for (p in text.replace("\r", "").split("\n")) if (p.trim() != "") p.trim()].join(" ");
 	}
 
 	/** Takes the working folder away when a run stops before the end; the report folder is only made once there is a report. **/
