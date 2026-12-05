@@ -1,0 +1,1 @@
+A builder never writes in a project hxmutate is tried on (Lime, OpenFL): copy the tests to a scratch folder, or build with the output folder set elsewhere.

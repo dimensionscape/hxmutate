@@ -31,7 +31,7 @@ Written by `Build.hx` into the working folder as `settings.json` before each com
 - `manifest`: where the mutator writes the manifest.
 - `exclude`: mutant **keys** (below) to leave out. The runner grows this list between compiler runs; a mutant on it is still listed, with `excluded: true`, and has no guard.
 
-Planned: A1 moves the working folder to `.hxmutate/` in the project folder (`hxmutate.md`, "Working files"); C1 may add what the ladder needs (a function or file to leave out).
+The working folder is `.hxmutate/` in the project folder (`hxmutate.md`, "Working files"); the runner removes it on every exit. Planned: C1 may add what the ladder needs (a function or file to leave out).
 
 ## The manifest (built)
 

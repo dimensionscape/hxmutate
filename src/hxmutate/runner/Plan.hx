@@ -19,11 +19,13 @@ typedef Command = {
 typedef PlanData = {
 	/** The project folder, absolute, forward slashes. **/
 	dir:String,
+	/** The folder the build and the tests run in (`dir` of the configuration), absolute. **/
+	runDir:String,
 	/** `reportDir` from the configuration, as written (the summary shows it so). **/
 	reportDirName:String,
 	/** Where the report goes, absolute. **/
 	reportDir:String,
-	/** hxmutate's working folder. **/
+	/** hxmutate's working folder: `.hxmutate` in the project folder. **/
 	workDir:String,
 	/** The settings file (see `MutatorSettings`). **/
 	settingsPath:String,
@@ -39,7 +41,8 @@ class Plan {
 	/** The plan for the project in `dir`, with hxmutate's own sources in `libDir/src`. **/
 	public static function make(dir:String, cfg:Settings, libDir:String):PlanData {
 		var reportDir = Path.isAbsolute(cfg.reportDir) ? cfg.reportDir : dir + "/" + cfg.reportDir;
-		var workDir = reportDir + "/.hxmutate";
+		var runDir = Path.isAbsolute(cfg.dir) ? Paths.normalize(cfg.dir) : Paths.normalize(Path.normalize(dir + "/" + cfg.dir));
+		var workDir = dir + "/.hxmutate";
 		var settingsPath = workDir + "/settings.json";
 		var manifestPath = workDir + "/mutants.json";
 		var lib = Paths.normalize(FileSystem.fullPath(libDir)) + "/src";
@@ -50,6 +53,7 @@ class Plan {
 
 		return {
 			dir: dir,
+			runDir: runDir,
 			reportDirName: cfg.reportDir,
 			reportDir: reportDir,
 			workDir: workDir,

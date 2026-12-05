@@ -1,9 +1,11 @@
 package hxmutate.runner;
 
 import hxmutate.Failure;
+import hxmutate.Glob;
 import hxmutate.Paths;
 import hxmutate.rt.Env;
 import hxmutate.runner.Cli.Options;
+import hxmutate.runner.Config.Settings;
 import sys.FileSystem;
 import sys.io.File;
 
@@ -31,6 +33,7 @@ class Runner {
 			return status;
 		} catch (f:Failure) {
 			Sys.setCwd(cwd);
+			leaveNothing(projectDir);
 			Sys.putEnv(Env.ACTIVE, "");
 			printError("hxmutate: error: " + f.message);
 			return 2;
@@ -42,9 +45,9 @@ class Runner {
 			throw new Failure('no folder at $projectDir');
 		var dir = Paths.normalize(FileSystem.fullPath(projectDir));
 		var cfg = Config.load(dir);
-		Sys.setCwd(dir);
 
 		var plan = Plan.make(dir, cfg, libDir);
+		Sys.setCwd(plan.runDir);
 		try {
 			mkdirs(plan.workDir);
 		} catch (e:Dynamic) {
@@ -53,7 +56,10 @@ class Runner {
 
 		Sys.putEnv(Env.ACTIVE, "");
 		var built = Build.run(plan, cfg);
+		if (built.mutants.length == 0)
+			throw new Failure(nothingToMutate(dir, cfg));
 		var baselineSeconds = Baseline.run(plan);
+		print(Mutants.announce(Mutants.toRun(built), baselineSeconds));
 		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print);
 
 		var sources = new Map<String, String>();
@@ -61,6 +67,7 @@ class Runner {
 			if (!sources.exists(r.file))
 				sources.set(r.file, try File.getContent(dir + "/" + r.file) catch (_:Dynamic) "");
 		var report = Report.build(dir, results, sources);
+		mkdirs(plan.reportDir);
 		File.saveContent(plan.reportDir + "/mutation.json", Report.json(report));
 		File.saveContent(plan.reportDir + "/mutation.html", Report.html(report));
 		removeDir(plan.workDir);
@@ -75,6 +82,30 @@ class Runner {
 			return 1;
 		}
 		return 0;
+	}
+
+	/** Takes the working folder away when a run stops before the end; the report folder is only made once there is a report. **/
+	static function leaveNothing(projectDir:String):Void {
+		try removeDir(Paths.normalize(FileSystem.fullPath(projectDir)) + "/.hxmutate") catch (_:Dynamic) {}
+	}
+
+	/** The message of a run with no mutants: how many files `mutate` matches in the project folder. **/
+	static function nothingToMutate(dir:String, cfg:Settings):String {
+		var matched = 0;
+		function walk(rel:String) {
+			for (f in FileSystem.readDirectory(rel == "" ? dir : dir + "/" + rel)) {
+				if (f.startsWith("."))
+					continue;
+				var r = rel == "" ? f : rel + "/" + f;
+				if (FileSystem.isDirectory(dir + "/" + r))
+					walk(r);
+				else if (Lambda.exists(cfg.mutate, g -> Glob.matches(g, r)))
+					matched++;
+			}
+		}
+		walk("");
+		var msg = "nothing to mutate: mutate matches " + matched + (matched == 1 ? " file" : " files");
+		return matched == 0 ? msg : msg + ", but the test build compiles none of them";
 	}
 
 	static function mkdirs(path:String):Void {

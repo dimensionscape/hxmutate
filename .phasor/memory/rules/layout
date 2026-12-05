@@ -1,0 +1,1 @@
+One module per mutator in `src/hxmutate/mutators/`, one fixture folder per mutator, and a check for each area whose `inputs` name only that area.

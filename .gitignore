@@ -4,3 +4,5 @@ reports/
 fixtures/**/reports/
 fixtures/**/out/
 dist/
+.hxmutate/
+fixtures/**/.hxmutate/

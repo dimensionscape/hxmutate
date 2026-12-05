@@ -1,0 +1,1 @@
+Code under `src/hxmutate/rt/` is compiled into the user's tests and runs before their statics exist: it uses `Sys`, files, arrays and strings, and nothing else.

@@ -24,6 +24,12 @@ class TestConfig extends utest.Test {
 		Assert.equals("reports", s.reportDir);
 	}
 
+	function testDir() {
+		Assert.equals(".", Config.parse('{"hxml": "t.hxml"}').dir);
+		Assert.equals("test", Config.parse('{"hxml": "t.hxml", "dir": "test/"}').dir);
+		Assert.equals('hxmutate.json: field "dir" must be a folder path', fails('{"hxml": "t.hxml", "dir": 3}'));
+	}
+
 	function testEveryField() {
 		var s = Config.parse('{"hxml": "a.hxml", "mutate": ["lib/**/*.hx"], "timeoutMS": 100, "timeoutFactor": 2, "thresholds": {"break": 75}, "reportDir": "out/r/"}');
 		Assert.same(["lib/**/*.hx"], s.mutate);

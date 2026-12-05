@@ -1,0 +1,1 @@
+{"hxml": "test.hxml", "mutate": ["lib/**/*.hx"], "thresholds": {"break": 80}}

@@ -9,7 +9,7 @@ import hxmutate.runner.Report.MutantResult;
 /**
 	Runs the tests once for each mutant, in the manifest's order, and gives each an outcome:
 	`CompileError` for one that was left out, else `Killed`, `Survived` or `Timeout`. Prints a line as
-	each finishes. Item A1 adds the "mutants to run" line before the first.
+	each finishes. A mutant that was left out has no place in the run; the others are counted from 1.
 **/
 class Mutants {
 	/** How long one test run may take: the baseline's time times `timeoutFactor`, plus `timeoutMS`. **/
@@ -17,11 +17,27 @@ class Mutants {
 		return baselineSeconds * cfg.timeoutFactor + cfg.timeoutMS / 1000;
 	}
 
+	/** The runs that will be made: the mutants that weren't left out. **/
+	public static function toRun(built:Built):Int {
+		var n = 0;
+		for (m in built.mutants)
+			if (!m.excluded)
+				n++;
+		return n;
+	}
+
+	/** `hxmutate: 3219 mutants to run, about 4 h 50 min` **/
+	public static function announce(runs:Int, baselineSeconds:Float):String {
+		var minutes = Math.round(runs * baselineSeconds / 60);
+		var about = if (runs * baselineSeconds < 60) Std.int(Math.max(1, Math.round(runs * baselineSeconds))) + " s" else if (minutes < 60) minutes + " min" else Std.int(minutes / 60) + " h " + (minutes % 60) + " min";
+		return 'hxmutate: $runs mutant' + (runs == 1 ? "" : "s") + ' to run, about $about';
+	}
+
 	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void):Array<MutantResult> {
 		var results:Array<MutantResult> = [];
-		var n = built.mutants.length;
-		for (i in 0...n) {
-			var m = built.mutants[i];
+		var n = toRun(built);
+		var done = 0;
+		for (m in built.mutants) {
 			var r:MutantResult = {
 				id: m.id,
 				file: m.file,
@@ -39,10 +55,11 @@ class Mutants {
 				Sys.putEnv(Env.ACTIVE, m.id);
 				var run = Exec.run(plan.test.program, plan.test.args, timeout);
 				r.duration = run.seconds * 1000;
+				done++;
 				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
 			}
 			results.push(r);
-			print('[${i + 1}/$n] ${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');
+			print((m.excluded ? "" : '[$done/$n] ') + '${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');
 		}
 		Sys.putEnv(Env.ACTIVE, "");
 		return results;

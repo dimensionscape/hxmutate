@@ -1,6 +1,7 @@
 package hxmutate.runner;
 
 import haxe.Json;
+import haxe.io.Path;
 import hxmutate.Failure;
 import hxmutate.Paths;
 import sys.FileSystem;
@@ -14,6 +15,7 @@ import sys.io.File;
 typedef Settings = {
 	// What to build and run (A1: dir; A2: run)
 	hxml:String,
+	dir:String,
 	// What to mutate
 	mutate:Array<String>,
 
@@ -33,6 +35,7 @@ class Config {
 	static final known = [
 		// build and run
 		"hxml",
+		"dir",
 		// mutate
 		"mutate",
 		// timing
@@ -49,8 +52,11 @@ class Config {
 			throw new Failure('$FILE: not found in ${Paths.normalize(dir)}');
 		var text = try File.getContent(path) catch (e:Dynamic) throw new Failure('$FILE: can\'t be read: $e');
 		var settings = parse(text);
-		if (!FileSystem.exists(dir + "/" + settings.hxml))
-			throw new Failure('$FILE: field "hxml" names ${settings.hxml}, which doesn\'t exist');
+		var runDir = Path.isAbsolute(settings.dir) ? settings.dir : dir + "/" + settings.dir;
+		if (!FileSystem.exists(runDir) || !FileSystem.isDirectory(runDir))
+			throw new Failure('$FILE: field "dir" names ${settings.dir}, which isn\x27t a folder');
+		if (!FileSystem.exists(runDir + "/" + settings.hxml))
+			throw new Failure('$FILE: field "hxml" names ${settings.hxml}, which doesn\x27t exist${settings.dir == "." ? "" : " in " + settings.dir}');
 		return settings;
 	}
 
@@ -68,6 +74,14 @@ class Config {
 			throw new Failure('$FILE: field "hxml" is required');
 		if (!(hxml is String) || hxml == "")
 			throw new Failure('$FILE: field "hxml" must be the path of an .hxml file');
+
+		var dir = ".";
+		if (Reflect.hasField(data, "dir")) {
+			var d:Dynamic = Reflect.field(data, "dir");
+			if (!(d is String) || d == "")
+				throw new Failure('$FILE: field "dir" must be a folder path');
+			dir = Paths.normalize(d);
+		}
 
 		// --- mutate
 		var mutate:Array<String> = ["src/**/*.hx"];
@@ -111,6 +125,7 @@ class Config {
 		return {
 			// build and run
 			hxml: hxml,
+			dir: dir,
 			// mutate
 			mutate: mutate,
 			// timing

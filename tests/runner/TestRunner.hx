@@ -20,6 +20,33 @@ class TestRunner extends FixtureTest {
 		Assert.equals("mutation score: 100.0%", out[out.length - 2]);
 	}
 
+	function testHxmlRunsFromDir() {
+		Assert.equals(0, run("runner/subdir"));
+		var r = report("runner/subdir");
+		var files = [for (f in Reflect.fields(r.files)) f];
+		Assert.same(["src/Gate.hx"], files);
+		Assert.isFalse(FileSystem.exists("fixtures/runner/subdir/.hxmutate"));
+	}
+
+	function testNothingToMutateIsAnError() {
+		Assert.equals(2, run("runner/nothing"));
+		Assert.same(["hxmutate: error: nothing to mutate: mutate matches 0 files"], err);
+		Assert.isFalse(FileSystem.exists("fixtures/runner/nothing/reports"));
+	}
+
+	function testExitTwoLeavesNothingBehind() {
+		Assert.equals(2, run("runner/failing"));
+		Assert.isFalse(FileSystem.exists("fixtures/runner/failing/reports"));
+		Assert.isFalse(FileSystem.exists("fixtures/runner/failing/.hxmutate"));
+	}
+
+	function testProgress() {
+		Assert.equals(1, run("runner/threshold"));
+		Assert.isTrue(out[0].startsWith("hxmutate: 1 mutant to run, about "));
+		Assert.isTrue(out[1].startsWith("[1/1] "));
+		Assert.isFalse(FileSystem.exists("fixtures/runner/threshold/.hxmutate"));
+	}
+
 	function testMissingConfig() {
 		Assert.equals(2, run("no-such-project"));
 		Assert.isTrue(err[0].startsWith("hxmutate: error: no folder at"));
