@@ -74,4 +74,12 @@ class TestCompilerErrors extends utest.Test {
 		Assert.equals(0, CompilerErrors.parse("src/A.hx:2: characters 1-5 : Warning : Unused thing\n").length);
 		Assert.equals(0, CompilerErrors.parse("[WARNING] src/A.hx:2: characters 1-5\n\n   | Unused thing\n").length);
 	}
+
+	/** A build macro that fails says `Build failure` at the class afterwards: not an error of its own. **/
+	function testBuildFailureBelongsToTheErrorBefore() {
+		var out = "src/G.hx:3: characters 2-30 : this function can't hold a mutant\nsrc/G.hx:1: characters 2-21 : Build failure\n";
+		var errors = CompilerErrors.parse(out);
+		Assert.equals(1, errors.length);
+		Assert.same([{file: "src/G.hx", line: 1}], errors[0].trace);
+	}
 }

@@ -35,7 +35,7 @@ class CompilerErrors {
 	static var traceLine = ~/^->\s+(.+?):(\d+):/;
 	static var mutantName = ~/^hxmutate-mutant\[([^\]]+)\]/;
 	/** The messages of lines that carry more about the error before them, not an error of their own. **/
-	static var further = ~/^(\.\.\. |Called from here|Defined in this class|Defined here|Defined at|Referenced here)/;
+	static var further = ~/^(\.\.\. |Called from here|Defined in this class|Defined here|Defined at|Referenced here|Build failure)/;
 
 	/** The output without the colour codes of `-D message.reporting=pretty`. **/
 	public static function plain(output:String):String {

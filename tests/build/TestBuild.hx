@@ -32,34 +32,32 @@ class TestBuild extends FixtureTest {
 		Assert.equals("Cannot compare Meters and Meters", mutants[0].statusReason);
 	}
 
-	/** Thread 9e9acac357bd: the compiler says where the variable is used, not where the mutant is. **/
-	function testErrorAwayFromTheMutantLeavesOutItsFunction() {
+	/**
+		Threads 9e9acac357bd and 1b4d5e12ba1d: the compiler reports the error away from the mutant. The
+		mutators' rules (lane D) now stop those mutants from being made, so what is left to check is that the
+		run ends in a report and the other function's mutants run; `strict` makes such an error whatever the rules.
+	**/
+	function testAssigningConditionEndsInAReport() {
 		Assert.equals(0, run("build/unassigned"));
 		var all = mutantsOf("build/unassigned", "src/Lines.hx");
-		var inTotal = [for (s in all) if (Std.parseInt(s) >= 14 && Std.parseInt(s) <= 19) s];
-		Assert.isTrue(inTotal.length > 0);
-		for (s in inTotal) {
-			Assert.stringContains("CompileError", s);
-			Assert.stringContains("Local variable record used without being initialized (at src/Lines.hx:17)", s);
-		}
-		var others = [for (s in all) if (inTotal.indexOf(s) < 0) s.split(" ")[1]];
-		Assert.isTrue(others.length > 0);
-		for (s in others)
-			Assert.isTrue(s == "Killed" || s == "Survived");
+		Assert.isTrue(all.length > 0);
+		Assert.equals("Killed", all[all.length - 1].split(" ")[1]);
 	}
 
-	/** Thread 1b4d5e12ba1d: a `while (true)` that can now fall off the end of its function. **/
-	function testMissingReturnLeavesOutItsFunction() {
+	function testWhileTrueEndsInAReport() {
 		Assert.equals(0, run("build/whiletrue"));
 		var all = mutantsOf("build/whiletrue", "src/Loop.hx");
-		var inLoop = [for (s in all) if (Std.parseInt(s) <= 9) s];
-		Assert.isTrue(inLoop.length > 0);
-		for (s in inLoop)
-			Assert.stringContains("CompileError Missing return: Int (at src/Loop.hx:", s);
-		var others = [for (s in all) if (Std.parseInt(s) > 9) s.split(" ")[1]];
-		Assert.same(["Killed"], others);
+		Assert.equals("12 Killed", all[all.length - 1]);
 	}
 
+	function testErrorAtAFunctionLeavesOutItsMutantsOnly() {
+		Assert.equals(0, run("build/strict"));
+		var guarded = mutantsOf("build/strict", "src/Guarded.hx");
+		Assert.equals(2, guarded.length);
+		Assert.stringContains("CompileError this function can't hold a mutant (at src/Guarded.hx:3)", guarded[0]);
+		Assert.stringContains("CompileError this function can't hold a mutant (at src/Guarded.hx:7)", guarded[1]);
+		Assert.same(["Killed"], statusesOf("build/strict", "src/Free.hx"));
+	}
 	/** Thread ecfa5e707497: every mutant of the condition breaks null safety's narrowing. **/
 	function testNullSafetyLeavesOutItsFunction() {
 		Assert.equals(0, run("build/nullsafe"));
