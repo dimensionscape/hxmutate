@@ -1,12 +1,12 @@
 {
   "name": "hxmutate",
-  "url": "",
+  "url": "https://github.com/dimensionscape/hxmutate",
   "license": "MIT",
   "tags": ["test", "testing", "mutation", "cross"],
   "description": "Mutation testing for Haxe: finds the code your tests don't pin down.",
   "version": "0.2.0",
   "classPath": "src",
   "releasenote": "First haxelib release: mutation testing for Haxe tests that run on Neko or --interp. Four type-safe mutators with Stryker's names, every mutant in one build, mutants that don't type-check left out without stopping the run, a Timeout confirmed by a second run, dir for an hxml that runs from its own folder, --list, --mutate and --version, and Stryker-format JSON and HTML reports. See CHANGELOG.md.",
-  "contributors": [],
+  "contributors": ["dimensionscape"],
   "dependencies": {}
 }
