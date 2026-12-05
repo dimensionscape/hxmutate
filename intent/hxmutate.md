@@ -68,7 +68,7 @@ A missing or unreadable `hxmutate.json`, a missing `hxml` field, or an unknown f
 `haxelib run hxmutate` takes these options:
 
 - `--mutate PATTERN`, any number of times: for this run, these patterns replace `mutate` from `hxmutate.json`.
-- `--list`: print one line per mutant, then the count, and exit with status 0. No test runs and no report is written. A mutant that doesn't type-check has ` CompileError` at the end of its line.
+- `--list`: print one line per mutant, then the count, and exit with status 0. If nothing is left to mutate, it stops with the same error as a run (see Exit status). No test runs and no report is written. A mutant that doesn't type-check has ` CompileError` at the end of its line.
 
 Each line of `--list` is `ID FILE:LINE:COLUMN MUTATOR ORIGINAL -> REPLACEMENT`.
 
@@ -237,8 +237,10 @@ Each mutant ends with one status, Stryker's name for it:
 
 - `Killed`: the test run exited with a non-zero status.
 - `Survived`: the test run exited with status 0.
-- `Timeout`: the test run took longer than `baseline × timeoutFactor + timeoutMS`, and hxmutate stopped it.
+- `Timeout`: the test run took longer than the limit, `baseline × timeoutFactor + timeoutMS`, and hxmutate stopped it; then hxmutate ran the mutant once more, with three times that limit, and stopped it again. A mutant whose second run ends in time gets `Killed` or `Survived` from that run's exit status, so a slow machine doesn't turn a survivor into a detected mutant.
 - `CompileError`: the mutant does not type-check (see Type safety).
+
+Example: with a baseline of 6 s and the default settings, the limit is 14 s. A mutant stopped at 14 s runs again with a limit of 42 s. If that run ends after 9 s with status 0, the mutant is `Survived`; if it is stopped at 42 s, it is `Timeout`.
 
 The mutation score is the share of mutants detected, `Killed` plus `Timeout`, out of all mutants except `CompileError`, as a percentage with one decimal.
 
