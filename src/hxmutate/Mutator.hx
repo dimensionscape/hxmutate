@@ -210,8 +210,9 @@ class Mutator {
 	}
 
 	static function walk(e:Expr, allowed:Array<String>, file:String):Expr {
-		if (e == null)
-			return null;
+		// An empty `default:` is an Expr whose expr is null: nothing to mutate.
+		if (e == null || e.expr == null)
+			return e;
 		function w(x:Expr):Expr
 			return walk(x, allowed, file);
 		inline function at(def:ExprDef):Expr

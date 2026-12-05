@@ -91,6 +91,13 @@ class TestRunner extends utest.Test {
 		Assert.stringContains('@:noMutate: "Nope" is not a mutator', err.join("\n"));
 	}
 
+	function testEmptyDefaultCase() {
+		// An empty `default:` has a null expression; mutating past it used to crash.
+		Assert.equals(0, run("empty-default"));
+		Assert.equals(0, err.length);
+		Assert.equals("mutation score: 100.0%", out[out.length - 2]);
+	}
+
 	function testMissingConfig() {
 		Assert.equals(2, run("no-such-project"));
 		Assert.isTrue(err[0].startsWith("hxmutate: error: no folder at"));
