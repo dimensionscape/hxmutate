@@ -4,9 +4,18 @@ import haxe.Json;
 import sys.FileSystem;
 import sys.io.File;
 
+using StringTools;
+
+/** The function a mutant is in: `pack.Type.field`, and the lines of its own `file`, from 1, inclusive. **/
+typedef ManifestFunction = {
+	name:String,
+	first:Int,
+	last:Int
+}
+
 /** One mutant, as the mutator lists it for the runner. See `docs/formats.md`. **/
 typedef ManifestEntry = {
-	/** The mutant's name in the report and in `HXMUTATE_ACTIVE`. **/
+	/** The mutant's name in the report and in `HXMUTATE_ACTIVE`: 12 hex digits made from the source. **/
 	id:String,
 	/** `FILE|START|END|MUTATOR|N`: names the mutant in compiler errors and in the settings' `exclude`. **/
 	key:String,
@@ -16,24 +25,83 @@ typedef ManifestEntry = {
 	replacement:String,
 	location:{start:{line:Int, column:Int}, end:{line:Int, column:Int}},
 	/** True when the settings left it out: it is reported as `CompileError`. **/
-	excluded:Bool
+	excluded:Bool,
+	/** The field it is in. It is `"function"` in the file (a keyword here); null in a manifest written without it. **/
+	?fn:ManifestFunction
+}
+
+/** A source file the build compiled: project-relative, with the SHA-1 of its bytes. **/
+typedef ManifestFile = {
+	file:String,
+	hash:String
+}
+
+typedef ManifestData = {
+	mutants:Array<ManifestEntry>,
+	/** Every source file of the project folder that the build compiled. Null in a manifest written without it. **/
+	files:Null<Array<ManifestFile>>
 }
 
 /** The manifest: every mutant in the build, in the order they are run and reported. **/
 class Manifest {
-	public static function write(path:String, mutants:Array<ManifestEntry>):Void {
-		File.saveContent(path, Json.stringify({mutants: mutants}, null, "  "));
+	public static function write(path:String, mutants:Array<ManifestEntry>, ?files:Array<ManifestFile>):Void {
+		var list:Array<Dynamic> = [];
+		for (m in mutants) {
+			var o:Dynamic = {};
+			for (f in Reflect.fields(m))
+				if (f != "fn")
+					Reflect.setField(o, f, Reflect.field(m, f));
+			if (m.fn != null)
+				Reflect.setField(o, "function", m.fn);
+			list.push(o);
+		}
+		File.saveContent(path, Json.stringify({mutants: list, files: files == null ? [] : files}, null, "  "));
 	}
 
 	/** The mutants, or null when the mutator wrote no manifest. **/
 	public static function read(path:String):Null<Array<ManifestEntry>> {
+		var data = readData(path);
+		return data == null ? null : data.mutants;
+	}
+
+	/** The mutants and the files, or null when the mutator wrote no manifest. **/
+	public static function readData(path:String):Null<ManifestData> {
 		if (!FileSystem.exists(path))
 			return null;
-		return Json.parse(File.getContent(path)).mutants;
+		var json:Dynamic = Json.parse(File.getContent(path));
+		var mutants:Array<ManifestEntry> = json.mutants;
+		for (m in mutants)
+			m.fn = Reflect.field(m, "function");
+		return {mutants: mutants, files: json.files};
 	}
 
 	public static function delete(path:String):Void {
 		if (FileSystem.exists(path))
 			FileSystem.deleteFile(path);
+	}
+
+	/**
+		How many files in `root` that the `mutate` patterns match are not in `compiled`, the build's
+		list (`ManifestData.files`). A folder or file whose name starts with `.` is not looked into.
+	**/
+	public static function notInBuild(root:String, mutate:Array<String>, compiled:Array<ManifestFile>):Int {
+		var windows = Sys.systemName() == "Windows";
+		function fold(s:String):String
+			return windows ? s.toLowerCase() : s;
+		var inBuild = [for (f in compiled) fold(f.file) => true];
+		var outside = 0;
+		function walk(rel:String):Void {
+			for (name in FileSystem.readDirectory(rel == "" ? root : root + "/" + rel)) {
+				if (name.startsWith("."))
+					continue;
+				var r = rel == "" ? name : rel + "/" + name;
+				if (FileSystem.isDirectory(root + "/" + r))
+					walk(r);
+				else if (Lambda.exists(mutate, g -> Glob.matches(g, r)) && !inBuild.exists(fold(r)))
+					outside++;
+			}
+		}
+		walk("");
+		return outside;
 	}
 }

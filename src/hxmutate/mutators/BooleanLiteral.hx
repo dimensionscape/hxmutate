@@ -3,6 +3,7 @@ package hxmutate.mutators;
 #if macro
 import haxe.macro.Expr;
 import hxmutate.Guard;
+import hxmutate.Guard.Form;
 import hxmutate.mutators.Mutators.Site;
 #end
 
@@ -23,7 +24,7 @@ class BooleanLiteral {
 	public static function negation(site:Site, e:Expr, base:Expr, x:Expr, x2:Expr):Null<Expr> {
 		if (!Mutators.allows(site, NAME))
 			return null;
-		return Guard.make(e, base, NAME, [{make: _ -> x2, text: Mutators.print(x.expr, x.pos)}], site.file);
+		return Guard.make(e, base, NAME, [{make: _ -> x2, text: Mutators.print(x.expr, x.pos)}], site.file, Form.Not);
 	}
 	#end
 }

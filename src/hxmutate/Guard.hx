@@ -1,12 +1,17 @@
 package hxmutate;
 
 #if macro
+import haxe.crypto.Sha1;
 import haxe.io.Bytes;
 import haxe.macro.Context;
 import haxe.macro.Expr;
 import haxe.macro.PositionTools;
 import hxmutate.Manifest.ManifestEntry;
+import hxmutate.Manifest.ManifestFile;
+import hxmutate.mutators.Mutators;
 import hxmutate.rt.Env;
+import sys.FileSystem;
+import sys.io.File;
 
 /** One variant of an expression: how to build it at a position, and its text for the report. **/
 typedef Variant = {
@@ -14,11 +19,45 @@ typedef Variant = {
 	text:String
 }
 
+/**
+	How a guard is written, so that no operand of the code appears twice in it (`design.md`, "The
+	mutator"). `Chain` is for variants that don't copy anything big: `is(n) ? v1 : is(m) ? v2 : base`.
+	The others take what they need from `base`, the original operation with its operands already walked.
+**/
+enum Form {
+	/** `is(n) ? v1 : is(m) ? v2 : base`. **/
+	Chain;
+	/** `a == b` and `a != b`, one variant: `(base) != is(n)`. **/
+	Flip;
+	/** `!x`, one variant: `x == is(n)`. **/
+	Not;
+	/** `a && b` and `a || b`, one variant: `{ var t = a; (t != is(n)) ? b : t; }` (`==` for `||`). **/
+	Short;
+	/** `a < b` and the other three ordering operators: a chain, with the operands in variables when they hold guards. **/
+	Order;
+}
+
+/** The field the walk is in: where it is, and what to call it. **/
+private typedef FieldContext = {
+	rawFile:String,
+	min:Int,
+	max:Int,
+	file:String,
+	type:String,
+	name:String,
+	first:Int,
+	last:Int
+}
+
 private typedef Made = {
 	index:Int,
 	key:String,
 	file:String,
+	field:String,
+	fieldFirst:Int,
+	fieldLast:Int,
 	mutatorName:String,
+	original:String,
 	replacement:String,
 	min:Int,
 	max:Int,
@@ -32,28 +71,99 @@ private typedef Made = {
 	each of its variants and records the mutants; `Guard.finish` numbers them, embeds the table
 	the runtime reads and writes the manifest. The mutators (in `mutators/`) decide what the
 	variants are; this decides how they are written into the code and how they are named.
+
+	A mutant is a place in the source (file, start, end, mutator, variant). However many times the
+	build compiles the code at a place, it has one mutant, and every copy tests the same number.
 **/
 class Guard {
 	/** The file name in the position of a mutant's replacement: compiler errors there name the mutant. **/
 	public static inline var MUTANT_FILE = "hxmutate-mutant";
 
+	/** The metadata on a guard, so that code a macro copies with its guards isn't guarded twice. **/
+	public static inline var GUARD_META = ":hxmutate";
+
+	static inline var TEMP = "__hxm_t";
+	static inline var LEFT = "__hxm_l";
+	static inline var RIGHT = "__hxm_r";
+
 	static var excluded:Map<String, Bool>;
 	static var entries:Array<Made>;
+	/** Place key => build index, for the places already made (-1: left out). **/
+	static var places:Map<String, Int>;
 	static var nextIndex = 0;
 	static var written = false;
+	static var field:Null<FieldContext>;
 
 	/** Starts a build: `exclude` is the settings' list of keys to leave out. **/
 	public static function start(exclude:Array<String>):Void {
 		excluded = [for (k in exclude) k => true];
 		entries = [];
+		places = new Map();
 	}
 
 	public static function started():Bool {
 		return entries != null;
 	}
 
-	/** Numbers the mutants by file, then position, and writes the manifest and the id table. **/
-	public static function finish(manifestPath:String):Void {
+	/**
+		The walk enters a field: mutants are made only for code whose position is in this
+		field's own file, between its start and its end. `file` is the project-relative path of
+		`pos`'s file, `type` the type the field is declared in (`pack.Type`) and `name` the field.
+	**/
+	public static function enter(file:String, pos:Position, type:String, name:String):Void {
+		var info = Context.getPosInfos(pos);
+		var loc = PositionTools.toLocation(pos);
+		field = {
+			rawFile: info.file,
+			min: info.min,
+			max: info.max,
+			file: file,
+			type: type,
+			name: name,
+			first: loc.range.start.line,
+			last: loc.range.end.line
+		};
+	}
+
+	public static function leave():Void {
+		field = null;
+	}
+
+	/** Whether `pos` is inside the field being walked: code that a macro wrote or brought has a position that isn't. **/
+	static function inField(pos:Position):Bool {
+		if (field == null)
+			return false;
+		var info = Context.getPosInfos(pos);
+		return info.file == field.rawFile && info.min >= field.min && info.max <= field.max;
+	}
+
+	/** The project-relative files that have mutants. **/
+	public static function filesWithMutants():Array<String> {
+		var seen = new Map<String, Bool>();
+		for (e in entries)
+			seen.set(e.file, true);
+		return [for (f in seen.keys()) f];
+	}
+
+	/** Whether `e` holds a guard. **/
+	public static function isGuarded(e:Expr):Bool {
+		var found = false;
+		function look(x:Expr):Void {
+			if (found)
+				return;
+			switch x.expr {
+				case EMeta({name: GUARD_META}, _):
+					found = true;
+				default:
+					haxe.macro.ExprTools.iter(x, look);
+			}
+		}
+		look(e);
+		return found;
+	}
+
+	/** Numbers the mutants by file, then position, gives them their ids, and writes the manifest and the id table. **/
+	public static function finish(manifestPath:String, files:Array<ManifestFile>):Void {
 		if (written || entries == null)
 			return;
 		written = true;
@@ -68,64 +178,186 @@ class Guard {
 		});
 		var table = [];
 		var mutants:Array<ManifestEntry> = [];
-		for (i in 0...entries.length) {
-			var e = entries[i];
-			table.push(e.excluded ? -1 : e.index);
+		var sameBefore = new Map<String, Int>();
+		var used = new Map<String, String>();
+		for (e in entries) {
+			var n = sameBefore.get(e.field + "\n" + e.mutatorName + "\n" + e.original + "\n" + e.replacement);
+			if (n == null)
+				n = 0;
+			sameBefore.set(e.field + "\n" + e.mutatorName + "\n" + e.original + "\n" + e.replacement, n + 1);
+			var id = Sha1.encode([e.file, e.field, e.mutatorName, e.original, e.replacement, Std.string(n)].join("\n")).substr(0, 12);
+			if (used.exists(id))
+				Context.fatalError('hxmutate: two mutants have the id $id (${used.get(id)} and ${e.key})', Context.currentPos());
+			used.set(id, e.key);
+			if (!e.excluded)
+				table.push(id + "=" + e.index);
 			mutants.push({
-				id: Std.string(i + 1),
+				id: id,
 				key: e.key,
 				file: e.file,
 				mutatorName: e.mutatorName,
 				replacement: e.replacement,
 				location: e.location,
-				excluded: e.excluded
+				excluded: e.excluded,
+				fn: {name: e.field, first: e.fieldFirst, last: e.fieldLast}
 			});
 		}
 		Context.addResource(Env.IDS_RESOURCE, Bytes.ofString(table.join(",")));
-		Manifest.write(manifestPath, mutants);
+		Manifest.write(manifestPath, mutants, files);
 	}
 
 	/**
-		`(Active.is(i) ? variant_i : … : base)` for each variant not left out. `orig` is the
-		unmutated expression: its position and text are the mutant's location.
+		`orig` is the unmutated expression: its position and text are the mutant's, and `base` is it
+		with its operands walked. Returns the code to compile in its place: `base` wrapped in the
+		switch for each variant not left out, written as `form` says. Code that isn't in the field's
+		own place is returned as it is.
 	**/
-	public static function make(orig:Expr, base:Expr, mutatorName:String, variants:Array<Variant>, file:String):Expr {
+	public static function make(orig:Expr, base:Expr, mutatorName:String, variants:Array<Variant>, file:String, form:Form = Chain):Expr {
+		if (!inField(orig.pos))
+			return base;
 		var info = Context.getPosInfos(orig.pos);
 		var loc = PositionTools.toLocation(orig.pos);
-		var result = base;
-		var made:Array<{index:Int, key:String}> = [];
+		var original:Null<String> = null;
+		var indices:Array<Int> = [];
+		var keys:Array<String> = [];
 		for (k in 0...variants.length) {
 			var key = '$file|${info.min}|${info.max}|$mutatorName|$k';
-			var isExcluded = excluded.exists(key);
-			var index = isExcluded ? -1 : nextIndex++;
-			entries.push({
-				index: index,
-				key: key,
-				file: file,
-				mutatorName: mutatorName,
-				replacement: variants[k].text,
-				min: info.min,
-				max: info.max,
-				seq: entries.length,
-				location: {
-					start: {line: loc.range.start.line, column: loc.range.start.character},
-					end: {line: loc.range.end.line, column: loc.range.end.character}
-				},
-				excluded: isExcluded
-			});
-			made.push({index: index, key: key});
+			var index = places.get(key);
+			if (index == null) {
+				var isExcluded = excluded.exists(key);
+				index = isExcluded ? -1 : nextIndex++;
+				places.set(key, index);
+				if (original == null)
+					original = Mutators.print(orig.expr, orig.pos);
+				entries.push({
+					index: index,
+					key: key,
+					file: file,
+					field: field.type + "." + field.name,
+					fieldFirst: field.first,
+					fieldLast: field.last,
+					mutatorName: mutatorName,
+					original: original,
+					replacement: variants[k].text,
+					min: info.min,
+					max: info.max,
+					seq: entries.length,
+					location: {
+						start: {line: loc.range.start.line, column: loc.range.start.character},
+						end: {line: loc.range.end.line, column: loc.range.end.character}
+					},
+					excluded: isExcluded
+				});
+			}
+			indices.push(index);
+			keys.push(key);
 		}
+		if (Lambda.fold(indices, (i, live) -> i >= 0 ? live + 1 : live, 0) == 0)
+			return base;
+		var guarded = switch form {
+			case Flip if (variants.length == 1): flip(orig, base, indices[0]);
+			case Not if (variants.length == 1): not(orig, base, indices[0]);
+			case Short if (variants.length == 1): short(orig, base, indices[0]);
+			case Order: order(orig, base, variants, indices, keys);
+			default: chain(orig, base, variants, indices, keys);
+		}
+		return {expr: EMeta({name: GUARD_META, pos: orig.pos}, {expr: EParenthesis(guarded), pos: orig.pos}), pos: orig.pos};
+	}
+
+	static function isOn(pos:Position, index:Int):Expr {
+		return macro @:pos(pos) hxmutate.rt.Active.is($v{index});
+	}
+
+	static function mutantPos(key:String):Position {
+		return Context.makePosition({file: '$MUTANT_FILE[$key]', min: 0, max: 0});
+	}
+
+	static function chain(orig:Expr, base:Expr, variants:Array<Variant>, indices:Array<Int>, keys:Array<String>):Expr {
+		var result = base;
 		var k = variants.length - 1;
 		while (k >= 0) {
-			if (made[k].index >= 0) {
-				var p = Context.makePosition({file: '$MUTANT_FILE[${made[k].key}]', min: 0, max: 0});
+			if (indices[k] >= 0) {
+				var p = mutantPos(keys[k]);
 				var variant:Expr = {expr: EParenthesis(variants[k].make(p)), pos: p};
-				var test = macro @:pos(orig.pos) hxmutate.rt.Active.is($v{made[k].index});
-				result = {expr: ETernary(test, variant, result), pos: orig.pos};
+				result = {expr: ETernary(isOn(orig.pos, indices[k]), variant, result), pos: orig.pos};
 			}
 			k--;
 		}
-		return result == base ? base : {expr: EParenthesis(result), pos: orig.pos};
+		return result;
+	}
+
+	/** `(a == b) != is(n)`: the same operands, once. **/
+	static function flip(orig:Expr, base:Expr, index:Int):Expr {
+		return {expr: EBinop(OpNotEq, {expr: EParenthesis(base), pos: orig.pos}, isOn(orig.pos, index)), pos: orig.pos};
+	}
+
+	/** `x == is(n)` for `!x`. **/
+	static function not(orig:Expr, base:Expr, index:Int):Expr {
+		return switch base.expr {
+			case EUnop(OpNot, false, x):
+				{expr: EBinop(OpEq, x, isOn(orig.pos, index)), pos: orig.pos};
+			default:
+				{expr: ETernary(isOn(orig.pos, index), base, base), pos: orig.pos};
+		}
+	}
+
+	/** `{ var t = a; (t != is(n)) ? b : t; }` for `&&`, with `==` for `||`: both keep short-circuiting. **/
+	static function short(orig:Expr, base:Expr, index:Int):Expr {
+		return switch base.expr {
+			case EBinop(op = OpBoolAnd | OpBoolOr, a, b):
+				var t:Expr = {expr: EConst(CIdent(TEMP)), pos: orig.pos};
+				var test:Expr = {expr: EBinop(op == OpBoolAnd ? OpNotEq : OpEq, t, isOn(orig.pos, index)), pos: orig.pos};
+				{
+					expr: EBlock([
+						{expr: EVars([{name: TEMP, type: null, expr: a, isFinal: false}]), pos: orig.pos},
+						{expr: ETernary({expr: EParenthesis(test), pos: orig.pos}, b, t), pos: orig.pos}
+					]),
+					pos: orig.pos
+				};
+			default:
+				base;
+		}
+	}
+
+	/**
+		`is(n) ? a <= b : is(m) ? a >= b : a < b`. Copying the operands three times is nothing when
+		they hold no guards; when they do, both are evaluated into variables first, in the order the
+		original evaluates them, except a literal, which keeps whatever type the comparison gives it.
+	**/
+	static function order(orig:Expr, base:Expr, variants:Array<Variant>, indices:Array<Int>, keys:Array<String>):Expr {
+		var parts = switch base.expr {
+			case EBinop(op, a, b): {op: op, a: a, b: b};
+			default: null;
+		}
+		if (parts == null || !(isGuarded(parts.a) || isGuarded(parts.b)))
+			return chain(orig, base, variants, indices, keys);
+		function isLiteral(x:Expr):Bool
+			return switch x.expr {
+				case EConst(CIdent(_)) | EConst(CRegexp(_, _)): false;
+				case EConst(_): true;
+				default: false;
+			}
+		var vars:Array<Var> = [];
+		function bind(name:String, x:Expr):Expr {
+			if (isLiteral(x))
+				return x;
+			vars.push({name: name, type: null, expr: x, isFinal: false});
+			return {expr: EConst(CIdent(name)), pos: orig.pos};
+		}
+		var l = bind(LEFT, parts.a);
+		var r = bind(RIGHT, parts.b);
+		var inner:Array<Variant> = [
+			for (v in variants)
+				{
+					make: p -> switch v.make(p).expr {
+						case EBinop(vop, _, _): {expr: EBinop(vop, l, r), pos: p};
+						default: v.make(p);
+					},
+					text: v.text
+				}
+		];
+		var body = chain(orig, {expr: EBinop(parts.op, l, r), pos: base.pos}, inner, indices, keys);
+		return {expr: EBlock([{expr: EVars(vars), pos: orig.pos}, body]), pos: orig.pos};
 	}
 }
 #end

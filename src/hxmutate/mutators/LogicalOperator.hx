@@ -3,6 +3,7 @@ package hxmutate.mutators;
 #if macro
 import haxe.macro.Expr;
 import hxmutate.Guard;
+import hxmutate.Guard.Form;
 import hxmutate.mutators.Mutators.Site;
 #end
 
@@ -16,7 +17,7 @@ class LogicalOperator {
 		// When `b` assigns a variable, the mutant would use the variable without assigning it.
 		if (variant == null || !Mutators.allows(site, NAME) || Mutators.assigns(b))
 			return null;
-		return Guard.make(e, base, NAME, [{make: Mutators.binop(variant, a2, b2), text: Mutators.print(EBinop(variant, a, b), e.pos)}], site.file);
+		return Guard.make(e, base, NAME, [{make: Mutators.binop(variant, a2, b2), text: Mutators.print(EBinop(variant, a, b), e.pos)}], site.file, Form.Short);
 	}
 
 	static function variantOf(op:Binop):Null<Binop> {

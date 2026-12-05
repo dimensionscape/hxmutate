@@ -6,7 +6,7 @@ The parts of hxmutate meet in files, environment variables and one compiler flag
 | --- | --- | --- |
 | user → runner | `hxmutate.json` | built: `runner/Config.hx` |
 | runner → mutator | the settings file | built: `MutatorSettings.hx` |
-| mutator → runner | the manifest | built: `Manifest.hx`; more fields planned (B1) |
+| mutator → runner | the manifest | built: `Manifest.hx` |
 | mutator → runtime | the id table, a build resource | built: `rt/Env.hx`, `Guard.hx`, `rt/Active.hx` |
 | runner → runtime | environment variables | `HXMUTATE_ACTIVE` built (`rt/Env.hx`); the rest planned |
 | compiler → runner | errors that name a mutant | built: `runner/CompilerErrors.hx` |
@@ -35,26 +35,42 @@ The working folder is `.hxmutate/` in the project folder (`hxmutate.md`, "Workin
 
 ## The manifest (built)
 
-Written by `Guard.finish` when typing ends (`Context.onAfterTyping`); read by `Build.hx` through `Manifest.read`. One entry per mutant, in the order they are run and reported (file path, then position). Typed as `Manifest.ManifestEntry`:
+Written by `Guard.finish` when typing ends (`Context.onAfterTyping`); read by `Build.hx` through `Manifest.read` and `Manifest.readData`. One entry per mutant, in the order they are run and reported (file path, then position), and the files the build compiled. Typed as `Manifest.ManifestData`:
 
 ```json
-{"mutants": [{"id": "1", "key": "src/Calc.hx|47|56|EqualityOperator|0", "file": "src/Calc.hx", "mutatorName": "EqualityOperator", "replacement": "age > 18", "location": {"start": {"line": 5, "column": 10}, "end": {"line": 5, "column": 19}}, "excluded": false}]}
+{"mutants": [{"id": "b35f972822f6", "key": "src/Calc.hx|47|56|EqualityOperator|0", "file": "src/Calc.hx", "mutatorName": "EqualityOperator", "replacement": "age > 18", "location": {"start": {"line": 5, "column": 10}, "end": {"line": 5, "column": 19}}, "excluded": false, "function": {"name": "Calc.isAdult", "first": 4, "last": 6}}],
+ "files": [{"file": "src/Calc.hx", "hash": "3dffaa991b6f6f9a33871d3faaf133fe5fb1fdf4"}]}
 ```
 
-- `id`: the mutant's name in the report and in `HXMUTATE_ACTIVE`. Today it is its place in the run, `"1"` upward, as a string. **Planned (B1):** 12 hex digits made from the source (`hxmutate.md`, "Ids"). Every module treats an id as an opaque string; none may count on it being a number.
-- `key`: `FILE|START|END|MUTATOR|N`, START and END byte offsets, N the variant's place among the mutants at that expression. It is what compiler errors and `exclude` name. **Planned (B1):** keys may change when places become the unit; whatever they become, `CompilerErrors` finds them in the compiler's output.
+- `id`: the mutant's name in the report and in `HXMUTATE_ACTIVE`: 12 hex digits, the start of the SHA-1 of six values made from the source (`hxmutate.md`, "Ids"; `Guard.finish`). Every module treats an id as an opaque string.
+- `key`: `FILE|START|END|MUTATOR|N`, START and END byte offsets, N the variant's place among the mutants at that expression. It names a place, so a place that the build compiles many times has one key (and one mutant). It is what compiler errors and `exclude` name; `CompilerErrors` finds it in the compiler's output.
 - `location`: line and column of the original code, both from 1, the end exclusive.
 - `excluded`: true when `exclude` named the key.
+- `function`: the field the mutant is in: `name` is `pack.Type.field` (`new` for a constructor; for a class a macro copied, the type the code is written in), `first` and `last` the lines of its own `file`, from 1, inclusive. It is `fn` in `Manifest.ManifestEntry`, `function` being a keyword.
+- `files`: every file of the project folder that the build compiled (the files of the typed types, and the files with mutants), project-relative, sorted, with the SHA-1 of its bytes in 40 hex digits. The runner counts the files `mutate` matches that are not in it, and says so (`hxmutate.md`, "Files outside the build").
 
-**Planned (B1), what C1 needs:** for each mutant its function (`pack.Type.field`, file, first and last line), and the list of every source file the build compiled with a hash. C1 develops against hand-written manifests until B1 lands these.
+Mutants exist only for code in its own place: a position in the same file as the field it is compiled in, between the field's start and end (`Guard.enter`, `Guard.make`). Code a macro wrote or brought has no mutant, and neither has code typed in the macro context (`Mutator.build`).
 
 ### The id table
 
-The mutator embeds the build resource `hxmutate_ids` (`Env.IDS_RESOURCE`): a comma-separated list of build indices, entry *n* (from 1) being the index of the mutant whose number is *n*, or `-1` for one that was left out. A guard in the code is `hxmutate.rt.Active.is(INDEX)`. `Active` reads `HXMUTATE_ACTIVE`, looks the number up in the table and compares. **Planned (B1):** the table maps ids to indices once ids stop being numbers.
+The mutator embeds the build resource `hxmutate_ids` (`Env.IDS_RESOURCE`): `ID=INDEX,ID=INDEX,…`, an id and the build index of its mutant, for each mutant not left out. A guard in the code is `hxmutate.rt.Active.is(INDEX)`, and `INDEX` is the same in every copy of the code. `Active` reads `HXMUTATE_ACTIVE`, looks the id up in the table (`Active.lookup`) and compares indices. An id that isn't in the table activates nothing.
+
+### The guards
+
+`Guard.make` writes each mutant's guard so that no operand of the code appears twice in it, and marks it `@:hxmutate` so that code a macro copies with its guards in it isn't guarded again:
+
+| Original | Guard |
+| --- | --- |
+| `a == b`, `a != b` | `(a == b) != is(n)` |
+| `!x` | `x == is(n)` |
+| `a && b` | `{ var t = a; (t != is(n)) ? b : t; }` |
+| `a \|\| b` | `{ var t = a; (t == is(n)) ? b : t; }` |
+| `a < b` and the other three | `is(n) ? a <= b : is(m) ? a >= b : a < b`; when `a` or `b` holds a guard, both go into variables first, except a literal |
+| a condition, `true`, `false` | `is(n) ? true : is(m) ? false : cond` |
 
 ### A mutant's position
 
-Every replacement is given a position in the file `hxmutate-mutant[KEY]` (`Guard.MUTANT_FILE`), so an error in it reads `hxmutate-mutant[KEY]:1: character 1 : MESSAGE` and `CompilerErrors.inMutants` finds the key. Errors anywhere else are not placed by this; the ladder (C1) deals with them.
+Every replacement is given a position in the file `hxmutate-mutant[KEY]` (`Guard.MUTANT_FILE`), so an error in it reads `hxmutate-mutant[KEY]:1: character 1 : MESSAGE` and `CompilerErrors.inMutants` finds the key. Errors anywhere else are not placed by this; the ladder (C1) deals with them. The guards of `==`, `!=`, `!x`, `&&` and `||` (the first four rows of the table above) have no replacement written out, so an error in one is not at a mutant; for those operators the mutant type-checks whenever the original does.
 
 ## Environment variables
 

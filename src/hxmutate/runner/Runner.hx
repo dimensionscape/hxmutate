@@ -2,6 +2,7 @@ package hxmutate.runner;
 
 import hxmutate.Failure;
 import hxmutate.Glob;
+import hxmutate.Manifest;
 import hxmutate.Paths;
 import hxmutate.rt.Env;
 import hxmutate.runner.Cli.Options;
@@ -60,6 +61,12 @@ class Runner {
 		var built = Build.run(plan, cfg);
 		if (built.mutants.length == 0)
 			throw new Failure(nothingToMutate(dir, cfg));
+		var compiled = Manifest.readData(plan.manifestPath);
+		if (compiled != null && compiled.files != null) {
+			var outside = Manifest.notInBuild(dir, cfg.mutate, compiled.files);
+			if (outside > 0)
+				print('hxmutate: $outside files match mutate but are not in the test build');
+		}
 		var baselineSeconds = Baseline.run(plan, cfg.dryRunTimeoutMinutes);
 		print(Mutants.announce(Mutants.toRun(built), baselineSeconds));
 		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print);

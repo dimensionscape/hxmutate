@@ -2,9 +2,10 @@ package hxmutate.rt;
 
 /**
 	The runtime switch. Each mutant in a build is guarded by `Active.is(n)`, n its index in this
-	build; `HXMUTATE_ACTIVE` names a mutant by its number in the report, and the build's
-	`hxmutate_ids` resource maps those numbers to indices. With the variable unset or empty,
-	no mutant is active and the build behaves as the unmutated source.
+	build; `HXMUTATE_ACTIVE` names a mutant by its id (12 hex digits, in the report), and the
+	build's `hxmutate_ids` resource maps ids to indices: `ID=INDEX,ID=INDEX,…`. With the variable
+	unset or empty, or naming no mutant in the table, none is active and the build behaves as the
+	unmutated source.
 
 	Compiled into the user's tests and run before their statics exist: use `Sys`, files, arrays
 	and strings, and nothing else (see `docs/formats.md`, "The runtime").
@@ -24,17 +25,24 @@ class Active {
 		var value = Sys.getEnv(Env.ACTIVE);
 		if (value == null || value == "")
 			return -1;
-		var number = Std.parseInt(value);
 		var table = haxe.Resource.getString(Env.IDS_RESOURCE);
-		if (number == null || table == null || table == "")
-			return -1;
-		var indices = table.split(",");
-		if (number < 1 || number > indices.length)
-			return -1;
-		var index = Std.parseInt(indices[number - 1]);
-		return index == null ? -1 : index;
+		return table == null ? -1 : lookup(table, value);
 		#else
 		return -1;
 		#end
+	}
+
+	/** The index `table` gives `id`, or -1 when it doesn't hold it. **/
+	public static function lookup(table:String, id:String):Int {
+		if (id == "")
+			return -1;
+		for (entry in table.split(",")) {
+			var at = entry.indexOf("=");
+			if (at > 0 && entry.substr(0, at) == id) {
+				var index = Std.parseInt(entry.substr(at + 1));
+				return index == null ? -1 : index;
+			}
+		}
+		return -1;
 	}
 }

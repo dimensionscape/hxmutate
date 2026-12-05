@@ -1,14 +1,20 @@
 package hxmutate;
 
 #if macro
+import haxe.crypto.Sha1;
 import haxe.macro.Compiler;
 import haxe.macro.Context;
 import haxe.macro.Expr;
 import haxe.macro.ExprTools;
+import haxe.macro.Type.AbstractType;
+import haxe.macro.Type.ClassType;
+import haxe.macro.Type.ModuleType;
+import hxmutate.Manifest.ManifestFile;
 import hxmutate.mutators.BooleanLiteral;
 import hxmutate.mutators.ConditionalExpression;
 import hxmutate.mutators.Mutators;
 import sys.FileSystem;
+import sys.io.File;
 
 using StringTools;
 #end
@@ -43,11 +49,38 @@ class Mutator {
 		Guard.start(s.exclude);
 		fileCache = new Map();
 		Compiler.addGlobalMetadata("", "@:build(hxmutate.Mutator.build())", true, true, false);
-		Context.onAfterTyping(_ -> Guard.finish(manifestPath));
+		Context.onAfterTyping(types -> Guard.finish(manifestPath, compiledFiles(types)));
+	}
+
+	/** The files of the project folder that the build compiled, with a hash of each. **/
+	static function compiledFiles(types:Array<ModuleType>):Array<ManifestFile> {
+		var rels = new Map<String, Bool>();
+		function add(pos:Position):Void {
+			var raw = Context.getPosInfos(pos).file;
+			var full = try FileSystem.fullPath(raw) catch (_:Dynamic) null;
+			var rel = full == null || !FileSystem.exists(full) ? null : Paths.relative(root, full);
+			if (rel != null && rel.endsWith(".hx"))
+				rels.set(rel, true);
+		}
+		for (t in types)
+			add(switch t {
+				case TClassDecl(c): c.get().pos;
+				case TEnumDecl(e): e.get().pos;
+				case TTypeDecl(d): d.get().pos;
+				case TAbstract(a): a.get().pos;
+			});
+		for (rel in Guard.filesWithMutants())
+			rels.set(rel, true);
+		var names = [for (rel in rels.keys()) rel];
+		names.sort((a, b) -> a < b ? -1 : a > b ? 1 : 0);
+		return [for (rel in names) {file: rel, hash: Sha1.make(File.getBytes(root + "/" + rel)).toHex()}];
 	}
 
 	public static function build():Array<Field> {
 		if (!Guard.started())
+			return null;
+		// Mutants belong to the test build only: this runs for the macro context too, when a macro uses a class.
+		if (Context.defined("macro"))
 			return null;
 		var ref = Context.getLocalClass();
 		if (ref == null)
@@ -58,10 +91,12 @@ class Mutator {
 		var fields = Context.getBuildFields();
 		var allowed = allowedBy(c.meta.get(), Mutators.all);
 		var inAbstract = false;
+		var abstractType:Null<AbstractType> = null;
 		switch c.kind {
 			case KAbstractImpl(a):
 				inAbstract = true;
-				allowed = allowedBy(a.get().meta.get(), allowed);
+				abstractType = a.get();
+				allowed = allowedBy(abstractType.meta.get(), allowed);
 			default:
 		}
 		if (allowed.length == 0)
@@ -74,6 +109,7 @@ class Mutator {
 			var a = allowedBy(f.meta, allowed);
 			if (a.length == 0 || has(f.access, AMacro))
 				continue;
+			Guard.enter(file, f.pos, ownerOf(c, abstractType, f.pos), f.name);
 			switch f.kind {
 				case FFun(fn):
 					if (fn.expr != null) {
@@ -92,8 +128,40 @@ class Mutator {
 						changed = true;
 					}
 			}
+			Guard.leave();
 		}
 		return changed ? fields : null;
+	}
+
+	/**
+		The type a field belongs to, as `pack.Type`, for the mutant's id. A class a macro defines as a
+		copy of another (`@:genericBuild`) has the name of the copy, but its fields are written in a
+		file with another module: the field belongs to that module's type, the same in every copy.
+	**/
+	static function ownerOf(c:ClassType, abstractType:Null<AbstractType>, pos:Position):String {
+		var name = abstractType != null ? abstractType.pack.concat([abstractType.name]) : c.pack.concat([c.name.endsWith("_Fields_") ? c.name.substr(0, c.name.length - 8) : c.name]);
+		var module = moduleOfFile(Context.getPosInfos(pos).file);
+		return module == null || module == c.module ? name.join(".") : module;
+	}
+
+	static var classPaths:Array<String>;
+
+	/** The module that a source file is, by the class path it is in: `src/lime/app/Event.hx` is `lime.app.Event`. **/
+	static function moduleOfFile(file:String):Null<String> {
+		if (classPaths == null)
+			classPaths = [
+				for (p in Context.getClassPath())
+					if (p != "")
+						try Paths.normalize(FileSystem.fullPath(p)) catch (_:Dynamic) continue
+			];
+		var full = try Paths.normalize(FileSystem.fullPath(file)) catch (_:Dynamic) return null;
+		var best:Null<String> = null;
+		for (cp in classPaths) {
+			var rel = Paths.relative(cp, full);
+			if (rel != null && rel.endsWith(".hx") && (best == null || rel.length < best.length))
+				best = rel;
+		}
+		return best == null ? null : best.substr(0, best.length - 3).split("/").join(".");
 	}
 
 	static function has(access:Null<Array<Access>>, a:Access):Bool {
@@ -158,7 +226,8 @@ class Mutator {
 			case EMeta(m, inner) if (m.name == ":noMutate"):
 				var a = allowedBy([m], allowed);
 				a.length == 0 ? e : at(EMeta(m, walk(inner, a, file)));
-			case EMeta(m, _) if (m.name == ":macro" || m.name == "macro"):
+			case EMeta(m, _) if (m.name == ":macro" || m.name == "macro" || m.name == Guard.GUARD_META):
+				// A guard already made (code a macro copied, with its guards in it) is left as it is.
 				e;
 			case EBinop(op, a, b):
 				var a2 = w(a), b2 = w(b);

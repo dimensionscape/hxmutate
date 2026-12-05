@@ -3,6 +3,7 @@ package hxmutate.mutators;
 #if macro
 import haxe.macro.Expr;
 import hxmutate.Guard;
+import hxmutate.Guard.Form;
 import hxmutate.mutators.Mutators.Site;
 #end
 
@@ -18,7 +19,7 @@ class EqualityOperator {
 		return Guard.make(e, base, NAME, [
 			for (v in variants)
 				{make: Mutators.binop(v, a2, b2), text: Mutators.print(EBinop(v, a, b), e.pos)}
-		], site.file);
+		], site.file, op == OpEq || op == OpNotEq ? Form.Flip : Form.Order);
 	}
 
 	static function variantsOf(op:Binop):Null<Array<Binop>> {
