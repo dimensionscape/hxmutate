@@ -11,5 +11,7 @@ class TestMain {
 		check(!Gate.both(true, false));
 		check(Gate.either(true, true));
 		check(!Gate.either(false, false));
+		check(Gate.assigns(true, true));
+		check(!Gate.assigns(false, true));
 	}
 }

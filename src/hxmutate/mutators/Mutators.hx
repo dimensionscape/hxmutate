@@ -2,6 +2,7 @@ package hxmutate.mutators;
 
 #if macro
 import haxe.macro.Expr;
+import haxe.macro.ExprTools;
 import haxe.macro.Printer;
 
 /** Where a mutator is looking: the mutators still allowed here, and the file's project-relative path. **/
@@ -48,6 +49,45 @@ class Mutators {
 
 	public static function binop(op:Binop, a:Expr, b:Expr):Position->Expr {
 		return p -> {expr: EBinop(op, a, b), pos: p};
+	}
+
+	/** Whether `e` is the literal `true` (in any parentheses). **/
+	public static function isTrue(e:Expr):Bool {
+		return switch unparen(e).expr {
+			case EConst(CIdent("true")): true;
+			default: false;
+		}
+	}
+
+	/** Whether `e` is the literal `true` or `false` (in any parentheses). **/
+	public static function isLiteral(e:Expr):Bool {
+		return switch unparen(e).expr {
+			case EConst(CIdent("true")), EConst(CIdent("false")): true;
+			default: false;
+		}
+	}
+
+	/** Whether `e` assigns a variable anywhere in it: `=`, `op=`, `++` or `--`. **/
+	public static function assigns(e:Expr):Bool {
+		var found = false;
+		function scan(x:Expr):Void {
+			switch x.expr {
+				case EBinop(OpAssign, _, _), EBinop(OpAssignOp(_), _, _), EUnop(OpIncrement, _, _), EUnop(OpDecrement, _, _):
+					found = true;
+				default:
+					if (!found)
+						ExprTools.iter(x, scan);
+			}
+		}
+		scan(e);
+		return found;
+	}
+
+	static function unparen(e:Expr):Expr {
+		return switch e.expr {
+			case EParenthesis(inner): unparen(inner);
+			default: e;
+		}
 	}
 	#end
 }

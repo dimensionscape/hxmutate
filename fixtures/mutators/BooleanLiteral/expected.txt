@@ -1,3 +1,4 @@
 src/Flags.hx:3:10 BooleanLiteral true -> false Killed
 src/Flags.hx:7:10 BooleanLiteral false -> true Survived
 src/Flags.hx:11:10 BooleanLiteral !b -> b Killed
+src/Flags.hx:15:7 BooleanLiteral true -> false Killed

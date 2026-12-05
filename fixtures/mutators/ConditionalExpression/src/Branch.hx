@@ -17,4 +17,16 @@ class Branch {
 		}
 		return count;
 	}
+
+	public static function forever(n:Int):Int {
+		while (true)
+			return n;
+	}
+
+	public static function assigned(again:Bool):Int {
+		var ok:Bool;
+		if ((ok = again))
+			return 1;
+		return 0;
+	}
 }

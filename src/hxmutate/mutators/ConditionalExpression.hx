@@ -15,10 +15,15 @@ class ConditionalExpression {
 	/**
 		The walked condition `c`, guarded. `walk` walks an expression with the mutators still
 		allowed here. `withTrue` is false for a loop's condition: `true` would only make it never end.
+		A condition that is a literal gets no mutant here (BooleanLiteral changes it), and one that
+		assigns a variable gets none either: the mutant would use the variable without assigning it.
 	**/
 	public static function condition(site:Site, c:Expr, withTrue:Bool, walk:Expr->Expr):Expr {
+		// The `true` of a loop is left alone (BooleanLiteral too): with `false` the function may no longer compile.
+		if (!withTrue && Mutators.isTrue(c))
+			return c;
 		var c2 = walk(c);
-		if (!Mutators.allows(site, NAME))
+		if (!Mutators.allows(site, NAME) || Mutators.isLiteral(c) || Mutators.assigns(c))
 			return c2;
 		var variants:Array<Variant> = [];
 		if (withTrue)

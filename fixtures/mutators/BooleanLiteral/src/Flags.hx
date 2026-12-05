@@ -10,4 +10,10 @@ class Flags {
 	public static function flip(b:Bool):Bool {
 		return !b;
 	}
+
+	public static function twice(x:Int):Int {
+		if (true)
+			x *= 2;
+		return x;
+	}
 }

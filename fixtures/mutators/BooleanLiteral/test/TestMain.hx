@@ -10,5 +10,6 @@ class TestMain {
 		check(Flags.yes());
 		check(Flags.flip(false));
 		check(!Flags.flip(true));
+		check(Flags.twice(3) == 6);
 	}
 }
