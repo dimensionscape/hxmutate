@@ -1,10 +1,13 @@
 package hxmutate.runner;
 
 import haxe.Timer;
+import haxe.io.Path;
+import sys.FileSystem;
 import sys.io.Process;
 import sys.thread.Lock;
 import sys.thread.Thread;
 import hxmutate.Failure;
+import hxmutate.runner.Plan.Command;
 
 typedef ExecResult = {
 	/** Null when the process was stopped for taking too long. **/
@@ -23,7 +26,8 @@ typedef ExecResult = {
 class Exec {
 	public static function run(cmd:String, args:Array<String>, ?timeout:Float):ExecResult {
 		var start = Timer.stamp();
-		var p = try new Process(cmd, args) catch (e:Dynamic) throw new Failure('can\'t start $cmd: $e');
+		var c = command(cmd, args);
+		var p = try new Process(c.program, c.args) catch (e:Dynamic) throw new Failure('can\'t start $cmd: $e');
 		var outputs = new Lock();
 		var out = "", err = "";
 		Thread.create(() -> {
@@ -59,5 +63,30 @@ class Exec {
 			stderr: err,
 			seconds: seconds
 		};
+	}
+
+	/**
+		The program to start for `cmd`. On Windows the process call finds only `.exe` files on the
+		PATH, but the shell also runs a `.cmd` or `.bat` (lix's and npm's `haxe` are these), so when
+		the first match on the PATH is one of those it is started through `cmd /c`, as the shell does.
+		A name with a folder in it, and a name the PATH doesn't hold, are started as they are.
+	**/
+	public static function command(cmd:String, args:Array<String>):Command {
+		var plain:Command = {program: cmd, args: args};
+		if (Sys.systemName() != "Windows" || cmd.indexOf("\\") >= 0 || cmd.indexOf("/") >= 0)
+			return plain;
+		var path = Sys.getEnv("PATH");
+		if (path == null)
+			return plain;
+		for (dir in path.split(";")) {
+			if (dir == "")
+				continue;
+			if (FileSystem.exists(Path.join([dir, cmd + ".exe"])))
+				return plain;
+			for (ext in [".cmd", ".bat"])
+				if (FileSystem.exists(Path.join([dir, cmd + ext])))
+					return {program: "cmd", args: ["/c", cmd].concat(args)};
+		}
+		return plain;
 	}
 }
