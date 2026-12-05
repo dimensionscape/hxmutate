@@ -1,0 +1,1 @@
+{"run": ["haxe", "tests/rt.hxml"], "inputs": ["src/hxmutate/rt/**", "tests/rt/**", "tests/rt.hxml"]}

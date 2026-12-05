@@ -1,0 +1,1 @@
+{"run": ["haxe", "tests/places.hxml"], "inputs": ["src/hxmutate/Mutator.hx", "src/hxmutate/Guard.hx", "src/hxmutate/Manifest.hx", "src/hxmutate/MutatorSettings.hx", "tests/places/**", "tests/places.hxml", "fixtures/places/**"]}

@@ -1,0 +1,2 @@
+src/Gate.hx:3:10 LogicalOperator a && b -> a || b Killed
+src/Gate.hx:7:10 LogicalOperator a || b -> a && b Survived

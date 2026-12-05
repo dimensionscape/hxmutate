@@ -1,0 +1,130 @@
+package hxmutate.runner;
+
+import haxe.Json;
+
+using StringTools;
+
+typedef MutantLocation = {start:{line:Int, column:Int}, end:{line:Int, column:Int}}
+
+typedef MutantResult = {
+	id:String,
+	file:String,
+	mutatorName:String,
+	replacement:String,
+	location:MutantLocation,
+	status:String,
+	?statusReason:String,
+	?duration:Float
+}
+
+typedef Counts = {
+	total:Int,
+	killed:Int,
+	timeout:Int,
+	survived:Int,
+	compileErrors:Int
+}
+
+/** The report, in Stryker's mutation-testing-report-schema (version 2), and the summary. **/
+class Report {
+	/** The mutation-testing-elements bundle mutation.html loads (thread cfa2cbf6e8b0). **/
+	public static inline var ELEMENTS_URL = "https://www.unpkg.com/mutation-testing-elements@3.9.0/dist/mutation-test-elements.js";
+
+	public static function counts(results:Array<MutantResult>):Counts {
+		var c = {total: results.length, killed: 0, timeout: 0, survived: 0, compileErrors: 0};
+		for (r in results)
+			switch r.status {
+				case "Killed": c.killed++;
+				case "Timeout": c.timeout++;
+				case "Survived": c.survived++;
+				case "CompileError": c.compileErrors++;
+				default:
+			}
+		return c;
+	}
+
+	/** Killed and Timeout out of all but CompileError, as a percentage; null with none to count. **/
+	public static function score(c:Counts):Null<Float> {
+		var valid = c.total - c.compileErrors;
+		return valid == 0 ? null : (c.killed + c.timeout) * 100 / valid;
+	}
+
+	public static function formatScore(s:Null<Float>):String {
+		if (s == null)
+			return "n/a";
+		var tenths = Math.round(s * 10);
+		return '${Std.int(tenths / 10)}.${tenths % 10}%';
+	}
+
+	public static function summary(c:Counts, htmlPath:String):Array<String> {
+		inline function n(count:Int, one:String, many:String)
+			return '$count ${count == 1 ? one : many}';
+		return [
+			'hxmutate: ${n(c.total, "mutant", "mutants")}, ${c.killed} killed, ${c.timeout} timeout, ${c.survived} survived, ${n(c.compileErrors, "compile error", "compile errors")}',
+			'mutation score: ${formatScore(score(c))}',
+			'report: $htmlPath'
+		];
+	}
+
+	/** The report object. `sources` maps each file to its text. **/
+	public static function build(projectRoot:String, results:Array<MutantResult>, sources:Map<String, String>):Dynamic {
+		var files:Dynamic = {};
+		var order:Array<String> = [];
+		var byFile = new Map<String, Array<Dynamic>>();
+		for (r in results) {
+			if (!byFile.exists(r.file)) {
+				byFile.set(r.file, []);
+				order.push(r.file);
+			}
+			var m:Dynamic = {
+				id: r.id,
+				mutatorName: r.mutatorName,
+				replacement: r.replacement,
+				location: r.location,
+				status: r.status
+			};
+			if (r.statusReason != null)
+				m.statusReason = r.statusReason;
+			if (r.duration != null)
+				m.duration = Math.round(r.duration);
+			byFile.get(r.file).push(m);
+		}
+		for (f in order)
+			Reflect.setField(files, f, {
+				language: "haxe",
+				source: sources.exists(f) ? sources.get(f) : "",
+				mutants: byFile.get(f)
+			});
+		return {
+			schemaVersion: "2",
+			thresholds: {high: 80, low: 60},
+			projectRoot: projectRoot,
+			files: files
+		};
+	}
+
+	public static function json(report:Dynamic):String {
+		return Json.stringify(report, null, "  ");
+	}
+
+	/** A page that shows the report with mutation-testing-elements, opened from disk. **/
+	public static function html(report:Dynamic):String {
+		// Inside a <script>, "</" would end it; "<\/" is the same JSON.
+		var data = Json.stringify(report).replace("</", "<\\/").replace("<!--", "<\\!--");
+		return '<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>hxmutate report</title>
+<script src="$ELEMENTS_URL"></script>
+</head>
+<body>
+<mutation-test-report-app title-postfix="hxmutate"></mutation-test-report-app>
+<script>
+document.querySelector("mutation-test-report-app").report = $data;
+</script>
+</body>
+</html>
+';
+	}
+}

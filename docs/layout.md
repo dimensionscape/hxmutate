@@ -1,0 +1,108 @@
+# Layout
+
+Where things are, which check covers which area, and which files each item of the 0.2.0 plan touches (`design.md`, section 6). Written by item A0, which moved the code without changing what it does. Read `formats.md` for what the parts pass to each other.
+
+## Source
+
+```
+src/hxmutate/
+  Run.hx                  the haxelib entry: finds the project folder, parses options, runs
+  Failure.hx Glob.hx Paths.hx     small shared helpers (also used inside the compiler)
+  Mutator.hx              the build macro: walks the code, says where mutants go
+  Guard.hx                writes a guard into the code; numbers the mutants; embeds the id table
+  Manifest.hx             the manifest: typed, written by Guard, read by Build
+  MutatorSettings.hx      the settings file: typed, written by Build, read by Mutator
+  mutators/               what each mutator changes: one module per mutator
+    Mutators.hx           the list of mutators and what they share (Site, print, allows)
+    EqualityOperator.hx LogicalOperator.hx ConditionalExpression.hx BooleanLiteral.hx
+  rt/                     compiled into the user's tests (read "The runtime" in formats.md)
+    Active.hx             the switch: `Active.is(n)`
+    Env.hx                the names the runner and the runtime agree on
+  runner/                 runs in Neko (`run.n`): one run, step by step
+    Runner.hx             puts the steps in order; the exit status; the report files
+    Cli.hx                the command line's options (parsed to nothing yet)
+    Config.hx             hxmutate.json
+    Plan.hx               the folders and the two commands (type-check, test run)
+    Build.hx              builds with every mutant; leaves out those that don't type-check
+    CompilerErrors.hx     finds mutants in the compiler's errors
+    Baseline.hx           the run with no mutant; its time
+    Mutants.hx            one test run per mutant: outcome, timeout, progress lines
+    Exec.hx               starts a process, with a timeout
+    Report.hx             Stryker's report, the summary, the score
+```
+
+`hxmutate.Mutator.apply()` and `hxmutate.rt.Active.is` are names that reach the user's build; they stay where they are.
+
+## Tests and fixtures
+
+One folder per area under `tests/`, the same under `fixtures/` where the area has fixture projects, and one hxml that runs the area alone:
+
+```
+tests/AREA.hxml           haxe tests/AREA.hxml  builds tests/AREA/Main.hx for Neko and runs it
+tests/AREA/Cases.hx       the area's test classes: add a new one here, never to TestAll
+tests/AREA/Test*.hx       the tests (package AREA)
+tests/FixtureTest.hx      the base of tests that run hxmutate over a fixture: run("AREA/name"), report(...)
+tests/TestAll.hx          the whole suite: every area's Cases (lanes don't edit it)
+fixtures/AREA/NAME/       a project: hxmutate.json, test.hxml, src/, test/
+test.hxml                 the whole suite: haxe test.hxml
+```
+
+A fixture is a small Haxe project that hxmutate is run over: `{"hxml": "test.hxml"}` and an hxml that builds with `--interp`. Its `reports/` and `out/` folders are output and are ignored by `.gitignore`.
+
+### One fixture per mutator
+
+`fixtures/mutators/NAME/` has a source file that gives mutants of that mutator only (no other mutator may find anything in it), a test, and `expected.txt`: one line per mutant, `FILE:LINE:COLUMN MUTATOR ORIGINAL -> REPLACEMENT STATUS`, in the order of the report. `tests/mutators/TestMutators.hx` runs the fixture and compares. That is a `--list` line without its id and with the status, so **item A3 can add the comparison through `--list`**: one type-check and a text comparison, no test run. Until then the comparison runs the whole fixture.
+
+To add a mutator: a module in `src/hxmutate/mutators/`, its name and rule in `Mutators.hx`, a call in `Mutator.walk` if it needs a new kind of expression, a fixture folder, a method in `TestMutators.hx`.
+
+## The checks, one per area
+
+A check in `.checks/` is a command and the files it depends on. Each area's check names only that area's files, so a change to one area runs one check. `tests.json` runs everything. Times are on the machine that built A0 (Windows, Haxe 4.3.7).
+
+| Check | Command | Area (inputs) | Time |
+| --- | --- | --- | --- |
+| `util` | `haxe tests/util.hxml` | Glob, Paths, Failure | 2 s |
+| `config` | `haxe tests/config.hxml` | `runner/Config.hx` | 1 s |
+| `report` | `haxe tests/report.hxml` | `runner/Report.hx` | 1 s |
+| `exec` | `haxe tests/exec.hxml` | `runner/Exec.hx` | 2 s |
+| `rt` | `haxe tests/rt.hxml` | `rt/` | 1 s |
+| `build` | `haxe tests/build.hxml` | `Build.hx`, `CompilerErrors.hx`, `fixtures/build/` | 4 s |
+| `baseline` | `haxe tests/baseline.hxml` | `Baseline.hx`, `fixtures/baseline/` | 3 s |
+| `runner` | `haxe tests/runner.hxml` | `Run.hx`, `Runner.hx`, `Plan.hx`, `Cli.hx`, `Mutants.hx`, `fixtures/runner/` | 8 s |
+| `places` | `haxe tests/places.hxml` | `Mutator.hx`, `Guard.hx`, `Manifest.hx`, `MutatorSettings.hx`, `fixtures/places/` | 19 s |
+| `mutators` | `haxe tests/mutators.hxml` | `mutators/`, `fixtures/mutators/` | 19 s |
+| `pack` | `haxe tools/pack.hxml dist/check.zip` | `tools/`, `src/`, `run.hxml`, the package files | 1 s |
+| `tests` | `haxe test.hxml` | everything | 35 s |
+
+An area's check doesn't run when a file outside the area changes, so a change that reaches across areas runs `tests` too. The checks that run fixtures start the Haxe compiler several times per mutant; they take as long as that.
+
+## Which item touches which files
+
+| Item | Source | Tests, fixtures | Check |
+| --- | --- | --- | --- |
+| A1 dir, working files, nothing to mutate, progress | `runner/Config.hx` (`dir`), `Plan.hx`, `Runner.hx`, `Mutants.hx` | `tests/config`, `tests/runner`, `fixtures/runner/` | `config`, `runner` |
+| A2 read the hxml, compiled build | `runner/Plan.hx`, `Config.hx` (`run`), `Runner.hx`, `Mutants.hx`, `Baseline.hx` calls the plan's commands | `tests/runner`, `fixtures/runner/` | `runner` |
+| A3 `--list`, `--mutate` | `runner/Cli.hx`, `Runner.hx` | `tests/runner`; the `--list` comparison of `fixtures/mutators/*/expected.txt` | `runner`, `mutators` |
+| B1 places, ids, guards | `Mutator.hx`, `Guard.hx`, `Manifest.hx`, `MutatorSettings.hx`, `rt/Active.hx`, `rt/Env.hx`; the id's type in `runner/Report.hx` is already a string | `tests/places`, `fixtures/places/` | `places`, `rt` |
+| C1 the ladder | `runner/Build.hx`, `CompilerErrors.hx` | `tests/build`, `fixtures/build/` | `build` |
+| D1 the mutators' exceptions | `mutators/*.hx`: the rules (`binary`, `condition`, `literal`, `negation`) | `tests/mutators`, `fixtures/mutators/` | `mutators` |
+| D2 `haxe.cmd` | `runner/Exec.hx` | `tests/exec` | `exec` |
+| D3 a limit on the baseline | `runner/Baseline.hx`, `Config.hx` (`dryRunTimeoutMinutes`) | `tests/baseline`, `fixtures/baseline/`, `tests/config` | `baseline`, `config` |
+| D4 `no-change` landings | none | none | none |
+| E1 `--version`, package, changelog | `Run.hx`, a new `Version.hx`, `tools/Pack.hx`, `haxelib.json`, `CHANGELOG.md`, `README.md` | `tests/` of its own | `pack`, a new check |
+| E2 CI | `.github/` | none | none |
+
+### Where two lanes share a file, and what keeps them apart
+
+- **`runner/Config.hx`** is read by A1, A2 and D3. Its settings, field list and parsing are grouped (build and run, mutate, timing, result): A1 and A2 add to the first group, D3 to the third. Sync before adding a field.
+- **`mutators/*.hx`** are D1's rules and B1's guard forms. Each rule function ends in one `Guard.make(...)` call on its own lines: B1 changes those calls (and `Guard.hx`), D1 changes what comes before them.
+- **`Manifest.hx`** is B1's format and C1's input. C1 builds against the format in `formats.md` and hand-written manifests; it doesn't wait for B1's writer.
+- **The id** is a string everywhere outside `Guard.finish` (`ManifestEntry.id`, `MutantResult.id`, `HXMUTATE_ACTIVE`). The progress line counts with the loop's index, not with the id. B1 changes how ids are made and `rt/Active.hx` reads them; nothing in `runner/` needs to change for that.
+- **`Plan.hx`** is the only place that knows the compiler's command line. `Build`, `Baseline` and `Mutants` start `plan.typeCheck` and `plan.test`. For a compiled target A2 changes the plan, and `Build` runs the same loop on whatever the plan says to run.
+- **`Run.hx`** is E1's (`--version`, which is answered before any option is parsed); **`Cli.hx`** is A3's. `Runner.run` already takes the parsed `options`, so A3 doesn't touch `Run.hx`.
+- **Test classes** go in the area's `Cases.hx`; `TestAll.hx` and `tests/FixtureTest.hx` are not edited by lanes.
+
+### Known overlaps A0 couldn't remove
+
+- The line `hxmutate: N files match mutate but are not in the test build` (B1, "Files outside the build") and the error `nothing to mutate: mutate matches 0 files` (A1) both need the files `mutate` matches and the files the build compiled. B1 puts the compiled-file list in the manifest; whoever lands second reads it from `Manifest`.
+- A1 and C1 both change what `Runner` does when a build fails (the working folder is left behind after exit 2; the ladder builds again with no mutants). C1 stays inside `Build.hx` and throws `Failure`; A1 cleans the folder in `Runner.hx` whatever is thrown.

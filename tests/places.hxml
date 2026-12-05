@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main places.Main
+-neko bin/places.n
+--cmd neko bin/places.n

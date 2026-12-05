@@ -1,6 +1,6 @@
 bin/
 run.n
 reports/
-fixtures/*/reports/
-fixtures/*/out/
+fixtures/**/reports/
+fixtures/**/out/
 dist/

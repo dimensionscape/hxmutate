@@ -1,0 +1,5 @@
+src/Cmp.hx:3:10 EqualityOperator n >= limit -> n > limit Killed
+src/Cmp.hx:3:10 EqualityOperator n >= limit -> n < limit Killed
+src/Cmp.hx:7:10 EqualityOperator a == b -> a != b Killed
+src/Cmp.hx:11:10 EqualityOperator a < b -> a <= b Survived
+src/Cmp.hx:11:10 EqualityOperator a < b -> a >= b Killed

@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main rt.Main
+-neko bin/rt.n
+--cmd neko bin/rt.n

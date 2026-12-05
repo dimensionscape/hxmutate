@@ -1,0 +1,85 @@
+# Formats
+
+The parts of hxmutate meet in files, environment variables and one compiler flag, never in each other's code (`design.md`, section 4, "The parts"). This file says what each one holds. **Built** means the code does it today and the named module is where it lives; **planned** means a later item creates it: describe it as written here, and change this file in the same landing.
+
+| Between | Format | State |
+| --- | --- | --- |
+| user → runner | `hxmutate.json` | built: `runner/Config.hx` |
+| runner → mutator | the settings file | built: `MutatorSettings.hx` |
+| mutator → runner | the manifest | built: `Manifest.hx`; more fields planned (B1) |
+| mutator → runtime | the id table, a build resource | built: `rt/Env.hx`, `Guard.hx`, `rt/Active.hx` |
+| runner → runtime | environment variables | `HXMUTATE_ACTIVE` built (`rt/Env.hx`); the rest planned |
+| compiler → runner | errors that name a mutant | built: `runner/CompilerErrors.hx` |
+| runner → user | the report | built: `runner/Report.hx` |
+| runtime → runner | the coverage file | planned (0.3.0, F1/F2) |
+| runner → runner | saved results | planned (0.5.0) |
+
+## hxmutate.json (built)
+
+The fields, their defaults and their errors are in `hxmutate.md`, "Configuration". `runner/Config.hx` reads them into `Config.Settings`; the module's fields are in groups (build and run, mutate, timing, result), so an item adds a field inside its group. A field not in `known` is an error naming it.
+
+## The settings file (built)
+
+Written by `Build.hx` into the working folder as `settings.json` before each compiler run; read by `Mutator.apply()`. Its path reaches the compiler as `-D hxmutate_settings=FILE`, and the mutator is started by `--macro hxmutate.Mutator.apply()` (`Plan.hx` builds that command line). Typed as `MutatorSettings.MutatorSettingsData`:
+
+```json
+{"root": "C:/p", "mutate": ["src/**/*.hx"], "manifest": "C:/p/reports/.hxmutate/mutants.json", "exclude": ["src/A.hx|60|65|EqualityOperator|0"]}
+```
+
+- `root`: the project folder, absolute, forward slashes. File names in the manifest are relative to it.
+- `mutate`: glob patterns, matched against project-relative paths (`Glob.hx`).
+- `manifest`: where the mutator writes the manifest.
+- `exclude`: mutant **keys** (below) to leave out. The runner grows this list between compiler runs; a mutant on it is still listed, with `excluded: true`, and has no guard.
+
+Planned: A1 moves the working folder to `.hxmutate/` in the project folder (`hxmutate.md`, "Working files"); C1 may add what the ladder needs (a function or file to leave out).
+
+## The manifest (built)
+
+Written by `Guard.finish` when typing ends (`Context.onAfterTyping`); read by `Build.hx` through `Manifest.read`. One entry per mutant, in the order they are run and reported (file path, then position). Typed as `Manifest.ManifestEntry`:
+
+```json
+{"mutants": [{"id": "1", "key": "src/Calc.hx|47|56|EqualityOperator|0", "file": "src/Calc.hx", "mutatorName": "EqualityOperator", "replacement": "age > 18", "location": {"start": {"line": 5, "column": 10}, "end": {"line": 5, "column": 19}}, "excluded": false}]}
+```
+
+- `id`: the mutant's name in the report and in `HXMUTATE_ACTIVE`. Today it is its place in the run, `"1"` upward, as a string. **Planned (B1):** 12 hex digits made from the source (`hxmutate.md`, "Ids"). Every module treats an id as an opaque string; none may count on it being a number.
+- `key`: `FILE|START|END|MUTATOR|N`, START and END byte offsets, N the variant's place among the mutants at that expression. It is what compiler errors and `exclude` name. **Planned (B1):** keys may change when places become the unit; whatever they become, `CompilerErrors` finds them in the compiler's output.
+- `location`: line and column of the original code, both from 1, the end exclusive.
+- `excluded`: true when `exclude` named the key.
+
+**Planned (B1), what C1 needs:** for each mutant its function (`pack.Type.field`, file, first and last line), and the list of every source file the build compiled with a hash. C1 develops against hand-written manifests until B1 lands these.
+
+### The id table
+
+The mutator embeds the build resource `hxmutate_ids` (`Env.IDS_RESOURCE`): a comma-separated list of build indices, entry *n* (from 1) being the index of the mutant whose number is *n*, or `-1` for one that was left out. A guard in the code is `hxmutate.rt.Active.is(INDEX)`. `Active` reads `HXMUTATE_ACTIVE`, looks the number up in the table and compares. **Planned (B1):** the table maps ids to indices once ids stop being numbers.
+
+### A mutant's position
+
+Every replacement is given a position in the file `hxmutate-mutant[KEY]` (`Guard.MUTANT_FILE`), so an error in it reads `hxmutate-mutant[KEY]:1: character 1 : MESSAGE` and `CompilerErrors.inMutants` finds the key. Errors anywhere else are not placed by this; the ladder (C1) deals with them.
+
+## Environment variables
+
+| Variable | Set by | Read by | State |
+| --- | --- | --- | --- |
+| `HXMUTATE_ACTIVE` | runner, before each test run | `rt/Active.hx` | built. A mutant's id; unset or empty: none |
+| `HXMUTATE_COVERAGE` | runner | the runtime | planned (0.3.0): a file the runtime appends one line per test to |
+| `HXMUTATE_TESTS` | runner | the test-framework adapter | planned (0.3.0): a file naming the tests to run |
+| `HXMUTATE_WORKER` | runner | the tests | planned (0.5.0): the worker's number from 1 |
+
+The names are constants in `rt/Env.hx`; the runner uses them from there. A new variable gets a constant there and a row here.
+
+## The compiler's errors (built)
+
+The runner reads the compiler's output for lines `hxmutate-mutant[KEY]:LINE: ... : MESSAGE` and takes the first message per key. The format of an error line depends on the hxml (`-D message.reporting=pretty` changes it): that is a known gap C1 closes.
+
+## The report (built)
+
+`reports/mutation.json` in Stryker's mutation-testing-report-schema, version 2, and `reports/mutation.html` showing it. Built by `runner/Report.hx` from `MutantResult`s (`id`, `file`, `mutatorName`, `replacement`, `location`, `status`, optionally `statusReason` and `duration`). The summary lines and the score are in the same module.
+
+## Saved results and coverage (planned)
+
+- **Results (0.5.0):** one JSON line per finished mutant, appended to a file in `.hxmutate/` and flushed: the `MutantResult` plus whatever the continue rules need. A stopped run and an incremental run read the same file.
+- **Coverage (0.3.0):** with `HXMUTATE_COVERAGE=FILE`, the runtime appends one line per test: the test's name and the build indices marked while it ran; marks made outside any test go to a line of their own. The runner turns indices into ids with the manifest.
+
+## The runtime
+
+Everything under `src/hxmutate/rt/` is compiled into the user's tests and runs before their statics exist, on every target. It uses `Sys`, files, arrays and strings, and nothing else: no `haxe.Timer` (Lime replaces it with something that needs its native library), no `EReg`, no `Map` of the project's types, nothing from the project. `rt/Env.hx` holds constants only.

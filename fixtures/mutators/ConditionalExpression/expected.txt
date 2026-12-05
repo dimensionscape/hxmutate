@@ -1,0 +1,5 @@
+src/Branch.hx:3:7 ConditionalExpression flag -> true Killed
+src/Branch.hx:3:7 ConditionalExpression flag -> false Killed
+src/Branch.hx:9:10 ConditionalExpression flag -> true Survived
+src/Branch.hx:9:10 ConditionalExpression flag -> false Killed
+src/Branch.hx:14:10 ConditionalExpression go -> false Killed

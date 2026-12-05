@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main mutators.Main
+-neko bin/mutators.n
+--cmd neko bin/mutators.n
