@@ -8,7 +8,8 @@ import hxmutate.runner.Report.MutantResult;
 
 /**
 	Runs the tests once for each mutant, in the manifest's order, and gives each an outcome:
-	`CompileError` for one that was left out, else `Killed`, `Survived` or `Timeout`. Prints a line as
+	`CompileError` for one that was left out, else `Killed`, `Survived` or `Timeout`. A run stopped at the
+	limit is run once more at three times the limit: `Timeout` only if that is stopped too. Prints a line as
 	each finishes. A mutant that was left out has no place in the run; the others are counted from 1.
 **/
 class Mutants {
@@ -54,6 +55,10 @@ class Mutants {
 			} else {
 				Sys.putEnv(Env.ACTIVE, m.id);
 				var run = Plan.runTests(plan, timeout);
+				// Thread 60fec781e6c4: a run stopped at the limit is confirmed by one more run at three times the limit;
+				// that second run decides the status, so its duration is the one recorded.
+				if (run.timedOut)
+					run = Plan.runTests(plan, timeout * 3);
 				r.duration = run.seconds * 1000;
 				done++;
 				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");

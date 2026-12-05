@@ -47,6 +47,19 @@ class TestRunner extends FixtureTest {
 		Assert.isFalse(FileSystem.exists("fixtures/runner/threshold/.hxmutate"));
 	}
 
+	/**
+		Thread 60fec781e6c4: a run stopped at the limit (about 1 s here) is run once more with three
+		times the limit, and the second run decides. `nap` sleeps 2 s, which is between the two: it
+		must come out Survived, not Timeout, and its duration is the second run's. `spin` loops
+		forever: it is stopped twice, so Timeout.
+	**/
+	function testTimeoutIsConfirmedBySecondRun() {
+		Assert.equals(0, run("runner/recheck"));
+		var mutants:Array<Dynamic> = Reflect.field(report("runner/recheck").files, "src/Gate.hx").mutants;
+		Assert.same(["Survived", "Timeout"], [for (m in mutants) m.status]);
+		Assert.isTrue(mutants[0].duration >= 2000);
+	}
+
 	function testMissingConfig() {
 		Assert.equals(2, run("no-such-project"));
 		Assert.isTrue(err[0].startsWith("hxmutate: error: no folder at"));

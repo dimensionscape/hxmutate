@@ -21,6 +21,7 @@
 
 ### Changed
 
+- A `Timeout` is confirmed by a second run at three times the limit. A mutant whose second run ends in time gets `Killed` or `Survived` from that run's exit status, so a busy machine no longer turns a survivor into a detected mutant.
 - ConditionalExpression and BooleanLiteral give no mutant for the `true` of a loop (`while (true)`), which made the function fail to compile.
 - ConditionalExpression gives no mutant for a literal condition (`if (true)`), whose replacement was the original code, and none for a condition that assigns a variable.
 - LogicalOperator gives no mutant when its right operand assigns a variable.

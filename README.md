@@ -261,7 +261,7 @@ mutation score: 41.2%
 report: reports/mutation.html
 ```
 
-The statuses and the time are those of one run on one machine; yours will differ, most of all the `Timeout`s, which depend on how busy the machine is. To work on a file for good, put it in `mutate` in `hxmutate.json` (the `ConfigData.hx` above) and open `reports/mutation.html` to see each survivor in the source.
+The statuses and the time are those of one run on one machine; yours will differ, most of all the times, which depend on how busy the machine is. A `Timeout` is confirmed by a second run at three times the limit, so a busy machine rarely makes a survivor look detected. To work on a file for good, put it in `mutate` in `hxmutate.json` (the `ConfigData.hx` above) and open `reports/mutation.html` to see each survivor in the source.
 hxmutate writes `.hxmutate/` and `reports/` in the Lime checkout, and the tests write `tests/tools/bin/`; none of them is tracked by Lime's `.gitignore`, so add them to `.git/info/exclude`.
 
 ## Configuration
@@ -407,7 +407,7 @@ Each mutant ends with one status, Stryker's name for it:
 | --- | --- |
 | `Killed` | The test run exited with a non-zero status. |
 | `Survived` | The test run exited with status 0: your tests didn't notice the change. |
-| `Timeout` | The run took longer than `baseline × timeoutFactor + timeoutMS`, and hxmutate stopped it. A mutant that makes the tests loop forever is detected. |
+| `Timeout` | The run took longer than `baseline × timeoutFactor + timeoutMS`, and hxmutate stopped it. Then the mutant is run once more with three times that limit: `Timeout` only if that run is stopped too. A mutant whose second run ends in time gets `Killed` or `Survived` from its exit status, so a busy machine doesn't turn a survivor into a detected mutant. A mutant that makes the tests loop forever is detected. |
 | `CompileError` | The mutant doesn't type-check. |
 
 The mutation score is the share of mutants detected, `Killed` plus `Timeout`, out of all mutants except `CompileError`, as a percentage with one decimal. With 42 mutants, of which 35 are killed, 2 time out and 5 survive, the score is 88.1%. With no mutant to count, the score is `n/a`, and no threshold applies.
@@ -435,7 +435,7 @@ report: reports/mutation.html
 
 A line for each mutant, `[number/total] status mutator file:line replacement`, is printed as the run goes, after a line that says how many test runs there will be and how long they take if each takes as long as the baseline.
 
-- `mutation.json` is a report in the format of Stryker's [mutation-testing-report-schema](https://github.com/stryker-mutator/mutation-testing-elements/tree/master/packages/report-schema) (schema version 2), with `language` set to `haxe` and `framework` set to `{"name": "hxmutate", "version": "0.2.0"}`. Every mutant has its id, its mutator name, its status, the replacement text and its location in the original source: line and column of its start and end. Each file carries its source. A `CompileError` mutant has the compiler's message as `statusReason`; the others that were run have their `duration` in milliseconds.
+- `mutation.json` is a report in the format of Stryker's [mutation-testing-report-schema](https://github.com/stryker-mutator/mutation-testing-elements/tree/master/packages/report-schema) (schema version 2), with `language` set to `haxe` and `framework` set to `{"name": "hxmutate", "version": "0.2.0"}`. Every mutant has its id, its mutator name, its status, the replacement text and its location in the original source: line and column of its start and end. Each file carries its source. A `CompileError` mutant has the compiler's message as `statusReason`; the others that were run have their `duration` in milliseconds: the time of the run that decided the status, which for a mutant stopped at the limit is its second run at three times the limit.
 - `mutation.html` shows the same report with Stryker's [mutation-testing-elements](https://github.com/stryker-mutator/mutation-testing-elements), and opens in a browser from disk, with no server. The page loads version 3.9.0 of the elements script from a CDN (unpkg), so it needs a network connection to show the report.
 
 hxmutate keeps its working files in `.hxmutate/` in the project folder, and removes them when it exits. A run that stops with exit status 2 writes no report and doesn't create `reportDir`.
