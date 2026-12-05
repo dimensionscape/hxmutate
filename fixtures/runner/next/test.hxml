@@ -1,0 +1,8 @@
+-cp src
+-main TestMain
+--no-output
+--next
+-cp src
+-cp test
+-main TestMain
+--interp

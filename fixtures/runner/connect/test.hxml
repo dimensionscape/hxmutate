@@ -1,0 +1,5 @@
+--connect 6123
+-cp src
+-cp test
+-main TestMain
+--interp

@@ -50,6 +50,8 @@ class Runner {
 		Sys.setCwd(plan.runDir);
 		try {
 			mkdirs(plan.workDir);
+			if (plan.buildHxml != null)
+				File.saveContent(plan.buildHxml.path, plan.buildHxml.text);
 		} catch (e:Dynamic) {
 			throw new Failure('can\'t create ${plan.reportDir}: $e');
 		}

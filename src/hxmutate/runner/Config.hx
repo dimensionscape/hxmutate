@@ -16,6 +16,7 @@ typedef Settings = {
 	// What to build and run (A1: dir; A2: run)
 	hxml:String,
 	dir:String,
+	run:Null<Array<String>>,
 	// What to mutate
 	mutate:Array<String>,
 
@@ -37,6 +38,7 @@ class Config {
 		// build and run
 		"hxml",
 		"dir",
+		"run",
 		// mutate
 		"mutate",
 		// timing
@@ -85,6 +87,17 @@ class Config {
 			dir = Paths.normalize(d);
 		}
 
+		var run:Null<Array<String>> = null;
+		if (Reflect.hasField(data, "run")) {
+			var r:Dynamic = Reflect.field(data, "run");
+			if (!(r is Array) || (r : Array<Dynamic>).length == 0)
+				throw new Failure('$FILE: field "run" must be a command: a list of strings, the program first');
+			for (a in (r : Array<Dynamic>))
+				if (!(a is String) || (a == "" && a == (r : Array<Dynamic>)[0]))
+					throw new Failure('$FILE: field "run" must be a command: a list of strings, the program first');
+			run = r;
+		}
+
 		// --- mutate
 		var mutate:Array<String> = ["src/**/*.hx"];
 		if (Reflect.hasField(data, "mutate")) {
@@ -131,6 +144,7 @@ class Config {
 			// build and run
 			hxml: hxml,
 			dir: dir,
+			run: run,
 			// mutate
 			mutate: mutate,
 			// timing

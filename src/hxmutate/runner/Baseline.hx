@@ -13,7 +13,7 @@ using StringTools;
 class Baseline {
 	/** The seconds the baseline took. **/
 	public static function run(plan:PlanData, dryRunTimeoutMinutes:Float):Float {
-		var baseline = Exec.run(plan.test.program, plan.test.args, dryRunTimeoutMinutes * 60);
+		var baseline = Plan.runTests(plan, dryRunTimeoutMinutes * 60);
 		if (baseline.timedOut) {
 			var unit = dryRunTimeoutMinutes == 1 ? "minute" : "minutes";
 			throw new Failure('the tests ran for more than ${dryRunTimeoutMinutes} $unit with no mutant active (dryRunTimeoutMinutes)');

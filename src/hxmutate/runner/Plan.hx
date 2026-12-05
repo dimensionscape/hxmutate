@@ -1,6 +1,8 @@
 package hxmutate.runner;
 
 import haxe.io.Path;
+import hxmutate.Failure;
+import hxmutate.runner.Exec.ExecResult;
 import hxmutate.Paths;
 import hxmutate.runner.Config.Settings;
 import sys.FileSystem;
@@ -33,8 +35,10 @@ typedef PlanData = {
 	manifestPath:String,
 	/** Builds with every mutant and stops before running or writing anything: the type-check. **/
 	typeCheck:Command,
-	/** One test run. Each run of the tests, baseline and mutants alike, is this with `HXMUTATE_ACTIVE` set. **/
-	test:Command
+	/** One test run: the commands in order, the run ends at the first that fails. Each run of the tests, baseline and mutants alike, is these with `HXMUTATE_ACTIVE` set (see `Plan.runTests`). **/
+	test:Array<Command>,
+	/** The hxml without its `--cmd` lines, to write to `path` before the build: for a Neko build kept between runs. **/
+	buildHxml:Null<{path:String, text:String}>
 }
 
 class Plan {
@@ -47,9 +51,16 @@ class Plan {
 		var manifestPath = workDir + "/mutants.json";
 		var lib = Paths.normalize(FileSystem.fullPath(libDir)) + "/src";
 
-		function haxeArgs(extra:Array<String>):Array<String> {
-			return ["-cp", lib, "-D", "hxmutate_settings=" + settingsPath, "--macro", "hxmutate.Mutator.apply()"].concat(extra).concat([cfg.hxml]);
+		function haxeArgs(extra:Array<String>, hxml:String):Array<String> {
+			return ["-cp", lib, "-D", "hxmutate_settings=" + settingsPath, "--macro", "hxmutate.Mutator.apply()"].concat(extra).concat([hxml]);
 		}
+
+		var analysis = Hxml.analyse(Hxml.read(cfg.hxml, runDir));
+		var kept = analysis.neko != null;
+		if (cfg.run != null && !kept)
+			throw new Failure('${Config.FILE}: field "run" needs a build that is kept between runs, and ${cfg.hxml} has no -neko line');
+		var copy = workDir + "/build.hxml";
+		var test:Array<Command> = if (cfg.run != null) [{program: cfg.run[0], args: cfg.run.slice(1)}] else if (!kept) [{program: "haxe", args: haxeArgs([], cfg.hxml)}] else if (analysis.cmds.length > 0) [for (c in analysis.cmds) command(c)] else [{program: "neko", args: [analysis.neko]}];
 
 		return {
 			dir: dir,
@@ -59,8 +70,29 @@ class Plan {
 			workDir: workDir,
 			settingsPath: settingsPath,
 			manifestPath: manifestPath,
-			typeCheck: {program: "haxe", args: haxeArgs(["--no-output"])},
-			test: {program: "haxe", args: haxeArgs([])}
+			typeCheck: {program: "haxe", args: kept ? haxeArgs([], copy) : haxeArgs(["--no-output"], cfg.hxml)},
+			test: test,
+			buildHxml: kept ? {path: copy, text: analysis.build} : null
 		};
+	}
+
+	static function command(line:String):Command {
+		var parts = Hxml.splitCommand(line);
+		if (parts.length == 0)
+			throw new Failure("an empty --cmd line in the hxml");
+		return {program: parts[0], args: parts.slice(1)};
+	}
+
+	/** One test run: starts the plan's commands in order, giving them `timeout` seconds in all. Stops at the first that fails or times out. **/
+	public static function runTests(plan:PlanData, ?timeout:Float):ExecResult {
+		var total:ExecResult = {code: 0, timedOut: false, stdout: "", stderr: "", seconds: 0};
+		for (c in plan.test) {
+			var left = timeout == null ? null : Math.max(0.001, timeout - total.seconds);
+			var r = Exec.run(c.program, c.args, left);
+			total = {code: r.code, timedOut: r.timedOut, stdout: total.stdout + r.stdout, stderr: total.stderr + r.stderr, seconds: total.seconds + r.seconds};
+			if (r.code != 0)
+				break;
+		}
+		return total;
 	}
 }

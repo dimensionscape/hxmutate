@@ -31,6 +31,13 @@ class TestConfig extends utest.Test {
 		Assert.equals('hxmutate.json: field "dir" must be a folder path', fails('{"hxml": "t.hxml", "dir": 3}'));
 	}
 
+	function testRun() {
+		Assert.isNull(Config.parse('{"hxml": "t.hxml"}').run);
+		Assert.same(["neko", "bin/t.n"], Config.parse('{"hxml": "t.hxml", "run": ["neko", "bin/t.n"]}').run);
+		Assert.equals('hxmutate.json: field "run" must be a command: a list of strings, the program first', fails('{"hxml": "t.hxml", "run": "neko x"}'));
+		Assert.equals('hxmutate.json: field "run" must be a command: a list of strings, the program first', fails('{"hxml": "t.hxml", "run": []}'));
+	}
+
 	function testEveryField() {
 		var s = Config.parse('{"hxml": "a.hxml", "mutate": ["lib/**/*.hx"], "timeoutMS": 100, "timeoutFactor": 2, "dryRunTimeoutMinutes": 12.5, "thresholds": {"break": 75}, "reportDir": "out/r/"}');
 		Assert.same(["lib/**/*.hx"], s.mutate);

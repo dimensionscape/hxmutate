@@ -23,6 +23,7 @@ src/hxmutate/
     Cli.hx                the command line's options (parsed to nothing yet)
     Config.hx             hxmutate.json
     Plan.hx               the folders and the two commands (type-check, test run)
+    Hxml.hx               reads the hxml: the target, the --cmd lines, the copy that builds once
     Build.hx              builds with every mutant; leaves out those that don't type-check
     CompilerErrors.hx     finds mutants in the compiler's errors
     Baseline.hx           the run with no mutant; its time

@@ -53,7 +53,7 @@ class Mutants {
 					r.statusReason = reason;
 			} else {
 				Sys.putEnv(Env.ACTIVE, m.id);
-				var run = Exec.run(plan.test.program, plan.test.args, timeout);
+				var run = Plan.runTests(plan, timeout);
 				r.duration = run.seconds * 1000;
 				done++;
 				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
