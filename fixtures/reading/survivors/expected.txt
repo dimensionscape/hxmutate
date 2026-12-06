@@ -1,0 +1,8 @@
+src/Calc.hx
+  Calc.sign
+    Survived   47b717c18a5d 3:7 EqualityOperator x > 0 -> x >= 0
+    Survived   13cb2f2d2ea1 5:7 EqualityOperator x < 0 -> x <= 0
+    Survived   6a9aa5ca2dbf 5:7 ConditionalExpression x < 0 -> true
+  Calc.flag
+    NoCoverage 921a4af056a5 11:10 BooleanLiteral true -> false
+4 mutants to look at in 1 file

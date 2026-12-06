@@ -1,0 +1,1 @@
+{"run": ["haxe", "tests/reading.hxml"], "inputs": ["src/hxmutate/runner/Survivors.hx", "tests/reading/**", "tests/reading.hxml", "fixtures/reading/**"]}

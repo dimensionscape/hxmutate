@@ -10,7 +10,7 @@ The parts of hxmutate meet in files, environment variables and one compiler flag
 | mutator → runtime | the id table, a build resource | built: `rt/Env.hx`, `Guard.hx`, `rt/Active.hx` |
 | runner → runtime | environment variables | `HXMUTATE_ACTIVE` and `HXMUTATE_COVERAGE` built (`rt/Env.hx`); the rest planned |
 | compiler → runner | errors that name a mutant | built: `runner/CompilerErrors.hx` |
-| runner → user | the report | built: `runner/Report.hx` |
+| runner → user | the report | built: `runner/Report.hx`; `survivors.txt` beside it: `runner/Survivors.hx` |
 | runtime → runner | the coverage file | built: `rt/Coverage.hx`, `runner/CoverageFile.hx` (the test adapter that calls it is F2's) |
 | runner → runner | saved results | planned (0.5.0) |
 

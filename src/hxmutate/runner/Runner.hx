@@ -96,6 +96,7 @@ class Runner {
 		mkdirs(plan.reportDir);
 		File.saveContent(plan.reportDir + "/mutation.json", Report.json(report));
 		File.saveContent(plan.reportDir + "/mutation.html", Report.html(report));
+		Survivors.write(plan.reportDir + "/survivors.txt", results, built.mutants, sources, coverage == null ? null : CoverageFile.read(coverage));
 		removeDir(plan.workDir);
 
 		var counts = Report.counts(results);
@@ -142,7 +143,7 @@ class Runner {
 	}
 
 	/** The source between two positions (lines from 1, columns from 1, the end exclusive). **/
-	static function code(lines:Array<String>, loc:{start:{line:Int, column:Int}, end:{line:Int, column:Int}}):String {
+	public static function code(lines:Array<String>, loc:{start:{line:Int, column:Int}, end:{line:Int, column:Int}}):String {
 		function line(n:Int):String
 			return n >= 1 && n <= lines.length ? lines[n - 1] : "";
 		if (loc.start.line == loc.end.line)
@@ -155,7 +156,7 @@ class Runner {
 	}
 
 	/** The text with each line trimmed and the lines joined by a space, and nothing else. **/
-	static function spaced(text:String):String {
+	public static function spaced(text:String):String {
 		return [for (p in text.replace("\r", "").split("\n")) if (p.trim() != "") p.trim()].join(" ");
 	}
 

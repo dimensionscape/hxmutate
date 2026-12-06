@@ -14,6 +14,7 @@ class TestAll {
 			.concat(places.Cases.all())
 			.concat(mutators.Cases.all())
 			.concat(runner.Cases.all())
-			.concat(coverage.Cases.all()));
+			.concat(coverage.Cases.all())
+			.concat(reading.Cases.all()));
 	}
 }

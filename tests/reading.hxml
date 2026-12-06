@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main reading.Main
+-neko bin/reading.n
+--cmd neko bin/reading.n

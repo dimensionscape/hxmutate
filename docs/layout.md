@@ -33,6 +33,7 @@ src/hxmutate/
     Mutants.hx            one test run per mutant: outcome, timeout, progress lines
     Exec.hx               starts a process, with a timeout
     Report.hx             the JSON and HTML report, the summary, the score
+    Survivors.hx          survivors.txt: the mutants to look at, with their test classes
 ```
 
 `hxmutate.Mutator.apply()` and `hxmutate.rt.Active.is` are names that reach the user's build; they stay where they are.
@@ -68,6 +69,7 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `util` | `haxe tests/util.hxml` | Glob, Paths, Failure | 2 s |
 | `config` | `haxe tests/config.hxml` | `runner/Config.hx` | 1 s |
 | `report` | `haxe tests/report.hxml` | `runner/Report.hx` | 1 s |
+| `reading` | `haxe tests/reading.hxml` | `runner/Survivors.hx`, `fixtures/reading/` | 8 s |
 | `exec` | `haxe tests/exec.hxml` | `runner/Exec.hx` | 2 s |
 | `rt` | `haxe tests/rt.hxml` | `rt/` | 1 s |
 | `build` | `haxe tests/build.hxml` | `Build.hx`, `CompilerErrors.hx`, `fixtures/build/` | 4 s |
