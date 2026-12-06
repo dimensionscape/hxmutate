@@ -52,7 +52,7 @@ class Plan {
 		var lib = Paths.normalize(FileSystem.fullPath(libDir)) + "/src";
 
 		function haxeArgs(extra:Array<String>, hxml:String):Array<String> {
-			return ["-cp", lib, "-D", "hxmutate_settings=" + settingsPath, "--macro", "hxmutate.Mutator.apply()"].concat(extra).concat([hxml]);
+			return ["-cp", lib, "-D", "hxmutate_settings=" + settingsPath, "--macro", "hxmutate.Mutator.apply()", "--macro", "hxmutate.UtestHook.install()"].concat(extra).concat([hxml]);
 		}
 
 		var analysis = Hxml.analyse(Hxml.read(cfg.hxml, runDir));

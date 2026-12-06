@@ -1,0 +1,124 @@
+package hxmutate.rt;
+
+import utest.Runner;
+import utest.TestFixture;
+
+/**
+	hxmutate's hold on utest, with no change to the project's tests. `UtestHook` adds one call to
+	the end of `utest.Runner`'s constructor: `attach`. A test is `pack.Class.method`.
+
+	- Around each test it calls `Coverage.testStart` and `testEnd`, so what a test reaches is told
+	  from what runs between tests.
+	- With `HXMUTATE_TESTS`, it keeps only the tests the file's patterns pick (see `TestPick`),
+	  before the first runs: a class with none is skipped whole, `setupClass` included. A class
+	  that a kept class depends on (`@:depends`) is kept with all its tests.
+	- With `HXMUTATE_RESULTS`, it appends a line to that file for each test that finished
+	  (`test<TAB>NAME<TAB>pass` or `fail`) and, when the run starts, one for each class with
+	  dependencies (`depends<TAB>CLASS<TAB>DEPENDENCY...`).
+
+	It uses utest's `Runner` internals (`iTestFixtures`, `fixtures`): `UtestHook` checks that they
+	are there, and without them there is no adapter and the run is `"all"`.
+
+	Compiled into the user's tests: `Sys`, files, arrays and strings (`docs/formats.md`).
+**/
+@:access(utest.Runner)
+@:access(utest.TestFixture)
+class UtestAdapter {
+	#if sys
+	static var results:Null<sys.io.FileOutput>;
+	#end
+
+	public static function attach(r:Runner):Void {
+		#if sys
+		var patterns:Null<Array<String>> = null;
+		var tests = Sys.getEnv(Env.TESTS);
+		if (tests != null && tests != "")
+			patterns = readLines(tests);
+		var out = Sys.getEnv(Env.RESULTS);
+		if (out != null && out != "")
+			results = sys.io.File.append(out);
+		r.onStart.add(_ -> start(r, patterns));
+		r.onTestStart.add(h -> Coverage.testStart(nameOf(h.fixture)));
+		r.onTestComplete.add(h -> {
+			Coverage.testEnd();
+			var failed = false;
+			for (a in h.results)
+				switch a {
+					case Success(_), Warning(_), Ignore(_):
+					default: failed = true;
+				}
+			write("test\t" + nameOf(h.fixture) + "\t" + (failed ? "fail" : "pass"));
+		});
+		#end
+	}
+
+	#if sys
+	static function nameOf(f:TestFixture):String {
+		return Type.getClassName(Type.getClass(f.target)) + "." + f.method;
+	}
+
+	static function write(line:String):Void {
+		if (results == null)
+			return;
+		results.writeString(line + "\n");
+		results.flush();
+	}
+
+	static function readLines(path:String):Array<String> {
+		var lines = [];
+		for (l in sys.io.File.getContent(path).split("\n")) {
+			var line = StringTools.trim(l);
+			if (line != "")
+				lines.push(line);
+		}
+		return lines;
+	}
+
+	static function start(r:Runner, patterns:Null<Array<String>>):Void {
+		for (cls in r.iTestFixtures.keys()) {
+			var deps = r.iTestFixtures.get(cls).dependencies;
+			if (deps.length > 0)
+				write("depends\t" + cls + "\t" + deps.join("\t"));
+		}
+		if (patterns != null)
+			select(r, patterns);
+	}
+
+	/** Takes out what the patterns don't pick: its tests, its classes, and the same from the runner's list of fixtures. **/
+	static function select(r:Runner, patterns:Array<String>):Void {
+		var picked:Array<String> = [];
+		var whole:Array<String> = [];
+		for (cls in r.iTestFixtures.keys()) {
+			var data = r.iTestFixtures.get(cls);
+			var keep = [for (f in data.fixtures) if (TestPick.selects(patterns, nameOf(f))) f];
+			if (keep.length > 0) {
+				picked.push(cls);
+				data.fixtures = keep;
+			}
+		}
+		var todo = picked.copy();
+		while (todo.length > 0) {
+			var data = r.iTestFixtures.get(todo.pop());
+			for (dep in data.dependencies)
+				if (picked.indexOf(dep) < 0 && whole.indexOf(dep) < 0 && r.iTestFixtures.exists(dep)) {
+					whole.push(dep);
+					todo.push(dep);
+				}
+		}
+		var kept:Array<TestFixture> = [];
+		for (cls in [for (k in r.iTestFixtures.keys()) k]) {
+			if (picked.indexOf(cls) < 0 && whole.indexOf(cls) < 0)
+				r.iTestFixtures.remove(cls);
+			else
+				kept = kept.concat(r.iTestFixtures.get(cls).fixtures);
+		}
+		var i = r.fixtures.length;
+		while (i-- > 0) {
+			var f = r.fixtures[i];
+			if (f.isITest ? kept.indexOf(f) < 0 : !TestPick.selects(patterns, nameOf(f)))
+				r.fixtures.splice(i, 1);
+		}
+		Reflect.setField(r, "length", r.fixtures.length);
+	}
+	#end
+}

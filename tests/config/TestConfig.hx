@@ -57,6 +57,17 @@ class TestConfig extends utest.Test {
 		Assert.equals("out/r", s.reportDir);
 	}
 
+	function testTestSelection() {
+		var d = Config.parse('{"hxml": "t.hxml"}');
+		Assert.equals("class", d.testSelection);
+		Assert.isFalse(d.ignoreStatic);
+		var s = Config.parse('{"hxml": "t.hxml", "testSelection": "method", "ignoreStatic": true}');
+		Assert.equals("method", s.testSelection);
+		Assert.isTrue(s.ignoreStatic);
+		Assert.equals('hxmutate.json: field "testSelection" must be "class" or "method"', fails('{"hxml": "t.hxml", "testSelection": "file"}'));
+		Assert.equals('hxmutate.json: field "ignoreStatic" must be true or false', fails('{"hxml": "t.hxml", "ignoreStatic": "yes"}'));
+	}
+
 	function testErrorsNameTheFileAndField() {
 		Assert.equals('hxmutate.json: field "hxml" is required', fails('{}'));
 		Assert.equals('hxmutate.json: unknown field "timeout"', fails('{"hxml": "t.hxml", "timeout": 1}'));

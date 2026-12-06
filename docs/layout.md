@@ -9,6 +9,7 @@ src/hxmutate/
   Run.hx                  the haxelib entry: finds the project folder, parses options, runs
   Failure.hx Glob.hx Paths.hx     small shared helpers (also used inside the compiler)
   Mutator.hx              the build macro: walks the code, says where mutants go
+  UtestHook.hx            the build macro that attaches the utest adapter to utest.Runner
   Guard.hx                writes a guard into the code; numbers the mutants; embeds the id table
   Manifest.hx             the manifest: typed, written by Guard, read by Build
   MutatorSettings.hx      the settings file: typed, written by Build, read by Mutator
@@ -19,6 +20,8 @@ src/hxmutate/
     Active.hx             the switch: `Active.is(n)`
     Coverage.hx           records which mutants the tests reach: `testStart`, `testEnd`, `mark`
     Env.hx                the names the runner and the runtime agree on
+    TestPick.hx           which test names a list of patterns picks (`*`, `!`)
+    UtestAdapter.hx       around each test: coverage, the tests to run, the results file
   runner/                 runs in Neko (`run.n`): one run, step by step
     Runner.hx             puts the steps in order; the exit status; the report files
     Cli.hx                the command line's options: `--mutate`, `--list`, and the errors for the rest
@@ -32,6 +35,7 @@ src/hxmutate/
     Reach.hx              which mutants the baseline reached, through the manifest
     Mutants.hx            one test run per mutant: outcome, timeout, progress lines
     Exec.hx               starts a process, with a timeout
+    Selection.hx          which tests each mutant runs, their time limit, the run that tests nothing
     Report.hx             the JSON and HTML report, the summary, the score
     Survivors.hx          survivors.txt: the mutants to look at, with their test classes
 ```
@@ -77,6 +81,7 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `runner` | `haxe tests/runner.hxml` | `Run.hx`, `Runner.hx`, `Plan.hx`, `Cli.hx`, `Mutants.hx`, `fixtures/runner/` | 8 s |
 | `places` | `haxe tests/places.hxml` | `Mutator.hx`, `Guard.hx`, `Manifest.hx`, `MutatorSettings.hx`, `fixtures/places/` | 19 s |
 | `mutators` | `haxe tests/mutators.hxml` | `mutators/`, `fixtures/mutators/` | 19 s |
+| `selection` | `haxe tests/selection.hxml` | `Selection.hx`, `UtestHook.hx`, `rt/`, `fixtures/selection/`: the utest adapter, test selection, and every fixture run both ways | 3 min |
 | `coverage` | `haxe tests/coverage.hxml` | `rt/Coverage.hx`, `CoverageFile.hx`, `Reach.hx`, `Baseline.hx`, `fixtures/coverage/` | 33 s |
 | `pack` | `haxe tools/pack.hxml dist/check.zip` | `tools/`, `src/`, `run.hxml`, the package files | 1 s |
 | `tests` | `haxe test.hxml` | everything | 35 s |

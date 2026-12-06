@@ -5,6 +5,7 @@ import hxmutate.runner.Build.Built;
 import hxmutate.runner.Config.Settings;
 import hxmutate.runner.Plan.PlanData;
 import hxmutate.runner.Report.MutantResult;
+import hxmutate.runner.Selection.Selected;
 
 /**
 	Runs the tests once for each mutant, in the manifest's order, and gives each an outcome:
@@ -39,9 +40,9 @@ class Mutants {
 		return 'hxmutate: $runs mutant' + (runs == 1 ? "" : "s") + ' to run, about $about';
 	}
 
-	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>):Array<MutantResult> {
+	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected):Array<MutantResult> {
 		var results:Array<MutantResult> = [];
-		var n = toRun(built, reached);
+		var n = toRun(built, reached) - Selection.ignoredCount(selected, built);
 		var done = 0;
 		for (m in built.mutants) {
 			var r:MutantResult = {
@@ -59,19 +60,21 @@ class Mutants {
 					r.statusReason = reason;
 			} else if (!isReached(m.id, reached)) {
 				r.status = "NoCoverage";
+			} else if (selected != null && selected.choices.exists(m.id) && selected.choices.get(m.id).ignored) {
+				r.status = "Ignored";
+				r.statusReason = "reached only outside tests (ignoreStatic)";
 			} else {
 				Sys.putEnv(Env.ACTIVE, m.id);
-				var run = Plan.runTests(plan, timeout);
-				// Thread 60fec781e6c4: a run stopped at the limit is confirmed by one more run at three times the limit;
-				// that second run decides the status, so its duration is the one recorded.
-				if (run.timedOut)
-					run = Plan.runTests(plan, timeout * 3);
+				// A run stopped at the limit is confirmed by one more run (thread 60fec781e6c4), and a selected run that ran no test is run again with every test: `Selection.test`.
+				var choice = selected == null ? null : selected.choices.get(m.id);
+				var limit = choice == null ? timeout : Selection.timeout(choice, selected.observed, selected.cfg);
+				var run = Selection.test(plan, choice, limit, timeout);
 				r.duration = run.seconds * 1000;
 				done++;
 				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
 			}
 			results.push(r);
-			print((m.excluded || r.status == "NoCoverage" ? "" : '[$done/$n] ') + '${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');
+			print((m.excluded || r.status == "NoCoverage" || r.status == "Ignored" ? "" : '[$done/$n] ') + '${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');
 		}
 		Sys.putEnv(Env.ACTIVE, "");
 		return results;

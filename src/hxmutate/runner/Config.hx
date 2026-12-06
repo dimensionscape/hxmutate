@@ -28,6 +28,10 @@ typedef Settings = {
 	timeoutFactor:Float,
 	dryRunTimeoutMinutes:Float,
 
+	// Which tests a mutant runs (F2)
+	testSelection:String,
+	ignoreStatic:Bool,
+
 	// What to do with the result
 	breakAt:Null<Float>,
 	reportDir:String
@@ -50,6 +54,9 @@ class Config {
 		"timeoutMS",
 		"timeoutFactor",
 		"dryRunTimeoutMinutes",
+		// test selection
+		"testSelection",
+		"ignoreStatic",
 		// result
 		"thresholds",
 		"reportDir"
@@ -133,6 +140,22 @@ class Config {
 		if (dryRunTimeoutMinutes == 0)
 			throw new Failure('$FILE: field "dryRunTimeoutMinutes" must be more than 0');
 
+		// --- test selection
+		var testSelection = "class";
+		if (Reflect.hasField(data, "testSelection")) {
+			var t:Dynamic = Reflect.field(data, "testSelection");
+			if (t != "class" && t != "method")
+				throw new Failure('$FILE: field "testSelection" must be "class" or "method"');
+			testSelection = t;
+		}
+		var ignoreStatic = false;
+		if (Reflect.hasField(data, "ignoreStatic")) {
+			var i:Dynamic = Reflect.field(data, "ignoreStatic");
+			if (!(i is Bool))
+				throw new Failure('$FILE: field "ignoreStatic" must be true or false');
+			ignoreStatic = i;
+		}
+
 		// --- result
 		var breakAt:Null<Float> = null;
 		if (Reflect.hasField(data, "thresholds")) {
@@ -167,6 +190,9 @@ class Config {
 			timeoutMS: timeoutMS,
 			timeoutFactor: timeoutFactor,
 			dryRunTimeoutMinutes: dryRunTimeoutMinutes,
+			// test selection
+			testSelection: testSelection,
+			ignoreStatic: ignoreStatic,
 			// result
 			breakAt: breakAt,
 			reportDir: reportDir

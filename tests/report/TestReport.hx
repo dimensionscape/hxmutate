@@ -42,6 +42,13 @@ class TestReport extends utest.Test {
 		Assert.equals("n/a", Report.formatScore(Report.score({total: 2, killed: 0, timeout: 0, survived: 0, compileErrors: 2})));
 	}
 
+	function testIgnoredMutantsAreLeftOutOfTheScoreLikeCompileErrors() {
+		var c = Report.counts([for (s in ["Killed", "Survived", "Ignored", "Ignored", "CompileError"]) {id: s, file: "a.hx", mutatorName: "M", replacement: "", location: {start: {line: 1, column: 1}, end: {line: 1, column: 2}}, status: s}]);
+		Assert.equals(2, c.ignored);
+		Assert.equals("50.0%", Report.formatScore(Report.score(c)));
+		Assert.stringContains("1 survived, 2 ignored, 1 compile error", Report.summary(c, "r.html")[0]);
+	}
+
 	function testFrameworkIsTheReleaseVersion() {
 		var report = Report.build("C:/p", [], []);
 		Assert.equals("hxmutate", report.framework.name);

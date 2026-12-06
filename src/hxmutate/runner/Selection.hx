@@ -1,0 +1,299 @@
+package hxmutate.runner;
+
+import hxmutate.UtestHook;
+import hxmutate.rt.Env;
+import hxmutate.runner.Build.Built;
+import hxmutate.runner.Config.Settings;
+import hxmutate.runner.CoverageFile.CoverageData;
+import hxmutate.runner.Exec.ExecResult;
+import hxmutate.runner.Plan.PlanData;
+import sys.FileSystem;
+import sys.io.File;
+
+using StringTools;
+
+/** What the baseline saw of one test: its time and the mutants (ids) it reached. **/
+typedef TestReach = {
+	name:String,
+	seconds:Float,
+	ids:Array<String>
+}
+
+/** What the baseline saw of the whole run. **/
+typedef Observed = {
+	tests:Array<TestReach>,
+	/** The ids of the mutants reached outside tests. **/
+	outside:Array<String>,
+	/** Class name => the classes it depends on (`@:depends`), for the classes that have any. **/
+	depends:Map<String, Array<String>>,
+	/** The seconds the baseline took in all. **/
+	baselineSeconds:Float
+}
+
+/** How one mutant is run: with the tests of `patterns`, or with every test. **/
+typedef Choice = {
+	/** Every test: no test can be said to reach the mutant. **/
+	all:Bool,
+	/** The mutant is not run (`ignoreStatic`). **/
+	ignored:Bool,
+	/** The lines of the tests file (`TestPick`): classes as `pack.Class.*`, methods as `pack.Class.method`. **/
+	patterns:Array<String>,
+	/** The baseline seconds of the tests the run executes, the classes they depend on included. **/
+	seconds:Float,
+	/** The tests that reach the mutant. **/
+	reachedBy:Array<String>
+}
+
+/** What `Mutants.run` needs to run each mutant with the tests it was given. **/
+typedef Selected = {
+	choices:Map<String, Choice>,
+	observed:Observed,
+	cfg:Settings
+}
+
+/**
+	Test selection: which tests each mutant runs (`coverage.md`, "Test selection", "Code that runs
+	outside tests"), how long that may take, and the run itself, which is never a verdict when it
+	ran no test. The tests come from the baseline's coverage; the runtime side is `rt/UtestAdapter`.
+**/
+class Selection {
+	/**
+		The selection for a run with `perTest`, or null when there is none: another analysis, or no framework hxmutate
+		knows (then it prints that `perTest` works as `"all"`). Says how many mutants are reached only outside tests.
+	**/
+	public static function prepare(plan:PlanData, cfg:Settings, built:Built, data:Null<CoverageData>, baselineSeconds:Float, depends:Map<String, Array<String>>, print:String->Void):Null<Selected> {
+		if (cfg.coverageAnalysis != "perTest")
+			return null;
+		if (data == null || data.tests.length == 0 || !FileSystem.exists(plan.workDir + "/" + UtestHook.FRAMEWORK)) {
+			print('hxmutate: no test framework found: coverageAnalysis is "all"');
+			return null;
+		}
+		var observed = observe(built, data, depends, baselineSeconds);
+		var ids = [for (m in built.mutants) if (!m.excluded) m.id];
+		var choices = choose(observed, ids, cfg.testSelection == "method", cfg.ignoreStatic);
+		var outside = outsideOnly(choices);
+		if (outside > 0)
+			print(outsideLine(outside, cfg.ignoreStatic));
+		return {choices: choices, observed: observed, cfg: cfg};
+	}
+
+	/** The coverage file's build indices, turned into mutant ids through the manifest. **/
+	public static function observe(built:Built, data:CoverageData, depends:Map<String, Array<String>>, baselineSeconds:Float):Observed {
+		var idOf = new Map<Int, String>();
+		for (m in built.mutants)
+			if (!m.excluded && m.index >= 0)
+				idOf.set(m.index, m.id);
+		function ids(marks:Array<Int>):Array<String>
+			return [for (i in marks) if (idOf.exists(i)) idOf.get(i)];
+		return {
+			tests: [for (t in data.tests) {name: t.name, seconds: t.seconds, ids: ids(t.marks)}],
+			outside: ids(data.outside),
+			depends: depends,
+			baselineSeconds: baselineSeconds
+		};
+	}
+
+	/** The number of `built`'s mutants that `ignoreStatic` leaves out of the run. **/
+	public static function ignoredCount(selected:Null<Selected>, built:Built):Int {
+		var n = 0;
+		if (selected != null)
+			for (m in built.mutants) {
+				var c = selected.choices.get(m.id);
+				if (c != null && c.ignored)
+					n++;
+			}
+		return n;
+	}
+
+	/** The name of a test's class: `math.Vector2Test` of `math.Vector2Test.testAdd`. **/
+	public static function classOf(test:String):String {
+		return test.substr(0, test.lastIndexOf("."));
+	}
+
+	/**
+		A choice for each mutant of `ids` that something reaches; one that nothing reaches has none
+		(it is `NoCoverage`). `byMethod` selects test methods, else test classes.
+	**/
+	public static function choose(reach:Observed, ids:Array<String>, byMethod:Bool, ignoreStatic:Bool):Map<String, Choice> {
+		var reaching = new Map<String, Array<String>>();
+		for (t in reach.tests)
+			for (id in t.ids) {
+				var l = reaching.get(id);
+				if (l == null)
+					reaching.set(id, l = []);
+				if (l.indexOf(t.name) < 0)
+					l.push(t.name);
+			}
+		var outside = [for (id in reach.outside) id => true];
+		var classSeconds = new Map<String, Float>();
+		var seconds = new Map<String, Float>();
+		for (t in reach.tests) {
+			seconds.set(t.name, t.seconds);
+			var c = classOf(t.name);
+			classSeconds.set(c, (classSeconds.exists(c) ? classSeconds.get(c) : 0.0) + t.seconds);
+		}
+
+		var choices = new Map<String, Choice>();
+		for (id in ids) {
+			var names = reaching.get(id);
+			if (names == null) {
+				if (!outside.exists(id))
+					continue;
+				choices.set(id, {all: true, ignored: ignoreStatic, patterns: [], seconds: reach.baselineSeconds, reachedBy: []});
+				continue;
+			}
+			names.sort(compare);
+			var classes:Array<String> = [];
+			for (n in names)
+				if (classes.indexOf(classOf(n)) < 0)
+					classes.push(classOf(n));
+			var patterns = byMethod ? names.copy() : [for (c in classes) c + ".*"];
+			// The classes the run executes whole: a selected class's, and what it depends on.
+			var whole = byMethod ? [] : classes.copy();
+			var time = 0.0;
+			if (byMethod)
+				for (n in names)
+					time += seconds.get(n);
+			var todo = classes.copy();
+			var seen = classes.copy();
+			while (todo.length > 0) {
+				var deps = reach.depends.get(todo.pop());
+				if (deps == null)
+					continue;
+				for (d in deps)
+					if (seen.indexOf(d) < 0) {
+						seen.push(d);
+						todo.push(d);
+						whole.push(d);
+						patterns.push(d + ".*");
+					}
+			}
+			for (c in whole)
+				time += classSeconds.exists(c) ? classSeconds.get(c) : 0.0;
+			choices.set(id, {all: false, ignored: false, patterns: patterns, seconds: time, reachedBy: names});
+		}
+		return choices;
+	}
+
+	static function compare(a:String, b:String):Int
+		return a < b ? -1 : a > b ? 1 : 0;
+
+	/** The number of mutants reached only outside tests. **/
+	public static function outsideOnly(choices:Map<String, Choice>):Int {
+		var n = 0;
+		for (c in choices)
+			if (c.all)
+				n++;
+		return n;
+	}
+
+	/** `hxmutate: 29 mutants are reached only outside tests: each runs every test` **/
+	public static function outsideLine(n:Int, ignoreStatic:Bool):String {
+		var these = n == 1 ? "1 mutant is" : '$n mutants are';
+		return 'hxmutate: $these reached only outside tests: ' + (ignoreStatic ? (n == 1 ? "it is" : "they are") + " ignored (ignoreStatic)" : (n == 1 ? "it runs" : "each runs") + " every test");
+	}
+
+	/**
+		The most seconds a run of `choice` may take: `(time to start + the times of its tests) × timeoutFactor + timeoutMS`.
+		The time to start is what the baseline took besides its tests; a run of every test is the baseline's time
+		(`Mutants.timeout`).
+	**/
+	public static function timeout(choice:Choice, reach:Observed, cfg:Settings):Float {
+		var start = 0.0;
+		if (!choice.all) {
+			var tests = 0.0;
+			for (t in reach.tests)
+				tests += t.seconds;
+			start = Math.max(0, reach.baselineSeconds - tests);
+		}
+		return (start + choice.seconds) * cfg.timeoutFactor + cfg.timeoutMS / 1000;
+	}
+
+	// --- files
+
+	static function testsFile(plan:PlanData):String
+		return plan.workDir + "/tests.txt";
+
+	static function resultsFile(plan:PlanData):String
+		return plan.workDir + "/results.txt";
+
+	/** Before the baseline: the runtime writes what it learns about the tests (`Env.RESULTS`). **/
+	public static function beforeBaseline(plan:PlanData):Void {
+		removeFile(resultsFile(plan));
+		Sys.putEnv(Env.TESTS, "");
+		Sys.putEnv(Env.RESULTS, resultsFile(plan));
+	}
+
+	/** The classes' dependencies the baseline's run wrote, and no more. **/
+	public static function afterBaseline(plan:PlanData):Map<String, Array<String>> {
+		var depends = new Map<String, Array<String>>();
+		for (line in resultLines(plan)) {
+			var f = line.split("\t");
+			if (f[0] == "depends" && f.length > 2)
+				depends.set(f[1], f.slice(2));
+		}
+		Sys.putEnv(Env.RESULTS, "");
+		return depends;
+	}
+
+	/** The tests the last run finished, as `{name, passed}`. **/
+	public static function ran(plan:PlanData):Array<{name:String, passed:Bool}> {
+		var tests = [];
+		for (line in resultLines(plan)) {
+			var f = line.split("\t");
+			if (f[0] == "test" && f.length > 2)
+				tests.push({name: f[1], passed: f[2] == "pass"});
+		}
+		return tests;
+	}
+
+	static function resultLines(plan:PlanData):Array<String> {
+		var path = resultsFile(plan);
+		if (!FileSystem.exists(path))
+			return [];
+		return [for (l in File.getContent(path).split("\n")) if (l.trim() != "") l.trim()];
+	}
+
+	static function removeFile(path:String):Void {
+		if (FileSystem.exists(path))
+			FileSystem.deleteFile(path);
+	}
+
+	/**
+		One mutant's run (the mutant is already in `Env.ACTIVE`) as `Mutants.run` has always done it: stopped at
+		`limit` seconds, it is run once more at three times that, and the second run decides. With a choice
+		that selects tests, the run executes those only, and one that ran no test is no verdict: the mutant
+		is run again with every test, at `fullLimit`.
+	**/
+	public static function test(plan:PlanData, choice:Null<Choice>, limit:Float, fullLimit:Float):ExecResult {
+		if (choice == null || choice.all)
+			return confirmed(plan, null, fullLimit);
+		var run = confirmed(plan, choice, limit);
+		if (!run.timedOut && ran(plan).length == 0)
+			run = confirmed(plan, null, fullLimit);
+		return run;
+	}
+
+	static function confirmed(plan:PlanData, choice:Null<Choice>, limit:Float):ExecResult {
+		var run = once(plan, choice, limit);
+		if (run.timedOut)
+			run = once(plan, choice, limit * 3);
+		return run;
+	}
+
+	static function once(plan:PlanData, choice:Null<Choice>, limit:Float):ExecResult {
+		removeFile(resultsFile(plan));
+		if (choice == null) {
+			Sys.putEnv(Env.TESTS, "");
+			Sys.putEnv(Env.RESULTS, "");
+		} else {
+			File.saveContent(testsFile(plan), choice.patterns.join("\n") + "\n");
+			Sys.putEnv(Env.TESTS, testsFile(plan));
+			Sys.putEnv(Env.RESULTS, resultsFile(plan));
+		}
+		var run = Plan.runTests(plan, limit);
+		Sys.putEnv(Env.TESTS, "");
+		Sys.putEnv(Env.RESULTS, "");
+		return run;
+	}
+}

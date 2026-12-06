@@ -13,4 +13,10 @@ class Env {
 
 	/** The build resource the mutator embeds: the table that maps `ACTIVE`'s id to an index (`ID=INDEX,ID=INDEX`). **/
 	public static inline var IDS_RESOURCE = "hxmutate_ids";
+
+	/** A file of test patterns, one per line: the tests this run executes (see `TestPick`). Unset or empty: all. Set by the runner. **/
+	public static inline var TESTS = "HXMUTATE_TESTS";
+
+	/** A file the test framework's adapter appends to: one line per test that ran, and the classes' dependencies (see `UtestAdapter`). Set by the runner. **/
+	public static inline var RESULTS = "HXMUTATE_RESULTS";
 }

@@ -43,6 +43,8 @@ class Runner {
 			leaveNothing(projectDir);
 			Sys.putEnv(Env.ACTIVE, "");
 			Sys.putEnv(Env.COVERAGE, "");
+			Sys.putEnv(Env.TESTS, "");
+			Sys.putEnv(Env.RESULTS, "");
 			printError("hxmutate: error: " + f.message);
 			return 2;
 		}
@@ -84,15 +86,18 @@ class Runner {
 				print('hxmutate: $outside files match mutate but are not in the test build');
 		}
 		var coverage = cfg.coverageAnalysis == "off" ? null : plan.workDir + "/coverage.txt";
+		Selection.beforeBaseline(plan);
 		var baselineSeconds = Baseline.run(plan, cfg.dryRunTimeoutMinutes, coverage);
+		var depends = Selection.afterBaseline(plan);
 		var reached = coverage == null ? null : reachedBy(coverage, built.mutants);
+		var selected = coverage == null ? null : Selection.prepare(plan, cfg, built, CoverageFile.read(coverage), baselineSeconds, depends, print);
 		if (only != null) {
-			var named = Mutants.run(plan, only, Mutants.timeout(baselineSeconds, cfg), print, reached);
+			var named = Mutants.run(plan, only, Mutants.timeout(baselineSeconds, cfg), print, reached, selected);
 			removeDir(plan.workDir);
 			return Only.status(named);
 		}
-		print(Mutants.announce(Mutants.toRun(built, reached), baselineSeconds));
-		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print, reached);
+		print(Mutants.announce(Mutants.toRun(built, reached) - Selection.ignoredCount(selected, built), baselineSeconds));
+		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print, reached, selected);
 
 		var sources = new Map<String, String>();
 		for (r in results)

@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main selection.Main
+-neko bin/selection.n
+--cmd neko bin/selection.n

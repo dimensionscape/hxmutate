@@ -25,7 +25,9 @@ typedef Counts = {
 	survived:Int,
 	compileErrors:Int,
 	/** Not run: no test reached them. **/
-	?noCoverage:Int
+	?noCoverage:Int,
+	/** Not run, and left out of the scores as `CompileError` is: `ignoreStatic`, `ignore`. **/
+	?ignored:Int
 }
 
 /** The report, in the mutation-testing-report-schema format (version 2), and the summary. **/
@@ -34,7 +36,7 @@ class Report {
 	public static inline var ELEMENTS_URL = "https://www.unpkg.com/mutation-testing-elements@3.9.0/dist/mutation-test-elements.js";
 
 	public static function counts(results:Array<MutantResult>):Counts {
-		var c:Counts = {total: results.length, killed: 0, timeout: 0, survived: 0, compileErrors: 0, noCoverage: 0};
+		var c:Counts = {total: results.length, killed: 0, timeout: 0, survived: 0, compileErrors: 0, noCoverage: 0, ignored: 0};
 		for (r in results)
 			switch r.status {
 				case "Killed": c.killed++;
@@ -42,6 +44,7 @@ class Report {
 				case "Survived": c.survived++;
 				case "CompileError": c.compileErrors++;
 				case "NoCoverage": c.noCoverage++;
+				case "Ignored": c.ignored++;
 				default:
 			}
 		return c;
@@ -49,14 +52,18 @@ class Report {
 
 	/** Killed and Timeout out of all but CompileError, as a percentage; null with none to count. **/
 	public static function score(c:Counts):Null<Float> {
-		var valid = c.total - c.compileErrors;
+		var valid = c.total - c.compileErrors - ignored(c);
 		return valid == 0 ? null : (c.killed + c.timeout) * 100 / valid;
 	}
 
 	/** Killed and Timeout out of the mutants that were reached: all but CompileError and NoCoverage; null with none. **/
 	public static function scoreOfCovered(c:Counts):Null<Float> {
-		var reached = c.total - c.compileErrors - noCoverage(c);
+		var reached = c.total - c.compileErrors - ignored(c) - noCoverage(c);
 		return reached == 0 ? null : (c.killed + c.timeout) * 100 / reached;
+	}
+
+	static inline function ignored(c:Counts):Int {
+		return c.ignored == null ? 0 : c.ignored;
 	}
 
 	static inline function noCoverage(c:Counts):Int {
@@ -75,9 +82,10 @@ class Report {
 		inline function n(count:Int, one:String, many:String)
 			return '$count ${count == 1 ? one : many}';
 		var none = covered ? ', ${noCoverage(c)} no coverage' : "";
+		var skipped = ignored(c) > 0 ? ', ${ignored(c)} ignored' : "";
 		var ofCovered = covered ? ' (${formatScore(scoreOfCovered(c))} of covered)' : "";
 		return [
-			'hxmutate: ${n(c.total, "mutant", "mutants")}, ${c.killed} killed, ${c.timeout} timeout, ${c.survived} survived$none, ${n(c.compileErrors, "compile error", "compile errors")}',
+			'hxmutate: ${n(c.total, "mutant", "mutants")}, ${c.killed} killed, ${c.timeout} timeout, ${c.survived} survived$none$skipped, ${n(c.compileErrors, "compile error", "compile errors")}',
 			'mutation score: ${formatScore(score(c))}$ofCovered',
 			'report: $htmlPath'
 		];

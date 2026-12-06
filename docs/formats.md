@@ -79,7 +79,8 @@ Every replacement is given a position in the file `hxmutate-mutant[KEY]` (`Guard
 | --- | --- | --- | --- |
 | `HXMUTATE_ACTIVE` | runner, before each test run | `rt/Active.hx` | built. A mutant's id; unset or empty: none |
 | `HXMUTATE_COVERAGE` | runner, for the baseline only | `rt/Coverage.hx` | built. A file the runtime appends to; unset or empty: nothing is recorded |
-| `HXMUTATE_TESTS` | runner | the test-framework adapter | planned (0.3.0): a file naming the tests to run |
+| `HXMUTATE_TESTS` | runner | the test-framework adapter | built (`rt/UtestAdapter.hx`): a file of test patterns, one per line, the tests this run executes; unset or empty: all |
+| `HXMUTATE_RESULTS` | runner | the test-framework adapter | built: a file the adapter appends to, one line per test that ran (see "The test framework's adapter") |
 | `HXMUTATE_WORKER` | runner | the tests | planned (0.5.0): the worker's number from 1 |
 
 The names are constants in `rt/Env.hx`; the runner uses them from there. A new variable gets a constant there and a row here.
@@ -119,6 +120,18 @@ Rung 2 asks the mutants for their function: **an entry may have `"function": {"n
   - `outside INDEX`: written the first time an index is marked while no test runs (a static initialiser, `setupClass`, between two tests), so that marks after the last test are not lost.
   - `runner/CoverageFile.read(path)` gives `{outside:Array<Int>, tests:Array<{name, seconds, marks:Array<Int>}>}`: indices sorted, each once, tests in the order they ended (a name that ends twice has two entries), and null when there is no file. A last line with no line break (a crash) is left out. `runner/Reach.reached(mutants, data)` turns the indices into the ids of the reached mutants through the manifest's `index`.
   - The runner sets the variable for the baseline only. A baseline with no file is an error: the tests didn't run the mutated build.
+
+## The test framework's adapter (built)
+
+utest is the one framework hxmutate knows. `UtestHook.install()` (an init macro the plan starts with `--macro hxmutate.UtestHook.install()`) builds `utest.Runner` with one call added to the end of its constructor, `rt/UtestAdapter.attach(this)`: the project's tests, runner and hxml are not changed. When `Runner` has what the adapter touches (its fixture tables, `onStart`, `onTestStart`, `onTestComplete`), the build macro writes the word `utest` into `.hxmutate/framework` (beside the settings file); no file, no known framework, and `perTest` works as `"all"`.
+
+A test is `pack.Class.method`. The adapter:
+
+- calls `rt/Coverage.testStart(name)` when a test starts and `testEnd()` when it completes;
+- with `HXMUTATE_TESTS=FILE`, when the run starts takes out the tests the patterns of FILE don't pick, a class with none whole (its `setupClass` doesn't run), and keeps the classes a kept class depends on (`@:depends`) with all their tests. The patterns are `rt/TestPick`'s: a name with `*` for any characters, so `math.Vector2Test.*` is a class and `math.Vector2Test.testAdd` a method; read in order, a `!` pattern takes tests out again;
+- with `HXMUTATE_RESULTS=FILE`, appends tab-separated lines: `test<TAB>NAME<TAB>pass` or `fail` as each test completes (it fails when an assertation is not a success), and `depends<TAB>CLASS<TAB>DEPENDENCY...` for each class with dependencies when the run starts.
+
+The runner (`runner/Selection.hx`) sets `HXMUTATE_RESULTS` for the baseline, which gives it the dependencies, and for each selected run, whose file says whether any test ran: a run that was given tests and finished none is no verdict, and the mutant is run again with every test. A mutant's tests are the test classes that reach it (`testSelection` `"class"`, writing `pack.Class.*` lines) or the methods (`"method"`), and the classes they depend on; reached only outside tests, it runs every test, or is `Ignored` with `ignoreStatic`. The time limit of a selected run is `(time to start + the baseline times of the tests it runs) × timeoutFactor + timeoutMS`, where the time to start is the baseline's time less all its tests'.
 
 ## The runtime
 
