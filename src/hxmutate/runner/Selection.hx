@@ -284,8 +284,9 @@ class Selection {
 	static function once(plan:PlanData, choice:Null<Choice>, limit:Float):ExecResult {
 		removeFile(resultsFile(plan));
 		if (choice == null) {
+			// Every test still writes its result: the test that killed a mutant is named (`killedBy`).
 			Sys.putEnv(Env.TESTS, "");
-			Sys.putEnv(Env.RESULTS, "");
+			Sys.putEnv(Env.RESULTS, resultsFile(plan));
 		} else {
 			File.saveContent(testsFile(plan), choice.patterns.join("\n") + "\n");
 			Sys.putEnv(Env.TESTS, testsFile(plan));

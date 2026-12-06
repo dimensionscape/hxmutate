@@ -85,6 +85,8 @@ class Mutants {
 				r.duration = run.seconds * 1000;
 				done++;
 				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
+				if (r.status == "Killed" && selected != null)
+					TestFiles.killed(r, Selection.ran(plan), run.code);
 			}
 			results.push(r);
 			print((m.excluded || r.status == "NoCoverage" || r.status == "Ignored" ? "" : '[$done/$n] ') + '${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');

@@ -105,7 +105,12 @@ class Runner {
 		for (r in results)
 			if (!sources.exists(r.file))
 				sources.set(r.file, try File.getContent(dir + "/" + r.file) catch (_:Dynamic) "");
-		var report = Report.build(dir, results, sources);
+		var testFiles:Dynamic = null;
+		if (selected != null) {
+			TestFiles.coveredBy(results, selected);
+			testFiles = TestFiles.build(selected);
+		}
+		var report = Report.build(dir, results, sources, testFiles);
 		mkdirs(plan.reportDir);
 		File.saveContent(plan.reportDir + "/mutation.json", Report.json(report));
 		File.saveContent(plan.reportDir + "/mutation.html", Report.html(report));

@@ -15,7 +15,11 @@ typedef MutantResult = {
 	location:MutantLocation,
 	status:String,
 	?statusReason:String,
-	?duration:Float
+	?duration:Float,
+	/** With `perTest`: the tests that reach the mutant, by name. **/
+	?coveredBy:Array<String>,
+	/** With `perTest`, a Killed mutant: the test that failed. **/
+	?killedBy:Array<String>
 }
 
 typedef Counts = {
@@ -91,8 +95,8 @@ class Report {
 		];
 	}
 
-	/** The report object. `sources` maps each file to its text. **/
-	public static function build(projectRoot:String, results:Array<MutantResult>, sources:Map<String, String>):Dynamic {
+	/** The report object. `sources` maps each file to its text; `testFiles` (with `perTest`) is the report's `testFiles`. **/
+	public static function build(projectRoot:String, results:Array<MutantResult>, sources:Map<String, String>, ?testFiles:Dynamic):Dynamic {
 		var files:Dynamic = {};
 		var order:Array<String> = [];
 		var byFile = new Map<String, Array<Dynamic>>();
@@ -112,6 +116,10 @@ class Report {
 				m.statusReason = r.statusReason;
 			if (r.duration != null)
 				m.duration = Math.round(r.duration);
+			if (r.coveredBy != null)
+				m.coveredBy = r.coveredBy;
+			if (r.killedBy != null)
+				m.killedBy = r.killedBy;
 			byFile.get(r.file).push(m);
 		}
 		for (f in order)
@@ -120,13 +128,16 @@ class Report {
 				source: sources.exists(f) ? sources.get(f) : "",
 				mutants: byFile.get(f)
 			});
-		return {
+		var report:Dynamic = {
 			schemaVersion: "2",
 			framework: {name: "hxmutate", version: Version.VERSION},
 			thresholds: {high: 80, low: 60},
 			projectRoot: projectRoot,
 			files: files
 		};
+		if (testFiles != null)
+			report.testFiles = testFiles;
+		return report;
 	}
 
 	public static function json(report:Dynamic):String {

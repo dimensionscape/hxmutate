@@ -106,6 +106,8 @@ Rung 2 asks the mutants for their function: **an entry may have `"function": {"n
 
 `reports/mutation.json` in the mutation-testing-report-schema format, version 2, and `reports/mutation.html` showing it. Built by `runner/Report.hx` from `MutantResult`s (`id`, `file`, `mutatorName`, `replacement`, `location`, `status`, optionally `statusReason` and `duration`). The summary lines and the score are in the same module. `duration` (milliseconds) is the run that decided the status: for a mutant stopped at the limit, the second run at three times the limit (thread 60fec781e6c4).
 
+With `perTest` and tests recorded (`runner/TestFiles.hx`, `coverage.md`, "Tests in the report"): the report has a top-level `testFiles` (each test's class file, `math/Vector2Test.hx`, with `{"tests": [{"id": NAME, "name": NAME}]}`); each mutant has `coveredBy`, the tests that reach it; a Killed mutant has `killedBy`, the test that failed first (from `HXMUTATE_RESULTS`), or else its `statusReason` is `exit status N, no test failed`. Without `perTest` none of these is written.
+
 ## Saved results and coverage
 
 - **Results (0.5.0):** one JSON line per finished mutant, appended to a file in `.hxmutate/` and flushed: the `MutantResult` plus whatever the continue rules need. A stopped run and an incremental run read the same file.
