@@ -1,0 +1,7 @@
+src/Sums.hx:6:10 ArithmeticOperator width * height -> width / height CompileError
+src/Sums.hx:10:10 ArithmeticOperator a + b -> a - b Killed
+src/Sums.hx:14:10 ArithmeticOperator a - b -> a + b Killed
+src/Sums.hx:18:10 ArithmeticOperator a / b -> a * b Killed
+src/Sums.hx:22:10 ArithmeticOperator a % b -> a * b Killed
+src/Sums.hx:27:10 ArithmeticOperator n * factor -> n / factor CompileError
+src/Sums.hx:42:10 ArithmeticOperator name + n -> name - n CompileError

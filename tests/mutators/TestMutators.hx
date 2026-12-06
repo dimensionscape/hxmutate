@@ -16,6 +16,10 @@ class TestMutators extends FixtureTest {
 		Assert.same(Expect.withoutStatus(Expect.expected(mutator)), Expect.listed(out));
 	}
 
+	function testArithmeticOperator() {
+		check("ArithmeticOperator");
+	}
+
 	function testEqualityOperator() {
 		check("EqualityOperator");
 	}

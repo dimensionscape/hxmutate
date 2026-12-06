@@ -3,7 +3,7 @@ class Table {
 	public static var squares:Array<Int> = build();
 
 	static function build():Array<Int> {
-		var out = [];
+		var out:Array<Int> = [];
 		for (i in 0...5)
 			if (i != 3)
 				out.push(i * i);

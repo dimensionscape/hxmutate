@@ -28,12 +28,13 @@ class Mutators {
 		EqualityOperator.NAME,
 		LogicalOperator.NAME,
 		ConditionalExpression.NAME,
-		BooleanLiteral.NAME
+		BooleanLiteral.NAME,
+		ArithmeticOperator.NAME
 	];
 
 	#if macro
 	/** The mutators that take `a op b`, tried in order: the first that gives a mutant wins. **/
-	public static final binary:Array<BinaryRule> = [EqualityOperator.binary, LogicalOperator.binary];
+	public static final binary:Array<BinaryRule> = [EqualityOperator.binary, LogicalOperator.binary, ArithmeticOperator.binary];
 
 	static final printer = new Printer();
 

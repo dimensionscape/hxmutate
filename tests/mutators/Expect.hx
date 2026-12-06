@@ -23,12 +23,18 @@ class Expect {
 		return [for (l in lines) l.substr(0, l.lastIndexOf(" "))];
 	}
 
-	/** The lines `--list` printed, without the id (the first word) and without the count line at the end. **/
+	/**
+		The lines `--list` printed, without the id (the first word), without the ` CompileError` that
+		ends a mutant which doesn't type-check, and without the count line at the end.
+	**/
 	public static function listed(lines:Array<String>):Array<String> {
 		var result = [];
 		for (i in 0...lines.length - 1) {
 			var l = lines[i];
-			result.push(l.substr(l.indexOf(" ") + 1));
+			var text = l.substr(l.indexOf(" ") + 1);
+			if (text.endsWith(" CompileError"))
+				text = text.substr(0, text.length - " CompileError".length);
+			result.push(text);
 		}
 		return result;
 	}
