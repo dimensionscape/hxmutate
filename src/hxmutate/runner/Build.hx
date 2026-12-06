@@ -169,13 +169,22 @@ class Build {
 		return '$m (at $file:$line)';
 	}
 
-	/** A file as the compiler names it, written the way the manifest does: relative to the project, forward slashes. **/
+	/**
+		A file as the compiler names it, written the way the manifest does: relative to the project, forward
+		slashes. The compiler names a file relative to the folder it runs in, `dir` (`../../src/Calc.hx` for a
+		`-cp ../../src`), so a relative name is first taken from there.
+	**/
 	function project(file:String):String {
 		var f = file.replace("\\", "/");
-		while (f.startsWith("./"))
-			f = f.substr(2);
+		if (!haxe.io.Path.isAbsolute(f))
+			f = haxe.io.Path.normalize(plan.runDir + "/" + f);
 		var root = plan.dir.endsWith("/") ? plan.dir : plan.dir + "/";
-		return f.startsWith(root) ? f.substr(root.length) : f;
+		if (f.startsWith(root))
+			return f.substr(root.length);
+		// Windows names the same folder with any case.
+		if (Sys.systemName() == "Windows" && f.toLowerCase().startsWith(root.toLowerCase()))
+			return f.substr(root.length);
+		return f;
 	}
 
 	/**

@@ -1,0 +1,6 @@
+-cp src
+-cp ../../src
+-lib utest
+-main TestMain
+-neko bin/t.n
+-cmd neko bin/t.n

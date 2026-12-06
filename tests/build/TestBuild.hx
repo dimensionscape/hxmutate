@@ -29,6 +29,18 @@ class TestBuild extends FixtureTest {
 				Assert.notEquals("CompileError", m.split(" ")[1], m);
 	}
 
+	/**
+		Thread 45c6a2edc260: the hxml has `-cp ../../src`, so the compiler names the file `../../src/Calc.hx`,
+		relative to `dir`. A BlockStatement mutant of a `try` used as a value fails at the original block; that
+		name must still find the project's file, and the run go on with that place left out.
+	**/
+	function testARelativeClassPathStillFindsTheFile() {
+		Assert.equals(0, run("build/relative-cp"), err.join("\n"));
+		var all = mutantsOf("build/relative-cp", "src/Calc.hx");
+		Assert.isTrue(Lambda.exists(all, m -> m.split(" ")[1] == "CompileError"), all.join(" | "));
+		Assert.isTrue(Lambda.exists(all, m -> m.split(" ")[1] == "Killed"), all.join(" | "));
+	}
+
 	function testCompileErrorsDontStopTheRun() {
 		Assert.equals(0, run("build/compile-errors"));
 		Assert.equals("hxmutate: 3 mutants, 1 killed, 0 timeout, 0 survived, 0 no coverage, 2 compile errors", out[out.length - 3]);
