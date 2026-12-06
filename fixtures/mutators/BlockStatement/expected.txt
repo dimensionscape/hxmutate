@@ -1,0 +1,19 @@
+src/Blocks.hx:13:48 BlockStatement { log.push(word); } -> {} Killed
+src/Blocks.hx:27:48 BlockStatement { if (flag) { note("yes"); } else { note("no"); } if (flag) {} } -> {} Killed
+src/Blocks.hx:28:13 BlockStatement { note("yes"); } -> {} Killed
+src/Blocks.hx:30:10 BlockStatement { note("no"); } -> {} Killed
+src/Blocks.hx:36:56 BlockStatement { for (item in items) { note(item); } } -> {} Killed
+src/Blocks.hx:37:23 BlockStatement { note(item); } -> {} Killed
+src/Blocks.hx:42:57 BlockStatement { while (items.length > 0) { note(items.pop()); } } -> {} Killed
+src/Blocks.hx:43:28 BlockStatement { note(items.pop()); } -> {} Timeout
+src/Blocks.hx:48:56 BlockStatement { do { note(items.pop()); } while (items.length > 0); } -> {} NoCoverage
+src/Blocks.hx:49:6 BlockStatement { note(items.pop()); } -> {} NoCoverage
+src/Blocks.hx:54:56 BlockStatement { try { note(items[0].toUpperCase()); } catch (e:Dynamic) { note("none"); } } -> {} Killed
+src/Blocks.hx:55:7 BlockStatement { note(items[0].toUpperCase()); } -> {} Killed
+src/Blocks.hx:57:23 BlockStatement { note("none"); } -> {} NoCoverage
+src/Blocks.hx:72:49 BlockStatement { var add = function(w:String):Void { note(w); }; var arrow = (w:String) -> note(w); add(word); arrow(word); } -> {} Killed
+src/Blocks.hx:73:37 BlockStatement { note(w); } -> {} Killed
+src/Blocks.hx:81:46 BlockStatement { if (flag) return; note("go"); } -> {} Killed
+src/Blocks.hx:87:53 BlockStatement { if (a) { if (b) { note("ab"); } } } -> {} NoCoverage
+src/Blocks.hx:88:10 BlockStatement { if (b) { note("ab"); } } -> {} NoCoverage
+src/Blocks.hx:89:11 BlockStatement { note("ab"); } -> {} NoCoverage

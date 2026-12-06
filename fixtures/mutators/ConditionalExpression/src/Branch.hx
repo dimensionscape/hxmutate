@@ -1,4 +1,4 @@
-class Branch {
+@:noMutate("BlockStatement") class Branch {
 	public static function pick(flag:Bool):Int {
 		if (flag)
 			return 1;

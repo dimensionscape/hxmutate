@@ -43,4 +43,8 @@ class TestMutators extends FixtureTest {
 	function testBooleanLiteral() {
 		check("BooleanLiteral");
 	}
+
+	function testBlockStatement() {
+		check("BlockStatement");
+	}
 }

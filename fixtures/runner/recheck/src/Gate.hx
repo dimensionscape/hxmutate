@@ -1,4 +1,4 @@
-class Gate {
+@:noMutate("BlockStatement") class Gate {
 	/** Does nothing as written. Its `false` is the mutant: it sleeps 2 seconds, then returns, so the test still passes. **/
 	public static function nap():Void {
 		if (false)

@@ -34,7 +34,8 @@ class Mutators {
 		BooleanLiteral.NAME,
 		ArithmeticOperator.NAME,
 		UnaryOperator.NAME,
-		UpdateOperator.NAME
+		UpdateOperator.NAME,
+		BlockStatement.NAME
 	];
 
 	#if macro

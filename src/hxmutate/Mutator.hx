@@ -10,6 +10,7 @@ import haxe.macro.Type.AbstractType;
 import haxe.macro.Type.ClassType;
 import haxe.macro.Type.ModuleType;
 import hxmutate.Manifest.ManifestFile;
+import hxmutate.mutators.BlockStatement;
 import hxmutate.mutators.BooleanLiteral;
 import hxmutate.mutators.ConditionalExpression;
 import hxmutate.mutators.Mutators;
@@ -113,7 +114,9 @@ class Mutator {
 			switch f.kind {
 				case FFun(fn):
 					if (fn.expr != null) {
-						fn.expr = walk(fn.expr, a, file);
+						BlockStatement.enter(fn.expr, has(f.access, AInline));
+						// A constructor's body is left alone: it has fields to set and `super` to call.
+						fn.expr = f.name == "new" ? walk(fn.expr, a, file) : BlockStatement.body({allowed: a, file: file}, fn.ret, fn.expr, x -> walk(x, a, file));
 						changed = true;
 					}
 				case FVar(t, e):
@@ -240,12 +243,19 @@ class Mutator {
 				}
 				mutated == null ? base : mutated;
 			case EIf(c, t, f):
-				at(EIf(ConditionalExpression.condition(site, c, true, w), w(t), w(f)));
+				at(EIf(ConditionalExpression.condition(site, c, true, w), BlockStatement.block(site, t, w), BlockStatement.block(site, f, w)));
 			case ETernary(c, t, f):
 				at(ETernary(ConditionalExpression.condition(site, c, true, w), w(t), w(f)));
 			case EWhile(c, body, normal):
 				// `true` would only make a loop that never ends.
-				at(EWhile(ConditionalExpression.condition(site, c, false, w), w(body), normal));
+				at(EWhile(ConditionalExpression.condition(site, c, false, w), BlockStatement.block(site, body, w), normal));
+			case EFor(it, body):
+				at(EFor(w(it), BlockStatement.block(site, body, w)));
+			case ETry(body, catches):
+				at(ETry(BlockStatement.block(site, body, w), [
+					for (c in catches)
+						{name: c.name, type: c.type, expr: BlockStatement.block(site, c.expr, w)}
+				]));
 			case EConst(CIdent(name)) if (name == "true" || name == "false"):
 				var mutated = BooleanLiteral.literal(site, e, name);
 				mutated == null ? e : mutated;
@@ -271,12 +281,20 @@ class Mutator {
 						{values: c.values, guard: w(c.guard), expr: w(c.expr)}
 				], def == null ? null : w(def)));
 			case EFunction(kind, fn):
-				// Default values of arguments must stay constants.
+				// Default values of arguments must stay constants. A local inline function is inline code too.
+				var outer = BlockStatement.inInline;
+				switch kind {
+					case FNamed(_, true):
+						BlockStatement.inInline = true;
+					default:
+				}
+				var body = BlockStatement.body(site, fn.ret, fn.expr, w);
+				BlockStatement.inInline = outer;
 				at(EFunction(kind, {
 					args: fn.args,
 					ret: fn.ret,
 					params: fn.params,
-					expr: w(fn.expr)
+					expr: body
 				}));
 			default:
 				ExprTools.map(e, w);
