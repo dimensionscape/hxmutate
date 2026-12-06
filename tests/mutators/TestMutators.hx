@@ -32,6 +32,11 @@ class TestMutators extends FixtureTest {
 		check("AssignmentOperator");
 	}
 
+	/** `mutator.excludedMutations` leaves UnaryOperator out: its lines are not in the list. **/
+	function testExcludedMutationsAreLeftOut() {
+		check("ExcludedMutations");
+	}
+
 	function testEqualityOperator() {
 		check("EqualityOperator");
 	}

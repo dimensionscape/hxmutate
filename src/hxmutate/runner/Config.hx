@@ -4,6 +4,7 @@ import haxe.Json;
 import haxe.io.Path;
 import hxmutate.Failure;
 import hxmutate.Paths;
+import hxmutate.mutators.Mutators;
 import sys.FileSystem;
 import sys.io.File;
 
@@ -21,6 +22,8 @@ typedef Settings = {
 	// What to mutate
 	mutate:Array<String>,
 	ignore:Array<IgnoreEntry>,
+	// The mutators left out of the run: names from `Mutators.all`
+	excludedMutators:Array<String>,
 
 	// Coverage: what the baseline records ("off", "all" or "perTest")
 	coverageAnalysis:String,
@@ -70,6 +73,7 @@ class Config {
 		// mutate
 		"mutate",
 		"ignore",
+		"mutator",
 		// coverage
 		"coverageAnalysis",
 		// timing
@@ -229,6 +233,26 @@ class Config {
 			ignoreStatic = i;
 		}
 
+		var excludedMutators:Array<String> = [];
+		if (Reflect.hasField(data, "mutator")) {
+			var m:Dynamic = Reflect.field(data, "mutator");
+			if (!isObject(m))
+				throw new Failure('$FILE: field "mutator" must be an object');
+			for (f in Reflect.fields(m))
+				if (f != "excludedMutations")
+					throw new Failure('$FILE: unknown field "mutator.$f"');
+			if (Reflect.hasField(m, "excludedMutations")) {
+				var x:Dynamic = Reflect.field(m, "excludedMutations");
+				if (!(x is Array))
+					throw new Failure('$FILE: field "mutator.excludedMutations" must be a list of mutator names');
+				for (e in (x : Array<Dynamic>)) {
+					if (!(e is String) || Mutators.all.indexOf(e) < 0)
+						throw new Failure('$FILE: field "mutator.excludedMutations" names "$e", which isn\'t a mutator: they are ${Mutators.all.join(", ")}');
+					excludedMutators.push(e);
+				}
+			}
+		}
+
 		// --- result
 		var breakAt:Null<Float> = null;
 		if (Reflect.hasField(data, "thresholds")) {
@@ -259,6 +283,7 @@ class Config {
 			// mutate
 			mutate: mutate,
 			ignore: ignore,
+			excludedMutators: excludedMutators,
 			// coverage
 			coverageAnalysis: coverageAnalysis,
 			// timing

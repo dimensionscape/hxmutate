@@ -38,6 +38,8 @@ class Mutator {
 	static var globs:Array<EReg>;
 	static var manifestPath:String;
 	static var fileCache:Map<String, String>;
+	/** The mutators the build uses: `Mutators.all` less the ones `mutator.excludedMutations` names. **/
+	static var enabled:Array<String>;
 
 	public static function apply():Void {
 		var settingsPath = Context.definedValue("hxmutate_settings");
@@ -48,6 +50,8 @@ class Mutator {
 		globs = [for (g in s.mutate) Glob.toEReg(g)];
 		manifestPath = s.manifest;
 		Guard.start(s.exclude);
+		var off = s.excludedMutators == null ? [] : s.excludedMutators;
+		enabled = [for (n in Mutators.all) if (off.indexOf(n) < 0) n];
 		fileCache = new Map();
 		Compiler.addGlobalMetadata("", "@:build(hxmutate.Mutator.build())", true, true, false);
 		Context.onAfterTyping(types -> Guard.finish(manifestPath, compiledFiles(types)));
@@ -90,7 +94,7 @@ class Mutator {
 		if (c.isExtern || c.isInterface || (c.pack.length > 0 && c.pack[0] == "hxmutate"))
 			return null;
 		var fields = Context.getBuildFields();
-		var allowed = allowedBy(c.meta.get(), Mutators.all);
+		var allowed = allowedBy(c.meta.get(), enabled);
 		var inAbstract = false;
 		var abstractType:Null<AbstractType> = null;
 		switch c.kind {

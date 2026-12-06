@@ -89,6 +89,19 @@ class TestConfig extends utest.Test {
 		Assert.stringContains('hxmutate.json: not valid JSON', fails('{"hxml": '));
 	}
 
+	function testExcludedMutations() {
+		Assert.same([], Config.parse('{"hxml": "t.hxml"}').excludedMutators);
+		Assert.same(["UnaryOperator", "BlockStatement"], Config.parse('{"hxml": "t.hxml", "mutator": {"excludedMutations": ["UnaryOperator", "BlockStatement"]}}').excludedMutators);
+	}
+
+	function testExcludedMutationsErrors() {
+		var names = "EqualityOperator, LogicalOperator, ConditionalExpression, BooleanLiteral, ArithmeticOperator, UnaryOperator, UpdateOperator, AssignmentOperator, BlockStatement";
+		Assert.equals('hxmutate.json: field "mutator.excludedMutations" names "StringLiteral", which isn\'t a mutator: they are $names', fails('{"hxml": "t.hxml", "mutator": {"excludedMutations": ["StringLiteral"]}}'));
+		Assert.equals('hxmutate.json: unknown field "mutator.only"', fails('{"hxml": "t.hxml", "mutator": {"only": []}}'));
+		Assert.equals('hxmutate.json: field "mutator.excludedMutations" must be a list of mutator names', fails('{"hxml": "t.hxml", "mutator": {"excludedMutations": "UnaryOperator"}}'));
+		Assert.equals('hxmutate.json: field "mutator" must be an object', fails('{"hxml": "t.hxml", "mutator": []}'));
+	}
+
 	function testLime() {
 		var s = Config.parse('{"lime": {"target": "neko"}}');
 		Assert.isNull(s.hxml);

@@ -15,7 +15,9 @@ typedef MutatorSettingsData = {
 	/** Where the mutator writes the manifest (see `Manifest`). **/
 	manifest:String,
 	/** Keys of the mutants to leave out (they don't type-check). **/
-	exclude:Array<String>
+	exclude:Array<String>,
+	/** Mutators left out of the build, by name (`mutator.excludedMutations`); none when absent. **/
+	?excludedMutators:Array<String>
 }
 
 class MutatorSettings {

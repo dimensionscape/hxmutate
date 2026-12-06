@@ -83,7 +83,8 @@ class Build {
 			root: plan.dir,
 			mutate: mutate,
 			manifest: plan.manifestPath,
-			exclude: exclude
+			exclude: exclude,
+			excludedMutators: cfg.excludedMutators
 		});
 		Manifest.delete(plan.manifestPath);
 		var r = Exec.run(plan.typeCheck.program, plan.typeCheck.args);
