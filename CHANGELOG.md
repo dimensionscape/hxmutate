@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.4.0 - 2026-12-06
+
+hxmutate now tests several mutants at once, builds Lime projects, and has more mutators.
+
+### Changes you will see
+
+- More mutators are on, so you get more mutants. Some of them don't compile, and are reported as `CompileError`.
+- A mutant that doesn't compile is left out more narrowly: its own place first, and the whole function only if that isn't enough.
+- ArithmeticOperator is off unless you ask for it with `mutator.includedMutations`.
+- Mutants are tested several at once. The report and the progress lines are the same whatever the number.
+
+### Added
+
+- Lime projects: `lime` in `hxmutate.json` in place of `hxml`. hxmutate builds once with `lime build`, into `.hxmutate/build/`, so your own build is untouched. Only the `neko` target for now.
+- `concurrency` and `--concurrency N`: how many mutants are tested at once. The default is half your logical processors.
+- `HXMUTATE_WORKER`: the number of the worker a test run is on, from 1 to `concurrency`.
+- UnaryOperator, UpdateOperator, AssignmentOperator and BlockStatement.
+- `mutator.excludedMutations` turns mutators off. `mutator.includedMutations` turns on the ones that are off unless asked for.
+- Ctrl-C stops the test runs and prints how many mutants have results.
+
+### Changed
+
+- A test run that times out is stopped with everything it started, not just the test program.
+
+### Fixed
+
+- A crash on a project folder with paths past Windows' longest path.
+- A compile error in a file named through a relative class path (`-cp ../../src`) no longer stops the whole run.
+- A `haxe.exe` left running after a timeout, when `haxe` is a `.cmd` shim.
+
 ## 0.3.0 - 2026-12-06
 
 hxmutate now knows which tests reach each mutant, and runs only those.

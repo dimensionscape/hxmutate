@@ -8,7 +8,7 @@ It was loosely inspired by [Stryker](https://stryker-mutator.io).
 
 ```
 $ haxelib run hxmutate
-hxmutate: 5 mutants to run, about 9 s
+hxmutate: 5 mutants to run, about 1 s
 [1/5] Survived EqualityOperator src/Calc.hx:3 age > 18
 [2/5] Killed EqualityOperator src/Calc.hx:3 age < 18
 [3/5] Survived EqualityOperator src/Calc.hx:7 age > 18
@@ -134,39 +134,62 @@ The build and the tests run in `test/`. Paths in `mutate` and in the report stay
 
 If the hxml builds for Neko (`-neko`), Haxe compiles once with every mutant in the build, and each mutant is one run of the Neko program. That's much faster than `--interp`, which compiles again for every mutant.
 
-## Lime's tools tests
+## Lime
 
-Lime's `tests/tools` suite is a plain Neko build that runs 300 tests in about 5 seconds. Install `format`, `hxp` and `utest` as its README says, then put this in the root of your Lime checkout:
+If you build with Lime, use `lime` in place of `hxml` (see Configuration). hxmutate runs `lime build` once, into `.hxmutate/build/`, so your own build is untouched, and starts each test run there. Only `neko` works for now.
+
+### The tools tests
+
+Lime's `tests/tools` suite is a plain Neko build of about 2,000 tests, run from the root of a full checkout. Install `format`, `hxp` and `utest` as its README says, then put this in the root of your Lime checkout:
 
 ```json
 {"dir": "tests/tools", "hxml": "test.hxml", "mutate": ["src/lime/tools/ConfigData.hx"]}
 ```
 
-`ConfigData.hx` has 176 mutants and takes about 6 minutes. For a quicker first run, try a smaller file:
+A bigger file like `ConfigData.hx` takes a few minutes. For a quicker first run, try a smaller one:
 
 ```
 $ haxelib run hxmutate --mutate src/lime/tools/Asset.hx
-hxmutate: 14 mutants to run, about 2 min
-[1/14] Killed BooleanLiteral src/lime/tools/Asset.hx:27 setDefaults
+hxmutate: 34 mutants to run, about 4 min
 ...
-hxmutate: 25 mutants, 8 killed, 0 timeout, 6 survived, 11 no coverage, 0 compile errors
-mutation score: 32.0% (57.1% of covered)
+hxmutate: 38 mutants, 26 killed, 0 timeout, 8 survived, 4 no coverage, 0 compile errors
+mutation score: 68.4% (76.5% of covered)
 ```
 
-That took 42 seconds.
-
-All of `src/lime/tools` is 3,201 mutants. `--list --mutate "src/lime/tools/*.hx"` shows them without running anything.
+That took about two and a half minutes on 16 workers.
 
 Lime's `.gitignore` doesn't cover `.hxmutate/`, `reports/` or `tests/tools/bin/`, so add them to `.git/info/exclude`.
 
+### The unit tests
+
+To test Lime's math classes, put this in the root of the checkout:
+
+```json
+{"dir": "tests/unit", "lime": {"target": "neko", "args": ["-release"]}, "mutate": ["src/lime/math/**/*.hx"], "tests": ["math.*"]}
+```
+
+```
+$ haxelib run hxmutate
+hxmutate: 734 mutants to run, about 4 min
+...
+hxmutate: 772 mutants, 556 killed, 0 timeout, 178 survived, 36 no coverage, 2 compile errors
+mutation score: 72.2% (75.7% of covered)
+```
+
+That took 73 seconds on 16 workers.
+
 ## Configuration
 
-Only `hxml` is required.
+Only `hxml` or `lime` is required.
 
 | Field | Default | |
 | --- | --- | --- |
 | `hxml` | | The hxml that builds and runs your tests, relative to `dir` |
+| `lime` | | Build with Lime instead: `target`, `args` for `lime build`, and `project` |
 | `dir` | `.` | Folder the build and tests run in |
+| `concurrency` | half your logical processors | How many mutants are tested at once |
+| `mutator.excludedMutations` | none | Mutators to turn off, by name |
+| `mutator.includedMutations` | none | Mutators that are off unless asked for, to turn on |
 | `run` | from the hxml | Command for one test run, as a list: `["neko", "bin/test.n"]` |
 | `mutate` | `["src/**/*.hx"]` | Files to mutate, as glob patterns |
 | `timeoutMS` | `5000` | Added to the time limit for each test run |
@@ -194,16 +217,44 @@ hxmutate reads the hxml you point it at, as it is. You don't need a second copy 
 | `--mutate PATTERN` | Mutate these files instead of `mutate`, for this run. Can be repeated |
 | `--only ID` | Run just this mutant, with no report. Can be repeated |
 | `--tests PATTERN` | Run only matching tests, instead of `tests`. Can be repeated |
+| `--concurrency N` | Test N mutants at once, instead of `concurrency` |
 | `--version` | Print the version |
+
+## Several at once
+
+hxmutate tests as many mutants at once as half your logical processors. Change that with `concurrency`, or `--concurrency 4` for one run. The report comes out the same.
+
+Each test run gets an environment variable, `HXMUTATE_WORKER`, set to its worker's number, from 1 up to `concurrency`. The first run, with no mutant, is worker 1, so a test that needs its own file or port can build the name from it.
+
+A test run that times out is stopped along with everything it started. Ctrl-C does the same, and prints how far it got:
+
+```
+hxmutate: stopped: 1234 of 3219 mutants have results. Run again to continue, or with --fresh to start over.
+```
+
+Continuing isn't there yet: the next run starts over. On Windows the exit status after Ctrl-C is the system's, not 130.
 
 ## Mutators
 
-- **EqualityOperator** swaps `==` and `!=`, and turns `<` into `<=` and `>=` (and likewise for the others).
-- **LogicalOperator** swaps `&&` and `||`.
-- **ConditionalExpression** replaces the condition of an `if`, `?:`, `while` or `do while` with `true` and with `false`. Loops only get `false`.
-- **BooleanLiteral** swaps `true` and `false`, and turns `!x` into `x`.
+- EqualityOperator swaps `==` and `!=`, and turns `<` into `<=` and `>=` (and likewise for the others).
+- LogicalOperator swaps `&&` and `||`.
+- ConditionalExpression replaces the condition of an `if`, `?:`, `while` or `do while` with `true` and with `false`. Loops only get `false`.
+- BooleanLiteral swaps `true` and `false`, and turns `!x` into `x`.
+- UnaryOperator turns `-a` and `~a` into `a`.
+- UpdateOperator swaps `++` and `--`, before or after.
+- AssignmentOperator swaps `+=` and `-=`, `*=` and `/=`, `<<=` and `>>=`, `&=` and `|=`.
+- BlockStatement empties the body of a `Void` function, and the block of an `if`, `else`, loop, `try` or `catch`.
+- ArithmeticOperator swaps `+` and `-`, `*` and `/`.
 
-These four can't produce code that fails to compile, with a couple of rare exceptions (an abstract that only overloads some comparisons, or `@:nullSafety`). When it does happen, that mutant is reported as `CompileError` and the rest still run.
+ArithmeticOperator is off unless you ask for it, because before types are known a `+` that joins two strings looks like one that adds numbers, and most of its mutants don't compile. Turn it on with:
+
+```json
+{ "hxml": "test.hxml", "mutator": { "includedMutations": ["ArithmeticOperator"], } }
+```
+
+BlockStatement leaves an empty block, a constructor, a block that sets a variable declared without a value, and a block with a `return` in an `inline` function.
+
+A mutant that doesn't compile (a `-` on two strings, say) is reported as `CompileError` and the rest still run. hxmutate leaves out as little as it can: the mutant's own place first, the whole function last.
 
 Macros, code inside `macro` blocks, string interpolation, and code your test build doesn't compile are left alone. An `inline` function or a generic class gets one set of mutants, however many times it's compiled.
 
@@ -234,12 +285,10 @@ Exit codes: `0` when the run finished (and the score met `thresholds.break`, if 
 
 ## Not there yet
 
-- Targets other than Neko and `--interp` (hxcpp, HashLink, JS)
-- Running several mutants at once, and resuming a stopped run
-- Building from Lime and OpenFL `project.xml` files
-- More mutators (arithmetic, strings, blocks, unary and update operators)
-
-On Windows, if `haxe` is a `.cmd` shim (lix, or the npm package), a test run that times out can leave a `haxe.exe` running. Check Task Manager after a run with timeouts. A normal `haxe.exe` install isn't affected.
+- Targets other than Neko and `--interp` (hxcpp, HashLink, JS), and Lime targets other than `neko`
+- Resuming a stopped run
+- Building from OpenFL `project.xml` files
+- More mutators (strings)
 
 ## Building from source
 
