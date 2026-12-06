@@ -17,7 +17,10 @@ class TestOnly extends FixtureTest {
 	/** `haxelib run hxmutate --only ID ...` over `fixtures/FIXTURE`. **/
 	function only(fixture:String, ids:Array<String>):Int {
 		start();
-		return Runner.run("fixtures/" + fixture, Sys.getCwd(), s -> out.push(s), s -> err.push(s), {only: ids});
+		var status = Runner.run("fixtures/" + fixture, Sys.getCwd(), s -> out.push(s), s -> err.push(s), {only: ids});
+		// These projects have no test framework: perTest says so once, before the mutants (F2).
+		out.remove('hxmutate: no test framework found: coverageAnalysis is "all"');
+		return status;
 	}
 
 	/** The ids `--list` gives for `fixtures/FIXTURE`. **/
