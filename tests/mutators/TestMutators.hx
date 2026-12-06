@@ -24,6 +24,10 @@ class TestMutators extends FixtureTest {
 		check("UnaryOperator");
 	}
 
+	function testUpdateOperator() {
+		check("UpdateOperator");
+	}
+
 	function testEqualityOperator() {
 		check("EqualityOperator");
 	}

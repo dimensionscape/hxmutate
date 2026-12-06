@@ -12,7 +12,7 @@ class Branch {
 	public static function loop(go:Bool, again:Bool):Int {
 		var count = 0;
 		while (go) {
-			count++;
+			count = next(count);
 			go = again;
 		}
 		return count;
@@ -28,5 +28,10 @@ class Branch {
 		if ((ok = again))
 			return 1;
 		return 0;
+	}
+
+	/** Counts up without an operator: UpdateOperator and ArithmeticOperator would find mutants here. **/
+	static function next(n:Int):Int {
+		return [1, 2, 3, 4, 5][n];
 	}
 }

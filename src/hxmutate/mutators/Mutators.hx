@@ -33,7 +33,8 @@ class Mutators {
 		ConditionalExpression.NAME,
 		BooleanLiteral.NAME,
 		ArithmeticOperator.NAME,
-		UnaryOperator.NAME
+		UnaryOperator.NAME,
+		UpdateOperator.NAME
 	];
 
 	#if macro
@@ -41,7 +42,7 @@ class Mutators {
 	public static final binary:Array<BinaryRule> = [EqualityOperator.binary, LogicalOperator.binary, ArithmeticOperator.binary];
 
 	/** The mutators that take `op a` or `a op`, tried in order: the first that gives a mutant wins. **/
-	public static final unary:Array<UnaryRule> = [UnaryOperator.unary];
+	public static final unary:Array<UnaryRule> = [UnaryOperator.unary, UpdateOperator.unary];
 
 	static final printer = new Printer();
 

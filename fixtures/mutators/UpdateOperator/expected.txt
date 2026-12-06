@@ -1,0 +1,5 @@
+src/Steps.hx:4:3 UpdateOperator c++ -> c-- Killed
+src/Steps.hx:10:3 UpdateOperator c-- -> c++ Killed
+src/Steps.hx:16:3 UpdateOperator ++c -> --c Killed
+src/Steps.hx:22:3 UpdateOperator --c -> ++c Killed
+src/Steps.hx:28:13 UpdateOperator c++ -> c-- Killed
