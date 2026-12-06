@@ -5,6 +5,7 @@ import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.Process;
 import sys.thread.Lock;
+import sys.thread.Mutex;
 import sys.thread.Thread;
 import hxmutate.Failure;
 import hxmutate.runner.Plan.Command;
@@ -27,11 +28,18 @@ class Exec {
 	/** Folders whose programs are stopped with a run that is stopped (see `Tree.sweep`). **/
 	public static var sweepDirs:Array<String> = [];
 
-	public static function run(cmd:String, args:Array<String>, ?timeout:Float, ?cwd:String):ExecResult {
+	/** Whether a run stopped at its timeout also sweeps `sweepDirs`. Off while several runs share them: the sweep would stop the others. **/
+	public static var sweepOnTimeout = true;
+
+	/** Held while a process starts: the folder and the environment it takes are the whole process's. **/
+	static final starting = new Mutex();
+
+	/** `env` sets environment variables for this process only (an empty value unsets one for it). **/
+	public static function run(cmd:String, args:Array<String>, ?timeout:Float, ?cwd:String, ?env:Map<String, String>):ExecResult {
 		var start = Timer.stamp();
 		var c = command(cmd, args);
 		var how = Tree.wrap(c);
-		var p = launch(how.command, cmd, cwd);
+		var p = launch(how.command, cmd, cwd, env);
 		var pid = p.getPid();
 		Watchdog.add(pid, how.mode);
 		var outputs = new Lock();
@@ -57,7 +65,8 @@ class Exec {
 			timedOut = true;
 			Tree.kill(pid, how.mode);
 			try p.kill() catch (_:Dynamic) {}
-			Tree.sweep(sweepDirs);
+			if (sweepOnTimeout)
+				Tree.sweep(sweepDirs);
 			exited.wait(10);
 		}
 		Watchdog.remove(pid);
@@ -74,19 +83,36 @@ class Exec {
 		};
 	}
 
-	/** Starts the process; with `cwd` it starts in that folder (the process takes the folder it is started in). **/
-	static function launch(c:Command, cmd:String, cwd:Null<String>):Process {
+	/**
+		Starts the process; with `cwd` it starts in that folder, and with `env` with those variables
+		(a process takes the folder and the environment it is started in). Both are the whole
+		process's, so they are set, the process started and both put back while `starting` is held.
+	**/
+	static function launch(c:Command, cmd:String, cwd:Null<String>, env:Null<Map<String, String>>):Process {
+		starting.acquire();
 		var before = cwd == null ? null : Sys.getCwd();
+		var saved = new Map<String, String>();
+		if (env != null)
+			for (k => v in env) {
+				var old = Sys.getEnv(k);
+				saved.set(k, old == null ? "" : old);
+				Sys.putEnv(k, v);
+			}
+		function restore() {
+			if (before != null)
+				Sys.setCwd(before);
+			for (k => v in saved)
+				Sys.putEnv(k, v);
+			starting.release();
+		}
 		try {
 			if (cwd != null)
 				Sys.setCwd(cwd);
 			var p = new Process(c.program, c.args);
-			if (before != null)
-				Sys.setCwd(before);
+			restore();
 			return p;
 		} catch (e:Dynamic) {
-			if (before != null)
-				Sys.setCwd(before);
+			restore();
 			throw new Failure('can\'t start $cmd: $e');
 		}
 	}

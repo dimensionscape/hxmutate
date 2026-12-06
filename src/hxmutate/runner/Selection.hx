@@ -211,33 +211,34 @@ class Selection {
 		return (start + choice.seconds) * cfg.timeoutFactor + cfg.timeoutMS / 1000;
 	}
 
-	// --- files
+	// --- files: the baseline's have no number; each worker has its own (`worker` from 1)
 
-	static function testsFile(plan:PlanData):String
-		return plan.workDir + "/tests.txt";
+	static function testsFile(plan:PlanData, ?worker:Int):String
+		return plan.workDir + (worker == null ? "/tests.txt" : '/tests-$worker.txt');
 
-	static function resultsFile(plan:PlanData):String
-		return plan.workDir + "/results.txt";
+	static function resultsFile(plan:PlanData, ?worker:Int):String
+		return plan.workDir + (worker == null ? "/results.txt" : '/results-$worker.txt');
 
 	/** Before the baseline: the runtime writes what it learns about the tests (`Env.RESULTS`). **/
 	public static function beforeBaseline(plan:PlanData, ?tests:Array<String>):Void {
 		removeFile(resultsFile(plan));
 		filter = tests == null ? [] : tests;
-		Sys.putEnv(Env.TESTS, "");
+		if (filter.length > 0)
+			File.saveContent(filterFile(plan), filter.join("\n") + "\n");
+		Sys.putEnv(Env.TESTS, filterValue(plan));
 		Sys.putEnv(Env.RESULTS, resultsFile(plan));
-		useFilter(plan);
 	}
 
 	/** The `tests` patterns of this run: only these tests take part, in every run. **/
 	static var filter:Array<String> = [];
 
-	/** `Env.TESTS` is the `tests` patterns' file, or empty (every test) when there are none. **/
-	static function useFilter(plan:PlanData):Void {
-		if (filter.length == 0)
-			return Sys.putEnv(Env.TESTS, "");
-		File.saveContent(testsFile(plan), filter.join("\n") + "\n");
-		Sys.putEnv(Env.TESTS, testsFile(plan));
-	}
+	/** The file of the `tests` patterns, written once and only read after. **/
+	static function filterFile(plan:PlanData):String
+		return plan.workDir + "/filter.txt";
+
+	/** `Env.TESTS` for a run of every test: the `tests` patterns' file, or empty (every test) when there are none. **/
+	static function filterValue(plan:PlanData):String
+		return filter.length == 0 ? "" : filterFile(plan);
 
 	/** Each choice's tests, as the names of the observed tests that `tests` also picks: the baseline ran only those. **/
 	static function restrict(choices:Map<String, Choice>, reach:Observed, tests:Array<String>):Void {
@@ -261,10 +262,10 @@ class Selection {
 		return depends;
 	}
 
-	/** The tests the last run finished, as `{name, passed}`. **/
-	public static function ran(plan:PlanData):Array<{name:String, passed:Bool}> {
+	/** The tests the last run on `worker` finished (the baseline's with none), as `{name, passed}`. **/
+	public static function ran(plan:PlanData, ?worker:Int):Array<{name:String, passed:Bool}> {
 		var tests = [];
-		for (line in resultLines(plan)) {
+		for (line in resultLines(plan, worker)) {
 			var f = line.split("\t");
 			if (f[0] == "test" && f.length > 2)
 				tests.push({name: f[1], passed: f[2] == "pass"});
@@ -272,8 +273,8 @@ class Selection {
 		return tests;
 	}
 
-	static function resultLines(plan:PlanData):Array<String> {
-		var path = resultsFile(plan);
+	static function resultLines(plan:PlanData, ?worker:Int):Array<String> {
+		var path = resultsFile(plan, worker);
 		if (!FileSystem.exists(path))
 			return [];
 		return [for (l in File.getContent(path).split("\n")) if (l.trim() != "") l.trim()];
@@ -285,41 +286,41 @@ class Selection {
 	}
 
 	/**
-		One mutant's run (the mutant is already in `Env.ACTIVE`) as `Mutants.run` has always done it: stopped at
-		`limit` seconds, it is run once more at three times that, and the second run decides. With a choice
-		that selects tests, the run executes those only, and one that ran no test is no verdict: the mutant
-		is run again with every test, at `fullLimit`.
+		The run of mutant `id` on `worker`, as `Mutants.run` has always done it: stopped at `limit` seconds, it
+		is run once more at three times that, and the second run decides. With a choice that selects tests,
+		the run executes those only, and one that ran no test is no verdict: the mutant is run again with
+		every test, at `fullLimit`. Each worker has its own files, so runs on two workers never share one.
 	**/
-	public static function test(plan:PlanData, choice:Null<Choice>, limit:Float, fullLimit:Float):ExecResult {
+	public static function test(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, fullLimit:Float):ExecResult {
 		if (choice == null || choice.all)
-			return confirmed(plan, null, fullLimit);
-		var run = confirmed(plan, choice, limit);
-		if (!run.timedOut && ran(plan).length == 0)
-			run = confirmed(plan, null, fullLimit);
+			return confirmed(plan, id, worker, null, fullLimit);
+		var run = confirmed(plan, id, worker, choice, limit);
+		if (!run.timedOut && ran(plan, worker).length == 0)
+			run = confirmed(plan, id, worker, null, fullLimit);
 		return run;
 	}
 
-	static function confirmed(plan:PlanData, choice:Null<Choice>, limit:Float):ExecResult {
-		var run = once(plan, choice, limit);
+	static function confirmed(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float):ExecResult {
+		var run = once(plan, id, worker, choice, limit);
 		if (run.timedOut)
-			run = once(plan, choice, limit * 3);
+			run = once(plan, id, worker, choice, limit * 3);
 		return run;
 	}
 
-	static function once(plan:PlanData, choice:Null<Choice>, limit:Float):ExecResult {
-		removeFile(resultsFile(plan));
-		if (choice == null) {
-			// Every test still writes its result: the test that killed a mutant is named (`killedBy`).
-			useFilter(plan);
-			Sys.putEnv(Env.RESULTS, resultsFile(plan));
-		} else {
-			File.saveContent(testsFile(plan), choice.patterns.join("\n") + "\n");
-			Sys.putEnv(Env.TESTS, testsFile(plan));
-			Sys.putEnv(Env.RESULTS, resultsFile(plan));
+	static function once(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float):ExecResult {
+		removeFile(resultsFile(plan, worker));
+		// With no choice every test runs, and still writes its result: the test that killed a mutant is named (`killedBy`).
+		var tests = filterValue(plan);
+		if (choice != null) {
+			tests = testsFile(plan, worker);
+			File.saveContent(tests, choice.patterns.join("\n") + "\n");
 		}
-		var run = Plan.runTests(plan, limit);
-		useFilter(plan);
-		Sys.putEnv(Env.RESULTS, "");
-		return run;
+		return Plan.runTests(plan, limit, [
+			Env.ACTIVE => id,
+			Env.WORKER => "" + worker,
+			Env.TESTS => tests,
+			Env.RESULTS => resultsFile(plan, worker),
+			Env.COVERAGE => ""
+		]);
 	}
 }

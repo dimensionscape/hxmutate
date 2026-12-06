@@ -106,6 +106,16 @@ class Guard {
 	}
 
 	/**
+		Whether this compile is a mutant's test run (`Env.ACTIVE` set), which with `--interp` compiles
+		again, maybe on several workers at once. Such a compile leaves the shared files alone: the
+		build before it wrote them, and two compiles writing one file at once can fail.
+	**/
+	public static function mutantRun():Bool {
+		var active = Sys.getEnv(Env.ACTIVE);
+		return active != null && active != "";
+	}
+
+	/**
 		The walk enters a field: mutants are made only for code whose position is in this
 		field's own file, between its start and its end. `file` is the project-relative path of
 		`pos`'s file, `type` the type the field is declared in (`pack.Type`) and `name` the field.
@@ -204,7 +214,9 @@ class Guard {
 			});
 		}
 		Context.addResource(Env.IDS_RESOURCE, Bytes.ofString(table.join(",")));
-		Manifest.write(manifestPath, mutants, files);
+		// A mutant's run with `--interp` compiles again, on several workers at once: the build before it wrote the manifest.
+		if (!mutantRun())
+			Manifest.write(manifestPath, mutants, files);
 	}
 
 	/**

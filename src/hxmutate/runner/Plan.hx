@@ -99,12 +99,15 @@ class Plan {
 		return {program: parts[0], args: parts.slice(1)};
 	}
 
-	/** One test run: starts the plan's commands in order, giving them `timeout` seconds in all. Stops at the first that fails or times out. **/
-	public static function runTests(plan:PlanData, ?timeout:Float):ExecResult {
+	/**
+		One test run: starts the plan's commands in order, giving them `timeout` seconds in all. Stops at the first that fails or times out.
+		`env` is the run's own environment variables (a mutant's id, its worker, its files): see `Exec.run`.
+	**/
+	public static function runTests(plan:PlanData, ?timeout:Float, ?env:Map<String, String>):ExecResult {
 		var total:ExecResult = {code: 0, timedOut: false, stdout: "", stderr: "", seconds: 0};
 		for (c in plan.test) {
 			var left = timeout == null ? null : Math.max(0.001, timeout - total.seconds);
-			var r = Exec.run(c.program, c.args, left, c.cwd);
+			var r = Exec.run(c.program, c.args, left, c.cwd, env);
 			total = {code: r.code, timedOut: r.timedOut, stdout: total.stdout + r.stdout, stderr: total.stderr + r.stderr, seconds: total.seconds + r.seconds};
 			if (r.code != 0)
 				break;

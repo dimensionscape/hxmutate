@@ -1,6 +1,5 @@
 package hxmutate.runner;
 
-import hxmutate.rt.Env;
 import hxmutate.runner.Build.Built;
 import hxmutate.runner.Config.Settings;
 import hxmutate.runner.Plan.PlanData;
@@ -43,19 +42,26 @@ class Mutants {
 		return reached == null || reached.exists(id);
 	}
 
-	/** `hxmutate: 3219 mutants to run, about 4 h 50 min` **/
-	public static function announce(runs:Int, baselineSeconds:Float):String {
-		var minutes = Math.round(runs * baselineSeconds / 60);
-		var about = if (runs * baselineSeconds < 60) Std.int(Math.max(1, Math.round(runs * baselineSeconds))) + " s" else if (minutes < 60) minutes + " min" else Std.int(minutes / 60) + " h " + (minutes % 60) + " min";
+	/** `hxmutate: 3219 mutants to run, about 4 h 50 min`, the time shared out over `workers`. **/
+	public static function announce(runs:Int, baselineSeconds:Float, workers = 1):String {
+		var seconds = runs * baselineSeconds / Math.max(1, Math.min(workers, runs));
+		var minutes = Math.round(seconds / 60);
+		var about = if (seconds < 60) Std.int(Math.max(1, Math.round(seconds))) + " s" else if (minutes < 60) minutes + " min" else Std.int(minutes / 60) + " h " + (minutes % 60) + " min";
 		return 'hxmutate: $runs mutant' + (runs == 1 ? "" : "s") + ' to run, about $about';
 	}
 
-	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>):Array<MutantResult> {
-		var results:Array<MutantResult> = [];
+	/**
+		`workers` mutants are tested at once (`workers.md`, "Workers"). The results, and the lines printed,
+		are in the manifest's order whatever the number of workers: a line is printed once every
+		mutant before it has its result.
+	**/
+	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>, workers = 1):Array<MutantResult> {
 		var n = runs(built, reached, selected, ignores);
-		var done = 0;
-		Watchdog.progress(0, built.mutants.length);
-		for (m in built.mutants) {
+		var total = built.mutants.length;
+		var results:Array<MutantResult> = [];
+		var jobs:Array<Int> = [];
+		for (i in 0...total) {
+			var m = built.mutants[i];
 			var r:MutantResult = {
 				id: m.id,
 				file: m.file,
@@ -78,22 +84,59 @@ class Mutants {
 				r.status = "Ignored";
 				r.statusReason = "reached only outside tests (ignoreStatic)";
 			} else {
-				Sys.putEnv(Env.ACTIVE, m.id);
+				jobs.push(i);
+			}
+			results.push(r);
+		}
+
+		// Lines go out in order: `printed` is how many have been, `done` how many of those were runs.
+		var lock = new sys.thread.Mutex();
+		var finished = [for (r in results) r.status != ""];
+		var printed = 0, done = 0, have = total - jobs.length;
+		function flush() {
+			while (printed < total && finished[printed]) {
+				var m = built.mutants[printed], r = results[printed];
+				var ran = !(m.excluded || r.status == "NoCoverage" || r.status == "Ignored");
+				if (ran)
+					done++;
+				print((ran ? '[$done/$n] ' : "") + '${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');
+				printed++;
+			}
+		}
+		Watchdog.progress(have, total);
+		flush();
+
+		// A sweep at one run's timeout would stop the other workers' runs too: it is made once, at the end.
+		var shared = workers > 1 && jobs.length > 1;
+		if (shared)
+			Exec.sweepOnTimeout = false;
+		try {
+			Pool.run(jobs.length, workers, (job, worker) -> {
+				var i = jobs[job];
+				var m = built.mutants[i], r = results[i];
 				// A run stopped at the limit is confirmed by one more run (thread 60fec781e6c4), and a selected run that ran no test is run again with every test: `Selection.test`.
 				var choice = selected == null ? null : selected.choices.get(m.id);
 				var limit = choice == null ? timeout : Selection.timeout(choice, selected.observed, selected.cfg);
-				var run = Selection.test(plan, choice, limit, timeout);
+				var run = Selection.test(plan, m.id, worker, choice, limit, timeout);
 				r.duration = run.seconds * 1000;
-				done++;
 				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
 				if (r.status == "Killed" && selected != null)
-					TestFiles.killed(r, Selection.ran(plan), run.code);
-			}
-			results.push(r);
-			Watchdog.progress(results.length, built.mutants.length);
-			print((m.excluded || r.status == "NoCoverage" || r.status == "Ignored" ? "" : '[$done/$n] ') + '${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');
+					TestFiles.killed(r, Selection.ran(plan, worker), run.code);
+				lock.acquire();
+				finished[i] = true;
+				have++;
+				Watchdog.progress(have, total);
+				flush();
+				lock.release();
+			});
+		} catch (e:Dynamic) {
+			Exec.sweepOnTimeout = true;
+			throw e;
 		}
-		Sys.putEnv(Env.ACTIVE, "");
+		if (shared) {
+			Exec.sweepOnTimeout = true;
+			Tree.sweep(Exec.sweepDirs);
+		}
 		return results;
 	}
 }

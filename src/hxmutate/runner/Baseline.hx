@@ -21,8 +21,11 @@ class Baseline {
 		if (coverage != null && FileSystem.exists(coverage))
 			FileSystem.deleteFile(coverage);
 		Sys.putEnv(Env.COVERAGE, coverage == null ? "" : coverage);
+		// The baseline is on worker 1 (`workers.md`, "Telling workers apart").
+		Sys.putEnv(Env.WORKER, "1");
 		var baseline = Plan.runTests(plan, dryRunTimeoutMinutes * 60);
 		Sys.putEnv(Env.COVERAGE, "");
+		Sys.putEnv(Env.WORKER, "");
 		if (baseline.timedOut) {
 			var unit = dryRunTimeoutMinutes == 1 ? "minute" : "minutes";
 			throw new Failure('the tests ran for more than ${dryRunTimeoutMinutes} $unit with no mutant active (dryRunTimeoutMinutes)');

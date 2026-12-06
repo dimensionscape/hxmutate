@@ -10,7 +10,8 @@ using StringTools;
 	- `--tests PATTERN`, any number of times: for this run, these patterns replace `tests` of the
 	  configuration (`null` when there is none);
 	- `--list`: print the mutants and stop, with no test run (see `Runner.run`);
-	- `--only ID`, any number of times: test only these mutants and print their statuses (see `Only`).
+	- `--only ID`, any number of times: test only these mutants and print their statuses (see `Only`);
+	- `--concurrency N`: for this run, test N mutants at once in place of `concurrency` of the configuration.
 
 	`error` says what is wrong with the command line (an option hxmutate doesn't know, a missing
 	pattern, a stray word); `Runner.run` stops with it as its message and exit status 2.
@@ -20,6 +21,7 @@ typedef Options = {
 	?list:Bool,
 	?only:Array<String>,
 	?tests:Array<String>,
+	?concurrency:Int,
 	?error:String
 }
 
@@ -61,6 +63,14 @@ class Cli {
 				if (o.only == null)
 					o.only = [];
 				o.only.push(id);
+				i++;
+			} else if (a == "--concurrency") {
+				var n = i + 1 < args.length ? Std.parseInt(args[i + 1]) : null;
+				if (n == null || n < 1 || "" + n != args[i + 1]) {
+					o.error = "--concurrency needs a number of workers, 1 or more, such as 4";
+					return o;
+				}
+				o.concurrency = n;
 				i++;
 			} else {
 				o.error = a.startsWith("-") ? 'unknown option $a' : 'unexpected argument $a';

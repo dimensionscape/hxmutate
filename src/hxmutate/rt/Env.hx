@@ -19,4 +19,7 @@ class Env {
 
 	/** A file the test framework's adapter appends to: one line per test that ran, and the classes' dependencies (see `UtestAdapter`). Set by the runner. **/
 	public static inline var RESULTS = "HXMUTATE_RESULTS";
+
+	/** The number of the worker a test run is on, from 1 (`workers.md`). The baseline is on 1. Set by the runner, for the tests to read. **/
+	public static inline var WORKER = "HXMUTATE_WORKER";
 }

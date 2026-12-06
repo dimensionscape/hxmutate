@@ -49,7 +49,8 @@ class UtestHook {
 				}
 		if (!hooked)
 			return null;
-		File.saveContent(Path.directory(settings) + "/" + FRAMEWORK, "utest");
+		if (!Guard.mutantRun())
+			File.saveContent(Path.directory(settings) + "/" + FRAMEWORK, "utest");
 		return fields;
 	}
 	#end

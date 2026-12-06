@@ -30,6 +30,9 @@ typedef Settings = {
 	timeoutFactor:Float,
 	dryRunTimeoutMinutes:Float,
 
+	// How many mutants are tested at once; null: half the logical processors (`Cpu.defaultWorkers`)
+	concurrency:Null<Int>,
+
 	// Which tests take part (F3), and which a mutant runs (F2)
 	tests:Array<String>,
 	testSelection:String,
@@ -73,6 +76,8 @@ class Config {
 		"timeoutMS",
 		"timeoutFactor",
 		"dryRunTimeoutMinutes",
+		// workers
+		"concurrency",
 		// test selection
 		"tests",
 		"testSelection",
@@ -189,6 +194,15 @@ class Config {
 		if (dryRunTimeoutMinutes == 0)
 			throw new Failure('$FILE: field "dryRunTimeoutMinutes" must be more than 0');
 
+		// --- workers
+		var concurrency:Null<Int> = null;
+		if (Reflect.hasField(data, "concurrency")) {
+			var c:Dynamic = Reflect.field(data, "concurrency");
+			if (!(c is Int) || (c : Int) < 1)
+				throw new Failure('$FILE: field "concurrency" must be a whole number, 1 or more');
+			concurrency = c;
+		}
+
 		// --- test selection
 		var tests:Array<String> = [];
 		if (Reflect.hasField(data, "tests")) {
@@ -251,6 +265,8 @@ class Config {
 			timeoutMS: timeoutMS,
 			timeoutFactor: timeoutFactor,
 			dryRunTimeoutMinutes: dryRunTimeoutMinutes,
+			// workers
+			concurrency: concurrency,
 			// test selection
 			tests: tests,
 			testSelection: testSelection,

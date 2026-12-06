@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main workers.Main
+-neko bin/workers.n
+--cmd neko bin/workers.n

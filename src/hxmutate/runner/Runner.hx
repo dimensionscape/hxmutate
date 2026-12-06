@@ -51,6 +51,7 @@ class Runner {
 			Sys.putEnv(Env.COVERAGE, "");
 			Sys.putEnv(Env.TESTS, "");
 			Sys.putEnv(Env.RESULTS, "");
+			Sys.putEnv(Env.WORKER, "");
 			printError("hxmutate: error: " + f.message);
 			return 2;
 		} catch (e:Dynamic) {
@@ -68,6 +69,9 @@ class Runner {
 			cfg.mutate = options.mutate;
 		if (options != null && options.tests != null)
 			cfg.tests = options.tests;
+		if (options != null && options.concurrency != null)
+			cfg.concurrency = options.concurrency;
+		var workers = cfg.concurrency != null ? cfg.concurrency : Cpu.defaultWorkers();
 
 		var plan = Plan.make(dir, cfg, libDir);
 		Sys.setCwd(plan.runDir);
@@ -108,12 +112,12 @@ class Runner {
 		var reached = coverage == null ? null : reachedBy(coverage, built.mutants);
 		var selected = coverage == null ? null : Selection.prepare(plan, cfg, built, CoverageFile.read(coverage), baselineSeconds, depends, print);
 		if (only != null) {
-			var named = Mutants.run(plan, only, Mutants.timeout(baselineSeconds, cfg), print, reached, selected, ignores);
+			var named = Mutants.run(plan, only, Mutants.timeout(baselineSeconds, cfg), print, reached, selected, ignores, workers);
 			removeDir(plan.workDir);
 			return Only.status(named);
 		}
-		print(Mutants.announce(Mutants.runs(built, reached, selected, ignores), baselineSeconds));
-		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print, reached, selected, ignores);
+		print(Mutants.announce(Mutants.runs(built, reached, selected, ignores), baselineSeconds, workers));
+		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print, reached, selected, ignores, workers);
 
 		var sources = new Map<String, String>();
 		for (r in results)
