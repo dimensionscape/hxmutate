@@ -34,7 +34,9 @@ src/hxmutate/
     CoverageFile.hx       reads the coverage file
     Reach.hx              which mutants the baseline reached, through the manifest
     Mutants.hx            one test run per mutant: outcome, timeout, progress lines
-    Exec.hx               starts a process, with a timeout
+    Exec.hx               starts a process, with a timeout; a stopped run takes its whole process tree
+    Tree.hx               stops a process and everything it started (taskkill /T, setsid, ps), and the sweep by path
+    Watchdog.hx           a second process that stops the test runs if hxmutate is stopped (Ctrl-C), and says how far it got
     Selection.hx          which tests each mutant runs, their time limit, the run that tests nothing
     Report.hx             the JSON and HTML report, the summary, the score
     Survivors.hx          survivors.txt: the mutants to look at, with their test classes
@@ -74,7 +76,7 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `config` | `haxe tests/config.hxml` | `runner/Config.hx` | 1 s |
 | `report` | `haxe tests/report.hxml` | `runner/Report.hx` | 1 s |
 | `reading` | `haxe tests/reading.hxml` | `runner/Survivors.hx`, `fixtures/reading/` | 8 s |
-| `exec` | `haxe tests/exec.hxml` | `runner/Exec.hx` | 2 s |
+| `exec` | `haxe tests/exec.hxml` | `runner/Exec.hx`, `Tree.hx`, `Watchdog.hx`, `Run.hx`, `fixtures/exec/`: also stopping whole process trees, and Ctrl-C (`TestStop`) | 15 s |
 | `rt` | `haxe tests/rt.hxml` | `rt/` | 1 s |
 | `build` | `haxe tests/build.hxml` | `Build.hx`, `CompilerErrors.hx`, `fixtures/build/` | 4 s |
 | `baseline` | `haxe tests/baseline.hxml` | `Baseline.hx`, `fixtures/baseline/` | 3 s |

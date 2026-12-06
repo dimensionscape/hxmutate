@@ -54,6 +54,7 @@ class Mutants {
 		var results:Array<MutantResult> = [];
 		var n = runs(built, reached, selected, ignores);
 		var done = 0;
+		Watchdog.progress(0, built.mutants.length);
 		for (m in built.mutants) {
 			var r:MutantResult = {
 				id: m.id,
@@ -89,6 +90,7 @@ class Mutants {
 					TestFiles.killed(r, Selection.ran(plan), run.code);
 			}
 			results.push(r);
+			Watchdog.progress(results.length, built.mutants.length);
 			print((m.excluded || r.status == "NoCoverage" || r.status == "Ignored" ? "" : '[$done/$n] ') + '${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');
 		}
 		Sys.putEnv(Env.ACTIVE, "");

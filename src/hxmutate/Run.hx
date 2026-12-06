@@ -2,6 +2,7 @@ package hxmutate;
 
 import hxmutate.runner.Cli;
 import hxmutate.runner.Runner;
+import hxmutate.runner.Watchdog;
 
 /**
 	`haxelib run hxmutate`: haxelib runs run.n from the library's folder and passes the folder
@@ -10,6 +11,12 @@ import hxmutate.runner.Runner;
 class Run {
 	static function main() {
 		var args = Sys.args().copy();
+		// Internal: the process that stops the test runs when hxmutate is stopped (see `Watchdog`).
+		if (args[0] == "--hxmutate-watch") {
+			Watchdog.main(args.slice(1));
+			Sys.exit(0);
+		}
+		Watchdog.enable(Sys.programPath());
 		// Answered before any option is parsed: `--version` prints the name and the version, and exits 0.
 		if (args.indexOf("--version") >= 0) {
 			Sys.println('hxmutate ${Version.VERSION}');

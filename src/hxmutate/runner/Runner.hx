@@ -27,7 +27,10 @@ class Runner {
 	**/
 	public static function run(projectDir:String, libDir:String, ?print:String->Void, ?printError:String->Void, ?options:Options):Int {
 		if (print == null)
-			print = Sys.println;
+			print = s -> {
+				Sys.println(s);
+				Sys.stdout().flush();
+			};
 		if (printError == null)
 			printError = s -> Sys.stderr().writeString(s + "\n");
 		if (options != null && options.error != null) {
@@ -37,9 +40,11 @@ class Runner {
 		var cwd = Sys.getCwd();
 		try {
 			var status = runIn(projectDir, libDir, print, printError, options);
+			Watchdog.stop();
 			Sys.setCwd(cwd);
 			return status;
 		} catch (f:Failure) {
+			Watchdog.stop();
 			Sys.setCwd(cwd);
 			leaveNothing(projectDir);
 			Sys.putEnv(Env.ACTIVE, "");
@@ -48,6 +53,9 @@ class Runner {
 			Sys.putEnv(Env.RESULTS, "");
 			printError("hxmutate: error: " + f.message);
 			return 2;
+		} catch (e:Dynamic) {
+			Watchdog.stop();
+			throw e;
 		}
 	}
 
@@ -72,6 +80,7 @@ class Runner {
 		}
 
 		Sys.putEnv(Env.ACTIVE, "");
+		Watchdog.start([plan.workDir]);
 		var built = Build.run(plan, cfg);
 		if (built.mutants.length == 0)
 			throw new Failure(nothingToMutate(dir, cfg));

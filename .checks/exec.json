@@ -1,1 +1,1 @@
-{"run": ["haxe", "tests/exec.hxml"], "inputs": ["src/hxmutate/runner/Exec.hx", "tests/exec/**", "tests/exec.hxml"]}
+{"run": ["haxe", "tests/exec.hxml"], "inputs": ["src/hxmutate/runner/Exec.hx", "src/hxmutate/runner/Tree.hx", "src/hxmutate/runner/Watchdog.hx", "src/hxmutate/Run.hx", "tests/exec/**", "tests/exec.hxml", "fixtures/exec/**"]}

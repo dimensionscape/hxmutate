@@ -19,15 +19,21 @@ typedef ExecResult = {
 }
 
 /**
-	Runs a process to the end, or stops it after `timeout` seconds. Its output is read on threads
+	Runs a process to the end, or stops it, and every process it started, after `timeout` seconds. Its output is read on threads
 	so a full pipe can't stall it. This needs a target whose threads can wait on a process while
 	another thread times out: Neko, not Haxe's interpreter.
 **/
 class Exec {
+	/** Folders whose programs are stopped with a run that is stopped (see `Tree.sweep`). **/
+	public static var sweepDirs:Array<String> = [];
+
 	public static function run(cmd:String, args:Array<String>, ?timeout:Float):ExecResult {
 		var start = Timer.stamp();
 		var c = command(cmd, args);
-		var p = try new Process(c.program, c.args) catch (e:Dynamic) throw new Failure('can\'t start $cmd: $e');
+		var how = Tree.wrap(c);
+		var p = try new Process(how.command.program, how.command.args) catch (e:Dynamic) throw new Failure('can\'t start $cmd: $e');
+		var pid = p.getPid();
+		Watchdog.add(pid, how.mode);
 		var outputs = new Lock();
 		var out = "", err = "";
 		Thread.create(() -> {
@@ -49,9 +55,12 @@ class Exec {
 			exited.wait();
 		} else if (!exited.wait(timeout)) {
 			timedOut = true;
+			Tree.kill(pid, how.mode);
 			try p.kill() catch (_:Dynamic) {}
+			Tree.sweep(sweepDirs);
 			exited.wait(10);
 		}
+		Watchdog.remove(pid);
 		outputs.wait(10);
 		outputs.wait(10);
 		var seconds = Timer.stamp() - start;
@@ -90,7 +99,7 @@ class Exec {
 	}
 
 	/** The file that `cmd` names in a folder of the PATH, or null. **/
-	static function onPath(cmd:String, windows:Bool):Null<String> {
+	public static function onPath(cmd:String, windows:Bool):Null<String> {
 		var path = Sys.getEnv("PATH");
 		if (path == null)
 			return null;
