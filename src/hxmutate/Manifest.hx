@@ -92,18 +92,60 @@ class Manifest {
 			return windows ? s.toLowerCase() : s;
 		var inBuild = [for (f in compiled) fold(f.file) => true];
 		var outside = 0;
+		for (r in matching(root, mutate))
+			if (!inBuild.exists(fold(r)))
+				outside++;
+		return outside;
+	}
+
+	/**
+		The files under `root` that the `mutate` patterns match, relative to it. Only the folders a
+		pattern can reach are looked into (`walkRoots`), and a folder or file whose name starts with
+		`.` is not. An entry that can't be read, such as one past the system's longest path, is passed by.
+	**/
+	public static function matching(root:String, mutate:Array<String>):Array<String> {
+		var found:Array<String> = [];
 		function walk(rel:String):Void {
-			for (name in FileSystem.readDirectory(rel == "" ? root : root + "/" + rel)) {
+			var names = try FileSystem.readDirectory(rel == "" ? root : root + "/" + rel) catch (_:Dynamic) return;
+			for (name in names) {
 				if (name.startsWith("."))
 					continue;
 				var r = rel == "" ? name : rel + "/" + name;
-				if (FileSystem.isDirectory(root + "/" + r))
+				var folder = try FileSystem.isDirectory(root + "/" + r) catch (_:Dynamic) continue;
+				if (folder)
 					walk(r);
-				else if (Lambda.exists(mutate, g -> Glob.matches(g, r)) && !inBuild.exists(fold(r)))
-					outside++;
+				else if (Lambda.exists(mutate, g -> Glob.matches(g, r)))
+					found.push(r);
 			}
 		}
-		walk("");
-		return outside;
+		for (start in walkRoots(mutate))
+			if (start == "" || (try FileSystem.isDirectory(root + "/" + start) catch (_:Dynamic) false))
+				walk(start);
+		return found;
+	}
+
+	/**
+		The folders a walk for the `mutate` patterns starts from: each pattern's folders before its
+		first wildcard (`src/lime/tools/Asset.hx` gives `src/lime/tools`, `src/**` gives `src`, `*.hx`
+		the whole root, ""), less any inside another.
+	**/
+	public static function walkRoots(mutate:Array<String>):Array<String> {
+		var roots:Array<String> = [];
+		for (g in mutate) {
+			var parts = g.split("\\").join("/").split("/");
+			var fixed:Array<String> = [];
+			for (i in 0...parts.length - 1) {
+				if (~/[*?\[\]{}]/.match(parts[i]))
+					break;
+				fixed.push(parts[i]);
+			}
+			roots.push(fixed.join("/"));
+		}
+		roots.sort((a, b) -> a.length - b.length);
+		var kept:Array<String> = [];
+		for (r in roots)
+			if (!Lambda.exists(kept, k -> k == "" || r == k || r.startsWith(k + "/")))
+				kept.push(r);
+		return kept;
 	}
 }

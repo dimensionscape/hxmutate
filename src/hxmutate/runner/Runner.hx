@@ -206,19 +206,7 @@ class Runner {
 
 	/** The message of a run with no mutants: how many files `mutate` matches in the project folder. **/
 	static function nothingToMutate(dir:String, cfg:Settings):String {
-		var matched = 0;
-		function walk(rel:String) {
-			for (f in FileSystem.readDirectory(rel == "" ? dir : dir + "/" + rel)) {
-				if (f.startsWith("."))
-					continue;
-				var r = rel == "" ? f : rel + "/" + f;
-				if (FileSystem.isDirectory(dir + "/" + r))
-					walk(r);
-				else if (Lambda.exists(cfg.mutate, g -> Glob.matches(g, r)))
-					matched++;
-			}
-		}
-		walk("");
+		var matched = Manifest.matching(dir, cfg.mutate).length;
 		var msg = "nothing to mutate: mutate matches " + matched + (matched == 1 ? " file" : " files");
 		return matched == 0 ? msg : msg + ", but the test build compiles none of them";
 	}
