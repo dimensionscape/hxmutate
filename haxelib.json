@@ -4,9 +4,9 @@
   "license": "MIT",
   "tags": ["test", "testing", "mutation", "cross"],
   "description": "Mutation testing for Haxe. Finds the code your tests don't actually check.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "classPath": "src",
-  "releasenote": "First release on haxelib. Mutation testing for Haxe tests that run on Neko or --interp. The README shows how to get started.",
+  "releasenote": "Runs each mutant against only the tests that reach it, skips code no test reaches, and lists the survivors with the tests to strengthen.",
   "contributors": ["Dimensionscape"],
   "dependencies": {}
 }

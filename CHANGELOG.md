@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.3.0 - 2026-12-06
+
+hxmutate now knows which tests reach each mutant, and runs only those.
+
+### Changes you will see
+
+- The summary line has a `no coverage` count, and the score has a second number: `mutation score: 37.5% (72.7% of covered)`. The first still counts unreached mutants as missed. `thresholds.break` uses the first.
+- Code no test reaches is no longer run. Those mutants are `NoCoverage`.
+
+### Added
+
+- `coverageAnalysis`: `off`, `all` or `perTest` (the default). utest is found with no setup.
+- `testSelection`: run whole test `class`es (the default) or single `method`s.
+- `tests` and `--tests`: run only tests whose names match.
+- `ignoreStatic`: skip mutants reached only outside tests.
+- `ignore`: skip mutants by id, with a reason. They are reported as `Ignored`.
+- `survivors.txt` in the report folder, listing what to look at, with the tests that reach each mutant.
+- `--only ID`: test one mutant again, with no report.
+- `coveredBy` and `killedBy` for each mutant in `mutation.json`.
+
+### Changed
+
+- A mutant's run stops at its first failing test.
+- The time limit comes from the tests the mutant runs, not the whole suite.
+- A mutant that runs no test is run again against every test.
+
 ## 0.2.0 - 2026-12-05
 
 First release on haxelib.
