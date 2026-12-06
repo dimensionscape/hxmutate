@@ -55,7 +55,7 @@ class Plain {
 					case "--keep": keep = true;
 					case "--sample": o.sample = Std.parseInt(value("--sample"));
 					case "--seed": o.seed = Std.parseInt(value("--seed"));
-					case "--only": o.only.push(value("--only"));
+					case "--only": o.only.push(value("--only").replace("\r", ""));
 					case "--known": o.known = value("--known");
 					case "--scratch": o.scratch = value("--scratch");
 					case a if (a.startsWith("--")): throw 'unknown option $a';
@@ -109,6 +109,20 @@ class Plain {
 		if (!FileSystem.exists(reportFile))
 			throw '$name: $reportFile not found: run hxmutate first (or use --hxmutate)';
 		var report:Dynamic = Json.parse(File.getContent(reportFile));
+		var mutants:Array<Dynamic> = [];
+		for (file in Reflect.fields(report.files))
+			for (m in (Reflect.field(report.files, file).mutants : Array<Dynamic>)) {
+				m.file = file;
+				mutants.push(m);
+			}
+		// An --only id the report doesn't have is an error, not a silent drop.
+		var only:Array<String> = o.only;
+		var ids = new Map<String, Bool>();
+		for (m in mutants)
+			ids.set(m.id, true);
+		var missing = [for (id in only) if (!ids.exists(id)) id];
+		if (missing.length > 0)
+			throw '$name: no mutant in $reportFile has the id ${missing.join(", ")}: after an edit a mutant\'s id may have changed; list them again with --list';
 
 		var known:Dynamic = {};
 		var knownFile = o.known != null ? o.known : dir + "/plain-known.json";
@@ -135,20 +149,14 @@ class Plain {
 		// hxmutate's manifest: ids to keys, written by the mutator in the plain copy's twin.
 		var manifest = manifestOf(dir, copy, runDir, hxml, run, mutate);
 
-		var mutants:Array<Dynamic> = [];
-		for (file in Reflect.fields(report.files))
-			for (m in (Reflect.field(report.files, file).mutants : Array<Dynamic>)) {
-				m.file = file;
-				mutants.push(m);
-			}
 		var skipped = 0;
 		mutants = mutants.filter(m -> {
 			if (m.status == "Ignored")
 				skipped++;
 			return m.status != "Ignored";
 		});
-		if (o.only.length > 0)
-			mutants = mutants.filter(m -> o.only.indexOf(m.id) >= 0);
+		if (only.length > 0)
+			mutants = mutants.filter(m -> only.indexOf(m.id) >= 0);
 		if (o.sample > 0 && o.sample < mutants.length)
 			mutants = sample(mutants, o.sample, o.seed);
 
@@ -460,10 +468,12 @@ class Plain {
 
 	/** `n` mutants picked at random with a fixed seed (a linear congruential generator, so every target picks alike). **/
 	static function sample(all:Array<Dynamic>, n:Int, seed:Int):Array<Dynamic> {
-		var state:Float = seed;
+		// The modulus is a Float: 2147483648 doesn't fit an Int. A negative seed wraps to a positive state.
+		var m = 2147483648.0;
+		var state:Float = ((seed % m) + m) % m;
 		function next():Float {
-			state = (state * 1103515245 + 12345) % 2147483648;
-			return state / 2147483648;
+			state = (state * 1103515245 + 12345) % m;
+			return state / m;
 		}
 		var a = all.copy();
 		for (i in 0...a.length) {

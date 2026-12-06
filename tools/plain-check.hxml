@@ -3,3 +3,5 @@
 -main Plain
 -neko bin/plain.n
 --cmd neko bin/plain.n fixtures/plain/calc fixtures/plain/loop fixtures/selection/classes fixtures/selection/depends fixtures/coverage/reached fixtures/runner/utest --hxmutate --noop
+--cmd neko bin/plain.n fixtures/plain/calc --only 17f5f9e20222 --only 921a4af056a5
+--cmd neko bin/plain.n fixtures/plain/calc --sample 3 --seed 3
