@@ -1,0 +1,1 @@
+{"run": ["haxe", "tools/plain-check.hxml"], "inputs": ["tools/Plain.hx", "tools/plain-check.hxml", "fixtures/plain/**", "fixtures/selection/classes/**", "fixtures/selection/depends/**", "fixtures/coverage/reached/**", "fixtures/runner/utest/**", "src/hxmutate/mutators/**", "src/hxmutate/rt/**"]}

@@ -1,0 +1,4 @@
+-cp tools
+-cp src
+-main Plain
+-neko bin/plain.n

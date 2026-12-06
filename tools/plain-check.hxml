@@ -1,0 +1,5 @@
+-cp tools
+-cp src
+-main Plain
+-neko bin/plain.n
+--cmd neko bin/plain.n fixtures/plain/calc fixtures/plain/loop fixtures/selection/classes fixtures/selection/depends fixtures/coverage/reached fixtures/runner/utest --hxmutate --noop
