@@ -17,6 +17,9 @@ typedef Site = {
 	Returns the guarded expression, or null when this mutator has no mutant for it.
 **/
 typedef BinaryRule = (site:Site, e:Expr, base:Expr, op:Binop, a:Expr, b:Expr, a2:Expr, b2:Expr) -> Null<Expr>;
+
+/** What the walk asks of a mutator for `op x` (or `x op` when `postfix`). `x2` is `x` walked. **/
+typedef UnaryRule = (site:Site, e:Expr, base:Expr, op:Unop, postfix:Bool, x:Expr, x2:Expr) -> Null<Expr>;
 #end
 
 /**
@@ -29,12 +32,16 @@ class Mutators {
 		LogicalOperator.NAME,
 		ConditionalExpression.NAME,
 		BooleanLiteral.NAME,
-		ArithmeticOperator.NAME
+		ArithmeticOperator.NAME,
+		UnaryOperator.NAME
 	];
 
 	#if macro
 	/** The mutators that take `a op b`, tried in order: the first that gives a mutant wins. **/
 	public static final binary:Array<BinaryRule> = [EqualityOperator.binary, LogicalOperator.binary, ArithmeticOperator.binary];
+
+	/** The mutators that take `op a` or `a op`, tried in order: the first that gives a mutant wins. **/
+	public static final unary:Array<UnaryRule> = [UnaryOperator.unary];
 
 	static final printer = new Printer();
 
@@ -49,6 +56,10 @@ class Mutators {
 
 	public static function binop(op:Binop, a:Expr, b:Expr):Position->Expr {
 		return p -> {expr: EBinop(op, a, b), pos: p};
+	}
+
+	public static function unop(op:Unop, postfix:Bool, x:Expr):Position->Expr {
+		return p -> {expr: EUnop(op, postfix, x), pos: p};
 	}
 
 	/** Whether `e` is the literal `true` (in any parentheses). **/

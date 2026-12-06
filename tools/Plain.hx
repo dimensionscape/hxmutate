@@ -148,6 +148,8 @@ class Plain {
 
 		// hxmutate's manifest: ids to keys, written by the mutator in the plain copy's twin.
 		var manifest = manifestOf(dir, copy, runDir, hxml, run, mutate);
+		// A mutant that doesn't type-check is left out of a run's build (the ladder): the noop build leaves it out too.
+		var notCompiled:Array<String> = [for (m in mutants) if (m.status == "CompileError") manifest.get(m.id).key];
 
 		var skipped = 0;
 		mutants = mutants.filter(m -> {
@@ -184,7 +186,7 @@ class Plain {
 		Sys.println('   ${mutants.length} compared (${parts.join(", ")}), $skipped Ignored left out');
 
 		if (o.noop)
-			bad += noop(dir, copy, runDir, hxml, run, mutate, base);
+			bad += noop(dir, copy, runDir, hxml, run, mutate, base, notCompiled);
 		return bad;
 	}
 
@@ -396,12 +398,12 @@ class Plain {
 
 	// ---- no mutant, no change
 
-	static function noop(dir:String, copy:String, runDir:String, hxml:String, run:Hxml, mutate:Array<String>, base:Dynamic):Int {
+	static function noop(dir:String, copy:String, runDir:String, hxml:String, run:Hxml, mutate:Array<String>, base:Dynamic, exclude:Array<String>):Int {
 		var work = scratchRoot + "/noop";
 		remove(work);
 		FileSystem.createDirectory(work);
 		var settings = work + "/settings.json";
-		File.saveContent(settings, Json.stringify({root: copy, mutate: mutate, manifest: work + "/mutants.json", exclude: []}));
+		File.saveContent(settings, Json.stringify({root: copy, mutate: mutate, manifest: work + "/mutants.json", exclude: exclude}));
 		// Output of the tests: for interp the build run is the test run, so take both from one call.
 		var plainOut = outputOf(runDir, hxml, run, null);
 		var inst = outputOf(runDir, hxml, run, settings);

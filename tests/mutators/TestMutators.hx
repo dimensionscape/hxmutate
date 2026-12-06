@@ -20,6 +20,10 @@ class TestMutators extends FixtureTest {
 		check("ArithmeticOperator");
 	}
 
+	function testUnaryOperator() {
+		check("UnaryOperator");
+	}
+
 	function testEqualityOperator() {
 		check("EqualityOperator");
 	}

@@ -254,6 +254,16 @@ class Mutator {
 				var base = at(EUnop(OpNot, false, x2));
 				var mutated = BooleanLiteral.negation(site, e, base, x, x2);
 				mutated == null ? base : mutated;
+			case EUnop(op, postfix, x):
+				var x2 = w(x);
+				var base = at(EUnop(op, postfix, x2));
+				var mutated:Null<Expr> = null;
+				for (rule in Mutators.unary) {
+					mutated = rule(site, e, base, op, postfix, x, x2);
+					if (mutated != null)
+						break;
+				}
+				mutated == null ? base : mutated;
 			case ESwitch(subject, cases, def):
 				// Case values are patterns, not expressions: they stay as written.
 				at(ESwitch(w(subject), [
