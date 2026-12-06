@@ -4,7 +4,6 @@ import hxmutate.Manifest.ManifestEntry;
 import hxmutate.runner.CoverageFile.CoverageData;
 import hxmutate.runner.Report.MutantResult;
 import hxmutate.runner.Survivors;
-import sys.io.File;
 import utest.Assert;
 
 /** `survivors.txt`: its text (`reading.md`, "The survivors list"), and the fixtures it comes from. **/
@@ -86,11 +85,11 @@ class TestSurvivors extends FixtureTest {
 
 	function testTheFixtureWithSurvivorsAndNoCoverage() {
 		Assert.equals(0, run("reading/survivors"));
-		Assert.equals(File.getContent("fixtures/reading/survivors/expected.txt"), File.getContent("fixtures/reading/survivors/reports/survivors.txt"));
+		Assert.equals(readText("fixtures/reading/survivors/expected.txt"), readText("fixtures/reading/survivors/reports/survivors.txt"));
 	}
 
 	function testTheFixtureWhereEverythingIsKilled() {
 		Assert.equals(0, run("reading/killed"));
-		Assert.equals(File.getContent("fixtures/reading/killed/expected.txt"), File.getContent("fixtures/reading/killed/reports/survivors.txt"));
+		Assert.equals(readText("fixtures/reading/killed/expected.txt"), readText("fixtures/reading/killed/reports/survivors.txt"));
 	}
 }

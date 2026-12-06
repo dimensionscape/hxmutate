@@ -18,6 +18,11 @@ class FixtureTest extends utest.Test {
 		return Runner.run("fixtures/" + fixture, Sys.getCwd(), s -> out.push(s), s -> err.push(s));
 	}
 
+	/** A text file's content without its `\r`s: a Windows checkout turns `\n` into `\r\n`. **/
+	function readText(path:String):String {
+		return File.getContent(path).split("\r").join("");
+	}
+
 	function report(fixture:String, dir = "reports"):Dynamic {
 		return Json.parse(File.getContent('fixtures/$fixture/$dir/mutation.json'));
 	}

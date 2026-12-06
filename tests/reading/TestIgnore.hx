@@ -2,7 +2,6 @@ package reading;
 
 import hxmutate.Failure;
 import hxmutate.runner.Config;
-import sys.io.File;
 import utest.Assert;
 
 /** `ignore` in `hxmutate.json` (`reading.md`, "Mutants no test can kill"). **/
@@ -43,7 +42,7 @@ class TestIgnore extends FixtureTest {
 		out = [];
 		err = [];
 		Assert.equals(0, run("reading/ignore"));
-		Assert.equals(File.getContent("fixtures/reading/ignore/expected.txt"), File.getContent("fixtures/reading/ignore/reports/survivors.txt"));
+		Assert.equals(readText("fixtures/reading/ignore/expected.txt"), readText("fixtures/reading/ignore/reports/survivors.txt"));
 		Assert.isTrue(out.indexOf("Ignored EqualityOperator src/Calc.hx:3 x >= 0") >= 0);
 		Assert.isTrue(out.indexOf("hxmutate: 1 entry in ignore names no mutant") >= 0);
 		var summary = [for (l in out) if (l.indexOf("compile error") >= 0) l];
