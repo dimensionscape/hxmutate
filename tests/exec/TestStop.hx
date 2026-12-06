@@ -174,7 +174,7 @@ class TestStop extends FixtureTest {
 		if (!windows)
 			all = collected.toString();
 		Assert.isTrue(said.match(all), "the output says it stopped: " + all);
-		Assert.stringContains("mutants to run", all);
+		Assert.isTrue(~/hxmutate: \d+ mutants? to run/.match(all), "the run started: " + all);
 		Assert.isTrue(gone(started), "hxmutate has ended");
 		allGone(pidLines(pids));
 		Assert.isFalse(FileSystem.exists("fixtures/exec/ctrlc/reports/mutation.json"), "no report");
