@@ -90,7 +90,7 @@ hxmutate.json ─► plan ─► build once ─► baseline ─► schedule ─�
 3. **Baseline.** Run the tests with no mutant active. It must pass. It also records which mutants are reached, by which tests.
 4. **Schedule.** For each mutant: `NoCoverage`, a reused result, or a run with a set of tests.
 5. **Run.** Workers run the test command with `HXMUTATE_ACTIVE` set, one process per mutant, each with a timeout; results are saved as they finish.
-6. **Report.** Stryker's schema, the HTML page, the summary, the exit status.
+6. **Report.** The JSON schema, the HTML page, the summary, the exit status.
 
 Steps 2, 3 and 5 are the ones v0.1 has; what changes is that step 2 happens once, step 3 records, and step 5 runs less.
 
@@ -209,7 +209,7 @@ The goal is hxmutate on haxelib, at a version good enough to improve Lime's and 
 4. **What users depend on is fixed**: the fields of `hxmutate.json`, the options, the environment variables, how ids are made, and the report's format change only with a major version from here on.
 5. **It is checked on Windows, Linux and macOS** by CI, and the README's set-ups for Lime and OpenFL were run with the release.
 
-**After 1.0**: hxcpp and HashLink (1.1), incremental runs and runs in parts (1.2), then JS and the browser (the HTML5 back end, the largest body of code Neko can't reach), test frameworks other than utest, the Stryker Dashboard, and a home for the runner when Neko stops shipping with Haxe.
+**After 1.0**: hxcpp and HashLink (1.1), incremental runs and runs in parts (1.2), then JS and the browser (the HTML5 back end, the largest body of code Neko can't reach), test frameworks other than utest, a report dashboard, and a home for the runner when Neko stops shipping with Haxe.
 
 Leaving hxcpp out of 1.0 is a choice for the owner (section 10). The case for it: a Neko build already compiles the native back end and all shared code (`#if` lines that name `cpp` are 120 of 3,063 in Lime), so for finding weak tests hxcpp adds little, and it is the most expensive item in the whole plan.
 
@@ -477,7 +477,7 @@ A gate is a run on real code and a reading of the result, before a release is su
 3. **Target order after Neko.** Proposed in thread 1ed2fefc9e02: hxcpp, HashLink, JS.
 4. **For the first submit**: the haxelib account name for `contributors`, the `url`, and whether the GitHub repository becomes public at 0.2.0.
 5. **Where the configuration lives.** May `hxmutate.json`, and `.hxmutate/` in `.gitignore`, go into Lime's and OpenFL's repositories, or do they stay untracked?
-6. **StringLiteral**: off unless asked for (proposed, thread dacdab4459a0), or on as in Stryker?
+6. **StringLiteral**: off unless asked for (proposed, thread dacdab4459a0), or on unless excluded?
 7. **A passing Lime unit suite.** It hangs here. The 0.4.0 gate needs a checkout and `lime.ndll` on which `lime test neko` passes, and an OpenFL checkout to stay put.
 8. **Linux.** CI on Linux is planned from 0.2.0 for hxmutate itself. Will Lime's and OpenFL's own mutation runs be on Linux too? That decides how early `xvfb` and process groups are tested.
 9. **utest only, for now?** Anything else gets whole-run coverage.

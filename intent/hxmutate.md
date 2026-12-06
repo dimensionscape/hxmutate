@@ -2,7 +2,7 @@
 
 hxmutate is a mutation testing tool for Haxe. It makes small deliberate changes ("mutants") to a project's source, runs the project's own tests against each one, and reports which changes the tests failed to notice. A surviving mutant points at code whose behaviour no test pins down.
 
-This file is the core of hxmutate: how a run goes, the four mutators that are always type-safe, how mutants are compiled, switched and judged, and the report in Stryker's format. Anything not described here is out of scope for now (see the last section).
+This file is the core of hxmutate: how a run goes, the four mutators that are always type-safe, how mutants are compiled, switched and judged, and the report. Anything not described here is out of scope for now (see the last section).
 
 ## Running
 
@@ -59,8 +59,6 @@ Example: with only lix's `haxe.cmd` on the `PATH` and no `haxe.exe`, `haxelib ru
 | `thresholds.break` | no | none | The lowest acceptable mutation score, 0 to 100 (see Exit status) |
 | `reportDir` | no | `reports` | Where the report files go, relative to the project folder |
 
-The names follow Stryker's where Stryker has the same setting, so a Stryker user recognises them.
-
 A missing or unreadable `hxmutate.json`, a missing `hxml` field, or an unknown field is an error (see Exit status), and the message names the file and the field.
 
 ## Command line
@@ -84,7 +82,7 @@ An option hxmutate doesn't know is an error (see Exit status), and the message n
 
 ## Mutators
 
-Only mutators whose every mutant type-checks whenever the original does are here. Each mutator's name is Stryker's name for the same change, and the report uses it. Source a pattern doesn't match is left alone.
+Only mutators whose every mutant type-checks whenever the original does are here. The report names each mutant's mutator. Source a pattern doesn't match is left alone.
 
 No mutant is the same as the code it replaces, and no two mutants at one place make the same change.
 
@@ -233,7 +231,7 @@ Example: with the default of 5 minutes, a test run that hangs is stopped after 5
 
 ## Outcomes
 
-Each mutant ends with one status, Stryker's name for it:
+Each mutant ends with one status:
 
 - `Killed`: the test run exited with a non-zero status.
 - `Survived`: the test run exited with status 0.
@@ -262,8 +260,8 @@ Example: `[17/3219] Killed EqualityOperator src/Calc.hx:5 age > 18`.
 
 hxmutate writes `mutation.json` and `mutation.html` into `reportDir`, and prints a summary.
 
-- `mutation.json` is valid against Stryker's `mutation-testing-report-schema`, with `language` set to `haxe`. Every mutant has its id, its mutator name, its status, the replacement text and its location in the original source: file, line and column of its start and end.
-- `mutation.html` shows the same report with Stryker's `mutation-testing-elements`, so it opens in a browser with no server. It loads version 3.9.0 of that script from unpkg, so it needs a network connection to draw (decided in thread cfa2cbf6e8b0).
+- `mutation.json` is valid against `mutation-testing-report-schema`, with `language` set to `haxe`. Every mutant has its id, its mutator name, its status, the replacement text and its location in the original source: file, line and column of its start and end.
+- `mutation.html` shows the same report with `mutation-testing-elements`, so it opens in a browser with no server. It loads version 3.9.0 of that script from unpkg, so it needs a network connection to draw (decided in thread cfa2cbf6e8b0).
 
 The summary, printed when the run ends:
 
@@ -313,4 +311,4 @@ These are planned and should not be built yet:
 - Lime and OpenFL project files (`project.xml`);
 - targets other than `--interp` and Neko;
 - incremental runs that re-test only changed code;
-- uploading to the Stryker Dashboard.
+- uploading the report to a dashboard.
