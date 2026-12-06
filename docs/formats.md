@@ -102,7 +102,7 @@ The names are constants in `rt/Env.hx`; the runner uses them from there. A new v
 Rung 2 asks the mutants for their function: **an entry may have `"function": {"name": "pack.Type.field", "first": LINE, "last": LINE}`** (lines of its own `file`, from 1, inclusive: the planned B1 field). An entry without it gets the function found by scanning the file's text for the outermost function with a braced body that holds the mutant's line, so the ladder works with a manifest that has no function. Rungs 2 and 3 read the manifest the failed build wrote: the mutator writes it when typing ends, errors or not; when there is none, only rung 1 and rung 4 apply.
 ## The report (built)
 
-`reports/mutation.json` in Stryker's mutation-testing-report-schema, version 2, and `reports/mutation.html` showing it. Built by `runner/Report.hx` from `MutantResult`s (`id`, `file`, `mutatorName`, `replacement`, `location`, `status`, optionally `statusReason` and `duration`). The summary lines and the score are in the same module. `duration` (milliseconds) is the run that decided the status: for a mutant stopped at the limit, the second run at three times the limit (thread 60fec781e6c4).
+`reports/mutation.json` in the mutation-testing-report-schema format, version 2, and `reports/mutation.html` showing it. Built by `runner/Report.hx` from `MutantResult`s (`id`, `file`, `mutatorName`, `replacement`, `location`, `status`, optionally `statusReason` and `duration`). The summary lines and the score are in the same module. `duration` (milliseconds) is the run that decided the status: for a mutant stopped at the limit, the second run at three times the limit (thread 60fec781e6c4).
 
 ## Saved results and coverage (planned)
 

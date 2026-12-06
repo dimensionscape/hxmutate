@@ -20,8 +20,7 @@ typedef BinaryRule = (site:Site, e:Expr, base:Expr, op:Binop, a:Expr, b:Expr, a2
 #end
 
 /**
-	The mutators, one module each in this folder: its name, which is Stryker's name for the same
-	change, and the rule the walk in `hxmutate.Mutator` calls for the kind of expression it handles.
+	The mutators, one module each in this folder: its name and the rule the walk in `hxmutate.Mutator` calls for the kind of expression it handles.
 	A new mutator is a new module here and a line in `all` (and in `binary`, if it takes an operator).
 **/
 class Mutators {

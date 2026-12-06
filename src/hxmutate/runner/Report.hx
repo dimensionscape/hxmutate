@@ -26,7 +26,7 @@ typedef Counts = {
 	compileErrors:Int
 }
 
-/** The report, in Stryker's mutation-testing-report-schema (version 2), and the summary. **/
+/** The report, in the mutation-testing-report-schema format (version 2), and the summary. **/
 class Report {
 	/** The mutation-testing-elements bundle mutation.html loads (thread cfa2cbf6e8b0). **/
 	public static inline var ELEMENTS_URL = "https://www.unpkg.com/mutation-testing-elements@3.9.0/dist/mutation-test-elements.js";

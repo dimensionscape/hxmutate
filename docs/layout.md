@@ -29,7 +29,7 @@ src/hxmutate/
     Baseline.hx           the run with no mutant; its time
     Mutants.hx            one test run per mutant: outcome, timeout, progress lines
     Exec.hx               starts a process, with a timeout
-    Report.hx             Stryker's report, the summary, the score
+    Report.hx             the JSON and HTML report, the summary, the score
 ```
 
 `hxmutate.Mutator.apply()` and `hxmutate.rt.Active.is` are names that reach the user's build; they stay where they are.
