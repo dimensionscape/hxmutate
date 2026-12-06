@@ -67,9 +67,12 @@ These blocks are left alone:
 - an empty block;
 - the body of a constructor: it has fields to set and `super` to call;
 - the body of a function with any other return type, or none written;
-- a block that assigns a variable declared outside it without a value: what follows would use the variable without it being assigned.
+- a block that assigns a variable declared outside it without a value: what follows would use the variable without it being assigned;
+- a block that holds a `return`, in an `inline` function: Haxe can't inline a function whose `return` isn't its last step, and the error would fall on every caller.
 
 Example: `var size:Int; if (big) { size = 64; } else { size = 16; }` gives no BlockStatement mutant.
+
+Example: `inline function sign(n:Int):Int { if (n < 0) { return -1; } return 1; }` gives no BlockStatement mutant.
 
 ## StringLiteral
 
