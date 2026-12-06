@@ -28,6 +28,7 @@ src/hxmutate/
     Config.hx             hxmutate.json
     Plan.hx               the folders and the two commands (type-check, test run)
     Hxml.hx               reads the hxml: the target, the --cmd lines, the copy that builds once
+    Lime.hx               the Lime route: `lime build` with hxmutate's flags into .hxmutate/build, the program `lime display --output-file` names
     Build.hx              builds with every mutant; leaves out those that don't type-check
     CompilerErrors.hx     finds mutants in the compiler's errors
     Baseline.hx           the run with no mutant; its time; records coverage
@@ -83,6 +84,7 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `runner` | `haxe tests/runner.hxml` | `Run.hx`, `Runner.hx`, `Plan.hx`, `Cli.hx`, `Mutants.hx`, `fixtures/runner/` | 8 s |
 | `places` | `haxe tests/places.hxml` | `Mutator.hx`, `Guard.hx`, `Manifest.hx`, `MutatorSettings.hx`, `fixtures/places/` | 19 s |
 | `mutators` | `haxe tests/mutators.hxml` | `mutators/`, `fixtures/mutators/` | 19 s |
+| `lime` | `haxe tests/lime.hxml` | `runner/Lime.hx`, `fixtures/lime/`: the commands, and one fixture mutated through `lime` (needs Lime; `HXMUTATE_REQUIRE_LIME=1` makes a missing Lime a failure) | 35 s |
 | `selection` | `haxe tests/selection.hxml` | `Selection.hx`, `UtestHook.hx`, `rt/`, `fixtures/selection/`: the utest adapter, test selection, and every fixture run both ways | 3 min |
 | `coverage` | `haxe tests/coverage.hxml` | `rt/Coverage.hx`, `CoverageFile.hx`, `Reach.hx`, `Baseline.hx`, `fixtures/coverage/` | 33 s |
 | `pack` | `haxe tools/pack.hxml dist/check.zip` | `tools/`, `src/`, `run.hxml`, the package files | 1 s |

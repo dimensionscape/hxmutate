@@ -142,3 +142,12 @@ Everything under `src/hxmutate/rt/` is compiled into the user's tests and runs b
 ## The hxml (built)
 
 `runner/Hxml.hx` reads the project's hxml (and the hxml files it includes) once, in `Plan.make`. A line is `OPTION VALUE`; `#` lines and blank lines are skipped. A `--next`, `--each`, `--connect` or a target other than `-neko`, `--interp`, `--run` stops the run as `FILE:LINE: ...`. With `-neko FILE` the build is kept: `.hxmutate/build.hxml` (the hxml without its `--cmd` lines) is built by the type-check loop, so the last passing pass is the build; a test run is then the `--cmd` lines in order (`Plan.runTests`), or `neko FILE`, or the `run` command of `hxmutate.json`.
+
+
+## Lime (built)
+
+`lime` in `hxmutate.json` (`Config.LimeSettings`: `target`, `args`, `project`) takes the place of `hxml`; `Plan.make` then asks `runner/Lime.hx` for the two commands and the rest of the run doesn't know the difference.
+
+- **The build** is `haxelib run lime build [PROJECT] TARGET ARGS... --app-path=.hxmutate/build --source=HXMUTATE/src "--haxeflag=--macro hxmutate.Mutator.apply()" "--haxeflag=--macro hxmutate.UtestHook.install()" -Dhxmutate_settings=FILE`, run in `dir`. It is also the type-check: the ladder in `Build` runs it again until it passes, and the last pass is the build. `--app-path` is what moves Lime's output folder (it overrides `<app path>`), so the project's own `bin/` is not touched. The project file is not edited.
+- **A test run** is the file `haxelib run lime display [PROJECT] TARGET ARGS... --app-path=... --output-file` prints (asked once, in `Plan.make`), started in its own folder: `Command.cwd`, which `Exec.run` takes as its fourth argument. With `run` in `hxmutate.json`, that command is started in the same folder in its place.
+- **Targets**: `Config.limeTargets`, now `neko`.

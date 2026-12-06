@@ -13,8 +13,9 @@ import sys.io.File;
 	extend its group in `Settings`, in `known`, in `parse` and in the object `parse` returns.
 **/
 typedef Settings = {
-	// What to build and run (A1: dir; A2: run)
-	hxml:String,
+	// What to build and run (A1: dir; A2: run; lane A: lime, in place of hxml)
+	hxml:Null<String>,
+	lime:Null<LimeSettings>,
 	dir:String,
 	run:Null<Array<String>>,
 	// What to mutate
@@ -39,6 +40,14 @@ typedef Settings = {
 	reportDir:String
 }
 
+/** `lime` of `hxmutate.json`: a project built from a Lime project file (`lime.md`). **/
+typedef LimeSettings = {
+	target:String,
+	args:Array<String>,
+	/** The project file, relative to `dir`; null lets Lime choose. **/
+	project:Null<String>
+}
+
 /** One entry of `ignore`: a mutant that is not run, and why (`reading.md`, "Mutants no test can kill"). **/
 typedef IgnoreEntry = {
 	id:String,
@@ -52,6 +61,7 @@ class Config {
 	static final known = [
 		// build and run
 		"hxml",
+		"lime",
 		"dir",
 		"run",
 		// mutate
@@ -81,8 +91,11 @@ class Config {
 		var runDir = Path.isAbsolute(settings.dir) ? settings.dir : dir + "/" + settings.dir;
 		if (!FileSystem.exists(runDir) || !FileSystem.isDirectory(runDir))
 			throw new Failure('$FILE: field "dir" names ${settings.dir}, which isn\x27t a folder');
-		if (!FileSystem.exists(runDir + "/" + settings.hxml))
-			throw new Failure('$FILE: field "hxml" names ${settings.hxml}, which doesn\x27t exist${settings.dir == "." ? "" : " in " + settings.dir}');
+		var where = settings.dir == "." ? "" : " in " + settings.dir;
+		if (settings.hxml != null && !FileSystem.exists(runDir + "/" + settings.hxml))
+			throw new Failure('$FILE: field "hxml" names ${settings.hxml}, which doesn\x27t exist$where');
+		if (settings.lime != null && settings.lime.project != null && !FileSystem.exists(runDir + "/" + settings.lime.project))
+			throw new Failure('$FILE: field "lime.project" names ${settings.lime.project}, which doesn\x27t exist$where');
 		return settings;
 	}
 
@@ -96,10 +109,14 @@ class Config {
 
 		// --- build and run
 		var hxml:Dynamic = Reflect.field(data, "hxml");
-		if (hxml == null)
-			throw new Failure('$FILE: field "hxml" is required');
-		if (!(hxml is String) || hxml == "")
+		var hasLime = Reflect.hasField(data, "lime");
+		if (hxml == null && !hasLime)
+			throw new Failure('$FILE: one of the fields "hxml" and "lime" is required');
+		if (hxml != null && hasLime)
+			throw new Failure('$FILE: the fields "hxml" and "lime" can\'t both be set: use one');
+		if (hxml != null && (!(hxml is String) || hxml == ""))
 			throw new Failure('$FILE: field "hxml" must be the path of an .hxml file');
+		var lime = hasLime ? parseLime(Reflect.field(data, "lime")) : null;
 
 		var dir = ".";
 		if (Reflect.hasField(data, "dir")) {
@@ -222,6 +239,7 @@ class Config {
 		return {
 			// build and run
 			hxml: hxml,
+			lime: lime,
 			dir: dir,
 			run: run,
 			// mutate
@@ -241,6 +259,42 @@ class Config {
 			breakAt: breakAt,
 			reportDir: reportDir
 		};
+	}
+
+	/** The Lime targets hxmutate can build and run. **/
+	public static final limeTargets = ["neko"];
+
+	static function parseLime(l:Dynamic):LimeSettings {
+		if (!isObject(l))
+			throw new Failure('$FILE: field "lime" must be an object with a "target"');
+		for (f in Reflect.fields(l))
+			if (f != "target" && f != "args" && f != "project")
+				throw new Failure('$FILE: unknown field "lime.$f"');
+		var target:Dynamic = Reflect.field(l, "target");
+		if (target == null)
+			throw new Failure('$FILE: field "lime.target" is required');
+		if (!(target is String) || target == "")
+			throw new Failure('$FILE: field "lime.target" must be a Lime target: ${limeTargets.join(", ")}');
+		if (limeTargets.indexOf(target) < 0)
+			throw new Failure('$FILE: field "lime.target" is "$target", which hxmutate doesn\'t support: it supports ${limeTargets.join(", ")}');
+		var args:Array<String> = [];
+		if (Reflect.hasField(l, "args")) {
+			var a:Dynamic = Reflect.field(l, "args");
+			if (!(a is Array))
+				throw new Failure('$FILE: field "lime.args" must be a list of strings');
+			for (s in (a : Array<Dynamic>))
+				if (!(s is String))
+					throw new Failure('$FILE: field "lime.args" must be a list of strings');
+			args = a;
+		}
+		var project:Null<String> = null;
+		if (Reflect.hasField(l, "project")) {
+			var p:Dynamic = Reflect.field(l, "project");
+			if (!(p is String) || p == "")
+				throw new Failure('$FILE: field "lime.project" must be the path of a project file');
+			project = p;
+		}
+		return {target: target, args: args, project: project};
 	}
 
 	static function number(data:Dynamic, field:String, def:Float, min:Float, max:Null<Float>, ?name:String):Float {

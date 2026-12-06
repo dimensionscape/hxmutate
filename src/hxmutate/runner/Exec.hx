@@ -27,11 +27,11 @@ class Exec {
 	/** Folders whose programs are stopped with a run that is stopped (see `Tree.sweep`). **/
 	public static var sweepDirs:Array<String> = [];
 
-	public static function run(cmd:String, args:Array<String>, ?timeout:Float):ExecResult {
+	public static function run(cmd:String, args:Array<String>, ?timeout:Float, ?cwd:String):ExecResult {
 		var start = Timer.stamp();
 		var c = command(cmd, args);
 		var how = Tree.wrap(c);
-		var p = try new Process(how.command.program, how.command.args) catch (e:Dynamic) throw new Failure('can\'t start $cmd: $e');
+		var p = launch(how.command, cmd, cwd);
 		var pid = p.getPid();
 		Watchdog.add(pid, how.mode);
 		var outputs = new Lock();
@@ -72,6 +72,23 @@ class Exec {
 			stderr: err,
 			seconds: seconds
 		};
+	}
+
+	/** Starts the process; with `cwd` it starts in that folder (the process takes the folder it is started in). **/
+	static function launch(c:Command, cmd:String, cwd:Null<String>):Process {
+		var before = cwd == null ? null : Sys.getCwd();
+		try {
+			if (cwd != null)
+				Sys.setCwd(cwd);
+			var p = new Process(c.program, c.args);
+			if (before != null)
+				Sys.setCwd(before);
+			return p;
+		} catch (e:Dynamic) {
+			if (before != null)
+				Sys.setCwd(before);
+			throw new Failure('can\'t start $cmd: $e');
+		}
 	}
 
 	/**

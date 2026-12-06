@@ -1,0 +1,1 @@
+{"lime": {"target": "neko", "args": ["-release"]}, "mutate": ["src/Calc.hx", "src/Dist.hx"], "timeoutMS": 20000}

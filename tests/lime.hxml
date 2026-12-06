@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main lime.Main
+-neko bin/lime.n
+--cmd neko bin/lime.n

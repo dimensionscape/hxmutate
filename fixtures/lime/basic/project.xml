@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<project>
+
+	<meta title="Calc" package="hxmutate.fixture.calc" version="1.0.0" company="hxmutate" />
+	<app file="CalcTests" main="TestMain" />
+	<window hidden="true" />
+
+	<source path="src" />
+	<source path="test" />
+
+	<haxelib name="lime" />
+	<haxelib name="utest" />
+</project>

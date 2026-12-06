@@ -74,7 +74,7 @@ class Build {
 		}
 		var mutants = Manifest.read(plan.manifestPath);
 		if (mutants == null)
-			throw new Failure('the test build wrote no list of mutants: is ${cfg.hxml} a Haxe build?');
+			throw new Failure('the test build wrote no list of mutants: is ${cfg.hxml != null ? cfg.hxml : "the Lime project"} a Haxe build?');
 		return {mutants: mutants, reasons: reasons};
 	}
 

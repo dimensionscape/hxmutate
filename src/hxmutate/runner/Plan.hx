@@ -10,7 +10,9 @@ import sys.FileSystem;
 /** A program and its arguments: what `Exec.run` starts. **/
 typedef Command = {
 	program:String,
-	args:Array<String>
+	args:Array<String>,
+	/** The folder to start in; none means the folder the run is in. **/
+	?cwd:String
 }
 
 /**
@@ -55,6 +57,20 @@ class Plan {
 			return ["-cp", lib, "-D", "hxmutate_settings=" + settingsPath, "--macro", "hxmutate.Mutator.apply()", "--macro", "hxmutate.UtestHook.install()"].concat(extra).concat([hxml]);
 		}
 
+		if (cfg.lime != null)
+			return {
+				dir: dir,
+				runDir: runDir,
+				reportDirName: cfg.reportDir,
+				reportDir: reportDir,
+				workDir: workDir,
+				settingsPath: settingsPath,
+				manifestPath: manifestPath,
+				typeCheck: Lime.build(cfg, workDir, settingsPath, lib),
+				test: Lime.test(cfg, runDir, workDir),
+				buildHxml: null
+			};
+
 		var analysis = Hxml.analyse(Hxml.read(cfg.hxml, runDir));
 		var kept = analysis.neko != null;
 		if (cfg.run != null && !kept)
@@ -88,7 +104,7 @@ class Plan {
 		var total:ExecResult = {code: 0, timedOut: false, stdout: "", stderr: "", seconds: 0};
 		for (c in plan.test) {
 			var left = timeout == null ? null : Math.max(0.001, timeout - total.seconds);
-			var r = Exec.run(c.program, c.args, left);
+			var r = Exec.run(c.program, c.args, left, c.cwd);
 			total = {code: r.code, timedOut: r.timedOut, stdout: total.stdout + r.stdout, stderr: total.stderr + r.stderr, seconds: total.seconds + r.seconds};
 			if (r.code != 0)
 				break;

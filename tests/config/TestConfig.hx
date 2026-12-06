@@ -76,7 +76,7 @@ class TestConfig extends utest.Test {
 	}
 
 	function testErrorsNameTheFileAndField() {
-		Assert.equals('hxmutate.json: field "hxml" is required', fails('{}'));
+		Assert.equals('hxmutate.json: one of the fields "hxml" and "lime" is required', fails('{}'));
 		Assert.equals('hxmutate.json: unknown field "timeout"', fails('{"hxml": "t.hxml", "timeout": 1}'));
 		Assert.equals('hxmutate.json: unknown field "thresholds.high"', fails('{"hxml": "t.hxml", "thresholds": {"high": 80}}'));
 		Assert.equals('hxmutate.json: field "thresholds.break" must be a number from 0 to 100', fails('{"hxml": "t.hxml", "thresholds": {"break": 101}}'));
@@ -87,6 +87,42 @@ class TestConfig extends utest.Test {
 		Assert.equals('hxmutate.json: field "mutate" must be a list of glob patterns', fails('{"hxml": "t.hxml", "mutate": "src"}'));
 		Assert.equals('hxmutate.json: must be a JSON object', fails('[1]'));
 		Assert.stringContains('hxmutate.json: not valid JSON', fails('{"hxml": '));
+	}
+
+	function testLime() {
+		var s = Config.parse('{"lime": {"target": "neko"}}');
+		Assert.isNull(s.hxml);
+		Assert.equals("neko", s.lime.target);
+		Assert.same([], s.lime.args);
+		Assert.isNull(s.lime.project);
+		var s = Config.parse('{"lime": {"target": "neko", "args": ["-release", "-Dname=value"], "project": "tests/project.xml"}, "dir": "tests/unit"}');
+		Assert.same(["-release", "-Dname=value"], s.lime.args);
+		Assert.equals("tests/project.xml", s.lime.project);
+		Assert.isNull(Config.parse('{"hxml": "t.hxml"}').lime);
+		// `run` goes with either
+		Assert.same(["xvfb-run", "-a", "bin/App"], Config.parse('{"lime": {"target": "neko"}, "run": ["xvfb-run", "-a", "bin/App"]}').run);
+	}
+
+	function testLimeErrors() {
+		Assert.equals('hxmutate.json: the fields "hxml" and "lime" can\'t both be set: use one', fails('{"hxml": "t.hxml", "lime": {"target": "neko"}}'));
+		Assert.equals('hxmutate.json: field "lime" must be an object with a "target"', fails('{"lime": "neko"}'));
+		Assert.equals('hxmutate.json: field "lime.target" is required', fails('{"lime": {}}'));
+		Assert.equals('hxmutate.json: field "lime.target" is "hl", which hxmutate doesn\'t support: it supports neko', fails('{"lime": {"target": "hl"}}'));
+		Assert.equals('hxmutate.json: field "lime.target" is "windows", which hxmutate doesn\'t support: it supports neko', fails('{"lime": {"target": "windows"}}'));
+		Assert.equals('hxmutate.json: field "lime.target" must be a Lime target: neko', fails('{"lime": {"target": 3}}'));
+		Assert.equals('hxmutate.json: unknown field "lime.flags"', fails('{"lime": {"target": "neko", "flags": []}}'));
+		Assert.equals('hxmutate.json: field "lime.args" must be a list of strings', fails('{"lime": {"target": "neko", "args": "-release"}}'));
+		Assert.equals('hxmutate.json: field "lime.args" must be a list of strings', fails('{"lime": {"target": "neko", "args": [1]}}'));
+		Assert.equals('hxmutate.json: field "lime.project" must be the path of a project file', fails('{"lime": {"target": "neko", "project": ""}}'));
+	}
+
+	function testLimeProjectMustExist() {
+		try {
+			Config.load("fixtures/config/lime-no-project");
+			Assert.fail("expected a Failure");
+		} catch (f:Failure) {
+			Assert.equals('hxmutate.json: field "lime.project" names missing.xml, which doesn\'t exist', f.message);
+		}
 	}
 
 	function testLoad() {
