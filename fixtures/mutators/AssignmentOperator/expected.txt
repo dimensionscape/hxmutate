@@ -1,0 +1,9 @@
+src/Totals.hx:3:3 AssignmentOperator total += price -> total -= price Killed
+src/Totals.hx:8:3 AssignmentOperator total -= price -> total += price Killed
+src/Totals.hx:13:3 AssignmentOperator total *= factor -> total /= factor CompileError
+src/Totals.hx:18:3 AssignmentOperator total /= factor -> total *= factor Killed
+src/Totals.hx:23:3 AssignmentOperator total %= factor -> total *= factor Killed
+src/Totals.hx:28:3 AssignmentOperator n <<= 1 -> n >>= 1 Killed
+src/Totals.hx:33:3 AssignmentOperator n >>= 1 -> n <<= 1 Killed
+src/Totals.hx:38:3 AssignmentOperator n &= 3 -> n |= 3 Killed
+src/Totals.hx:43:3 AssignmentOperator n |= 4 -> n &= 4 Killed

@@ -14,7 +14,7 @@ class ArithmeticOperator {
 	#if macro
 	public static function binary(site:Site, e:Expr, base:Expr, op:Binop, a:Expr, b:Expr, a2:Expr, b2:Expr):Null<Expr> {
 		var variant = variantOf(op);
-		if (variant == null || !Mutators.allows(site, NAME) || (op == OpAdd && (isString(a) || isString(b))))
+		if (variant == null || !Mutators.allows(site, NAME) || (op == OpAdd && (Mutators.isString(a) || Mutators.isString(b))))
 			return null;
 		return Guard.make(e, base, NAME, [{make: Mutators.binop(variant, a2, b2), text: Mutators.print(EBinop(variant, a, b), e.pos)}], site.file, Form.Order);
 	}
@@ -30,13 +30,5 @@ class ArithmeticOperator {
 		}
 	}
 
-	/** Whether `e` is a string literal, in any parentheses. **/
-	static function isString(e:Expr):Bool {
-		return switch e.expr {
-			case EParenthesis(inner): isString(inner);
-			case EConst(CString(_, _)): true;
-			default: false;
-		}
-	}
 	#end
 }

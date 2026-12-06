@@ -28,6 +28,10 @@ class TestMutators extends FixtureTest {
 		check("UpdateOperator");
 	}
 
+	function testAssignmentOperator() {
+		check("AssignmentOperator");
+	}
+
 	function testEqualityOperator() {
 		check("EqualityOperator");
 	}

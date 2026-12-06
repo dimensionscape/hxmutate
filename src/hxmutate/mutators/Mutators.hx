@@ -35,12 +35,13 @@ class Mutators {
 		ArithmeticOperator.NAME,
 		UnaryOperator.NAME,
 		UpdateOperator.NAME,
+		AssignmentOperator.NAME,
 		BlockStatement.NAME
 	];
 
 	#if macro
 	/** The mutators that take `a op b`, tried in order: the first that gives a mutant wins. **/
-	public static final binary:Array<BinaryRule> = [EqualityOperator.binary, LogicalOperator.binary, ArithmeticOperator.binary];
+	public static final binary:Array<BinaryRule> = [EqualityOperator.binary, LogicalOperator.binary, ArithmeticOperator.binary, AssignmentOperator.binary];
 
 	/** The mutators that take `op a` or `a op`, tried in order: the first that gives a mutant wins. **/
 	public static final unary:Array<UnaryRule> = [UnaryOperator.unary, UpdateOperator.unary];
@@ -58,6 +59,15 @@ class Mutators {
 
 	public static function binop(op:Binop, a:Expr, b:Expr):Position->Expr {
 		return p -> {expr: EBinop(op, a, b), pos: p};
+	}
+
+	/** Whether `e` is a string literal, in any parentheses. **/
+	public static function isString(e:Expr):Bool {
+		return switch e.expr {
+			case EParenthesis(inner): isString(inner);
+			case EConst(CString(_, _)): true;
+			default: false;
+		}
 	}
 
 	public static function unop(op:Unop, postfix:Bool, x:Expr):Position->Expr {
