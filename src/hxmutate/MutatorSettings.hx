@@ -17,7 +17,9 @@ typedef MutatorSettingsData = {
 	/** Keys of the mutants to leave out (they don't type-check). **/
 	exclude:Array<String>,
 	/** Mutators left out of the build, by name (`mutator.excludedMutations`); none when absent. **/
-	?excludedMutators:Array<String>
+	?excludedMutators:Array<String>,
+	/** Mutators that are off unless asked for, asked for (`mutator.includedMutations`); none when absent. **/
+	?includedMutators:Array<String>
 }
 
 class MutatorSettings {

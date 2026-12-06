@@ -1,1 +1,1 @@
-{"hxml": "test.hxml", "timeoutMS": 2000}
+{"hxml": "test.hxml", "timeoutMS": 2000, "mutator": {"includedMutations": ["ArithmeticOperator"]}}

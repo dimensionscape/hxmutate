@@ -66,9 +66,16 @@ class Build {
 			if (check.ok)
 				break;
 			var entries = Manifest.read(plan.manifestPath);
+			var errors = CompilerErrors.parse(check.output);
 			var before = exclude.length;
-			for (e in CompilerErrors.parse(check.output))
-				answer(e, entries);
+			// The narrow answers first: an error a mutant left can bring others after it (a variable's type
+			// changes), and those may go once the mutant is out. Whole functions and files go only when the
+			// narrow answers had nothing to leave out.
+			for (e in errors)
+				narrow(e, entries);
+			if (exclude.length == before)
+				for (e in errors)
+					wide(e, entries);
 			if (exclude.length == before)
 				giveUp(check.output);
 		}
@@ -84,7 +91,8 @@ class Build {
 			mutate: mutate,
 			manifest: plan.manifestPath,
 			exclude: exclude,
-			excludedMutators: cfg.excludedMutators
+			excludedMutators: cfg.excludedMutators,
+			includedMutators: cfg.includedMutators
 		});
 		Manifest.delete(plan.manifestPath);
 		var r = Exec.run(plan.typeCheck.program, plan.typeCheck.args);
@@ -99,15 +107,34 @@ class Build {
 		throw new Failure('a mutant breaks the test build and the compiler doesn\'t say which:\n$output');
 	}
 
-	/** Leaves out what one error points to: rungs 1 to 3. **/
-	function answer(e:CompilerError, entries:Null<Array<ManifestEntry>>):Void {
+	/**
+		The narrow rungs: an error at a mutant leaves out that mutant, and one on a line a mutant's code
+		spans (an operand it kept) leaves out the mutants of the smallest such place.
+	**/
+	function narrow(e:CompilerError, entries:Null<Array<ManifestEntry>>):Void {
 		if (e.key != null) {
 			leaveOut([e.key], e.message);
 			return;
 		}
+		if (entries == null || e.at == null)
+			return;
+		var f = project(e.at.file);
+		var around = [for (m in live(entries)) if (m.file == f && m.location.start.line <= e.at.line && e.at.line <= m.location.end.line) m];
+		if (around.length == 0)
+			return;
+		var least = Lambda.fold(around, (m, best) -> Std.int(Math.min(best, m.location.end.line - m.location.start.line)), 1 << 30);
+		leaveOut([for (m in around) if (m.location.end.line - m.location.start.line == least) m.key], reason(e.message, f, e.at.line));
+	}
+
+	function live(entries:Array<ManifestEntry>):Array<ManifestEntry> {
+		return [for (m in entries) if (!m.excluded && !left.exists(m.key)) m];
+	}
+
+	/** The wide rungs, when no narrow one applied: the function the error is in, else the first file with mutants it names. **/
+	function wide(e:CompilerError, entries:Null<Array<ManifestEntry>>):Void {
 		if (entries == null)
 			return;
-		var live = [for (m in entries) if (!m.excluded && !left.exists(m.key)) m];
+		var live = live(entries);
 		if (e.at != null) {
 			var f = project(e.at.file);
 			var inFunction = [for (m in live) if (m.file == f && contains(m, e.at.line)) m.key];

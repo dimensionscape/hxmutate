@@ -38,7 +38,7 @@ class Mutator {
 	static var globs:Array<EReg>;
 	static var manifestPath:String;
 	static var fileCache:Map<String, String>;
-	/** The mutators the build uses: `Mutators.all` less the ones `mutator.excludedMutations` names. **/
+	/** The mutators the build uses: `Mutators.all` less the ones `mutator.excludedMutations` names, and less those off unless asked for that `mutator.includedMutations` doesn't name. **/
 	static var enabled:Array<String>;
 
 	public static function apply():Void {
@@ -51,7 +51,12 @@ class Mutator {
 		manifestPath = s.manifest;
 		Guard.start(s.exclude);
 		var off = s.excludedMutators == null ? [] : s.excludedMutators;
-		enabled = [for (n in Mutators.all) if (off.indexOf(n) < 0) n];
+		var asked = s.includedMutators == null ? [] : s.includedMutators;
+		enabled = [
+			for (n in Mutators.all)
+				if (off.indexOf(n) < 0 && (Mutators.offUnlessAsked.indexOf(n) < 0 || asked.indexOf(n) >= 0))
+					n
+		];
 		fileCache = new Map();
 		Compiler.addGlobalMetadata("", "@:build(hxmutate.Mutator.build())", true, true, false);
 		Context.onAfterTyping(types -> Guard.finish(manifestPath, compiledFiles(types)));

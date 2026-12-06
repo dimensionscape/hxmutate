@@ -94,6 +94,13 @@ class TestConfig extends utest.Test {
 		Assert.same(["UnaryOperator", "BlockStatement"], Config.parse('{"hxml": "t.hxml", "mutator": {"excludedMutations": ["UnaryOperator", "BlockStatement"]}}').excludedMutators);
 	}
 
+	function testIncludedMutations() {
+		Assert.same([], Config.parse('{"hxml": "t.hxml"}').includedMutators);
+		Assert.same(["ArithmeticOperator"], Config.parse('{"hxml": "t.hxml", "mutator": {"includedMutations": ["ArithmeticOperator"]}}').includedMutators);
+		Assert.raises(() -> Config.parse('{"hxml": "t.hxml", "mutator": {"includedMutations": ["Nope"]}}'), hxmutate.Failure);
+		Assert.raises(() -> Config.parse('{"hxml": "t.hxml", "mutator": {"includedMutations": ["ArithmeticOperator"], "excludedMutations": ["ArithmeticOperator"]}}'), hxmutate.Failure);
+	}
+
 	function testExcludedMutationsErrors() {
 		var names = "EqualityOperator, LogicalOperator, ConditionalExpression, BooleanLiteral, ArithmeticOperator, UnaryOperator, UpdateOperator, AssignmentOperator, BlockStatement";
 		Assert.equals('hxmutate.json: field "mutator.excludedMutations" names "StringLiteral", which isn\'t a mutator: they are $names', fails('{"hxml": "t.hxml", "mutator": {"excludedMutations": ["StringLiteral"]}}'));

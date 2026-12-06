@@ -24,6 +24,8 @@ typedef Settings = {
 	ignore:Array<IgnoreEntry>,
 	// The mutators left out of the run: names from `Mutators.all`
 	excludedMutators:Array<String>,
+	// The mutators that are off unless asked for (`Mutators.offUnlessAsked`), asked for
+	includedMutators:Array<String>,
 
 	// Coverage: what the baseline records ("off", "all" or "perTest")
 	coverageAnalysis:String,
@@ -234,23 +236,19 @@ class Config {
 		}
 
 		var excludedMutators:Array<String> = [];
+		var includedMutators:Array<String> = [];
 		if (Reflect.hasField(data, "mutator")) {
 			var m:Dynamic = Reflect.field(data, "mutator");
 			if (!isObject(m))
 				throw new Failure('$FILE: field "mutator" must be an object');
 			for (f in Reflect.fields(m))
-				if (f != "excludedMutations")
+				if (f != "excludedMutations" && f != "includedMutations")
 					throw new Failure('$FILE: unknown field "mutator.$f"');
-			if (Reflect.hasField(m, "excludedMutations")) {
-				var x:Dynamic = Reflect.field(m, "excludedMutations");
-				if (!(x is Array))
-					throw new Failure('$FILE: field "mutator.excludedMutations" must be a list of mutator names');
-				for (e in (x : Array<Dynamic>)) {
-					if (!(e is String) || Mutators.all.indexOf(e) < 0)
-						throw new Failure('$FILE: field "mutator.excludedMutations" names "$e", which isn\'t a mutator: they are ${Mutators.all.join(", ")}');
-					excludedMutators.push(e);
-				}
-			}
+			excludedMutators = mutatorNames(m, "excludedMutations");
+			includedMutators = mutatorNames(m, "includedMutations");
+			for (n in includedMutators)
+				if (excludedMutators.indexOf(n) >= 0)
+					throw new Failure('$FILE: "$n" is in both mutator.includedMutations and mutator.excludedMutations');
 		}
 
 		// --- result
@@ -284,6 +282,7 @@ class Config {
 			mutate: mutate,
 			ignore: ignore,
 			excludedMutators: excludedMutators,
+			includedMutators: includedMutators,
 			// coverage
 			coverageAnalysis: coverageAnalysis,
 			// timing
@@ -336,6 +335,22 @@ class Config {
 			project = p;
 		}
 		return {target: target, args: args, project: project};
+	}
+
+	/** `mutator.FIELD`: a list of mutator names, each one of `Mutators.all`; none when absent. **/
+	static function mutatorNames(m:Dynamic, field:String):Array<String> {
+		var names:Array<String> = [];
+		if (!Reflect.hasField(m, field))
+			return names;
+		var x:Dynamic = Reflect.field(m, field);
+		if (!(x is Array))
+			throw new Failure('$FILE: field "mutator.$field" must be a list of mutator names');
+		for (e in (x : Array<Dynamic>)) {
+			if (!(e is String) || Mutators.all.indexOf(e) < 0)
+				throw new Failure('$FILE: field "mutator.$field" names "$e", which isn\'t a mutator: they are ${Mutators.all.join(", ")}');
+			names.push(e);
+		}
+		return names;
 	}
 
 	static function number(data:Dynamic, field:String, def:Float, min:Float, max:Null<Float>, ?name:String):Float {

@@ -21,7 +21,7 @@ class TestRuns extends FixtureTest {
 	function testPerTestRunGivesTheStatusesOfEveryTest() {
 		var v = Variant.make("selection/classes", "runs-classes", {});
 		Assert.equals(0, run(v));
-		Assert.same(["src/Calc.hx Killed", "src/Calc.hx Killed", "src/Calc.hx Killed", "src/Table.hx CompileError", "src/Table.hx Killed", "src/Table.hx Killed", "src/Table.hx Killed", "src/Words.hx Killed", "src/Words.hx Killed", "src/Words.hx Survived"], statuses(v));
+		Assert.same(["src/Calc.hx Killed", "src/Calc.hx Killed", "src/Calc.hx Killed", "src/Table.hx Killed", "src/Table.hx Killed", "src/Table.hx Killed", "src/Words.hx Killed", "src/Words.hx Killed", "src/Words.hx Survived"], statuses(v));
 	}
 
 	function testMutantsReachedOnlyOutsideTestsAreCountedBeforeTheyRun() {

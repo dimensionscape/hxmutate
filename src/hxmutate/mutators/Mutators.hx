@@ -39,6 +39,12 @@ class Mutators {
 		BlockStatement.NAME
 	];
 
+	/**
+		The mutators that are off unless `mutator.includedMutations` asks for them (`mutators.md`, "Choosing
+		mutators"). ArithmeticOperator: a `+` joining strings looks like one adding numbers, and its mutants don't compile.
+	**/
+	public static final offUnlessAsked:Array<String> = [ArithmeticOperator.NAME];
+
 	#if macro
 	/** The mutators that take `a op b`, tried in order: the first that gives a mutant wins. **/
 	public static final binary:Array<BinaryRule> = [EqualityOperator.binary, LogicalOperator.binary, ArithmeticOperator.binary, AssignmentOperator.binary];

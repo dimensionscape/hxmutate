@@ -13,8 +13,8 @@ class TestPlaces extends FixtureTest {
 	function testBasic() {
 		Assert.equals(0, run("places/basic"));
 		Assert.same([
-			"hxmutate: 15 mutants, 11 killed, 1 timeout, 3 survived, 0 no coverage, 0 compile errors",
-			"mutation score: 80.0% (80.0% of covered)",
+			"hxmutate: 14 mutants, 10 killed, 1 timeout, 3 survived, 0 no coverage, 0 compile errors",
+			"mutation score: 78.6% (78.6% of covered)",
 			"report: reports/mutation.html"
 		], out.slice(out.length - 3));
 
@@ -36,7 +36,6 @@ class TestPlaces extends FixtureTest {
 			"EqualityOperator:x >= 0:Timeout",
 			"EqualityOperator:x <= 0:Killed",
 			"ConditionalExpression:false:Killed",
-			"ArithmeticOperator:x * 2:Killed",
 			"LogicalOperator:a || b:Killed",
 			"BooleanLiteral:(s.length == 0):Killed",
 			"EqualityOperator:s.length != 0:Killed",

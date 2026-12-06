@@ -14,6 +14,21 @@ class TestBuild extends FixtureTest {
 		return [for (s in mutantsOf(fixture, file)) s.split(" ")[1]];
 	}
 
+	/**
+		hxmutate.md, Type safety: `name + " " - n` fails at `name + " "`, on the mutant's own line but not
+		at the mutant. Only that place's mutant is left out; the function's other mutants run.
+	**/
+	function testAnErrorOnAMutantsLineLeavesOutThatPlaceOnly() {
+		Assert.equals(0, run("build/place"));
+		var all = mutantsOf("build/place", "src/Note.hx");
+		var onLine3 = [for (m in all) if (StringTools.startsWith(m, "3 ")) m];
+		Assert.equals(1, onLine3.length, all.join(" | "));
+		Assert.equals("CompileError", onLine3[0].split(" ")[1]);
+		for (m in all)
+			if (!StringTools.startsWith(m, "3 "))
+				Assert.notEquals("CompileError", m.split(" ")[1], m);
+	}
+
 	function testCompileErrorsDontStopTheRun() {
 		Assert.equals(0, run("build/compile-errors"));
 		Assert.equals("hxmutate: 3 mutants, 1 killed, 0 timeout, 0 survived, 0 no coverage, 2 compile errors", out[out.length - 3]);
