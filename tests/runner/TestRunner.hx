@@ -17,7 +17,7 @@ class TestRunner extends FixtureTest {
 
 	function testUtestProjectNeedsOnlyTheHxml() {
 		Assert.equals(0, run("runner/utest"));
-		Assert.equals("mutation score: 100.0%", out[out.length - 2]);
+		Assert.equals("mutation score: 100.0% (100.0% of covered)", out[out.length - 2]);
 	}
 
 	function testHxmlRunsFromDir() {

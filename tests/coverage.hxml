@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main coverage.Main
+-neko bin/coverage.n
+--cmd neko bin/coverage.n

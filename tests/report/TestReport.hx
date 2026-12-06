@@ -14,6 +14,28 @@ class TestReport extends utest.Test {
 		], Report.summary(c, "reports/mutation.html"));
 	}
 
+	/** The example of `coverage.md`, "NoCoverage". **/
+	function testSummaryWithCoverage() {
+		var c = {total: 3219, killed: 1204, timeout: 3, survived: 453, compileErrors: 2, noCoverage: 1557};
+		Assert.same([
+			"hxmutate: 3219 mutants, 1204 killed, 3 timeout, 453 survived, 1557 no coverage, 2 compile errors",
+			"mutation score: 37.5% (72.7% of covered)",
+			"report: reports/mutation.html"
+		], Report.summary(c, "reports/mutation.html", true));
+		Assert.equals("37.5%", Report.formatScore(Report.score(c)));
+		Assert.equals("72.7%", Report.formatScore(Report.scoreOfCovered(c)));
+	}
+
+	function testNoCoverageCountsAsNotDetected() {
+		var r = {id: "a", file: "A.hx", mutatorName: "M", replacement: "x", location: {start: {line: 1, column: 1}, end: {line: 1, column: 2}}};
+		var results = [for (s in ["Killed", "NoCoverage", "NoCoverage", "Survived", "CompileError"]) {id: r.id, file: r.file, mutatorName: r.mutatorName, replacement: r.replacement, location: r.location, status: s}];
+		var c = Report.counts(results);
+		Assert.equals(2, c.noCoverage);
+		Assert.equals("25.0%", Report.formatScore(Report.score(c)));
+		Assert.equals("50.0%", Report.formatScore(Report.scoreOfCovered(c)));
+		Assert.equals("n/a", Report.formatScore(Report.scoreOfCovered({total: 2, killed: 0, timeout: 0, survived: 0, compileErrors: 0, noCoverage: 2})));
+	}
+
 	function testScoreLeavesOutCompileErrors() {
 		Assert.equals("100.0%", Report.formatScore(Report.score({total: 3, killed: 1, timeout: 0, survived: 0, compileErrors: 2})));
 		Assert.equals("0.0%", Report.formatScore(Report.score({total: 1, killed: 0, timeout: 0, survived: 1, compileErrors: 0})));

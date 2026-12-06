@@ -42,6 +42,7 @@ class Runner {
 			Sys.setCwd(cwd);
 			leaveNothing(projectDir);
 			Sys.putEnv(Env.ACTIVE, "");
+			Sys.putEnv(Env.COVERAGE, "");
 			printError("hxmutate: error: " + f.message);
 			return 2;
 		}
@@ -81,9 +82,11 @@ class Runner {
 			if (outside > 0)
 				print('hxmutate: $outside files match mutate but are not in the test build');
 		}
-		var baselineSeconds = Baseline.run(plan, cfg.dryRunTimeoutMinutes);
-		print(Mutants.announce(Mutants.toRun(built), baselineSeconds));
-		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print);
+		var coverage = cfg.coverageAnalysis == "off" ? null : plan.workDir + "/coverage.txt";
+		var baselineSeconds = Baseline.run(plan, cfg.dryRunTimeoutMinutes, coverage);
+		var reached = coverage == null ? null : reachedBy(coverage, built.mutants);
+		print(Mutants.announce(Mutants.toRun(built, reached), baselineSeconds));
+		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print, reached);
 
 		var sources = new Map<String, String>();
 		for (r in results)
@@ -96,7 +99,7 @@ class Runner {
 		removeDir(plan.workDir);
 
 		var counts = Report.counts(results);
-		for (line in Report.summary(counts, plan.reportDirName + "/mutation.html"))
+		for (line in Report.summary(counts, plan.reportDirName + "/mutation.html", coverage != null))
 			print(line);
 
 		var score = Report.score(counts);
@@ -105,6 +108,14 @@ class Runner {
 			return 1;
 		}
 		return 0;
+	}
+
+	/** The ids of the mutants the baseline reached, from the coverage file it wrote. **/
+	static function reachedBy(coverage:String, mutants:Array<ManifestEntry>):Map<String, Bool> {
+		var data = CoverageFile.read(coverage);
+		if (data == null)
+			throw new Failure('the baseline recorded no coverage: the tests ran no code of the mutated build (coverageAnalysis "off" runs every mutant anyway)');
+		return Reach.reached(mutants, data);
 	}
 
 	/**

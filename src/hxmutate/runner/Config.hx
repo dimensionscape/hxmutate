@@ -20,6 +20,9 @@ typedef Settings = {
 	// What to mutate
 	mutate:Array<String>,
 
+	// Coverage: what the baseline records ("off", "all" or "perTest")
+	coverageAnalysis:String,
+
 	// How long a run may take
 	timeoutMS:Float,
 	timeoutFactor:Float,
@@ -41,6 +44,8 @@ class Config {
 		"run",
 		// mutate
 		"mutate",
+		// coverage
+		"coverageAnalysis",
 		// timing
 		"timeoutMS",
 		"timeoutFactor",
@@ -110,6 +115,15 @@ class Config {
 			mutate = m;
 		}
 
+		// --- coverage
+		var coverageAnalysis = "perTest";
+		if (Reflect.hasField(data, "coverageAnalysis")) {
+			var c:Dynamic = Reflect.field(data, "coverageAnalysis");
+			if (c != "off" && c != "all" && c != "perTest")
+				throw new Failure('$FILE: field "coverageAnalysis" must be "off", "all" or "perTest"');
+			coverageAnalysis = c;
+		}
+
 		// --- timing
 		var timeoutMS = number(data, "timeoutMS", 5000, 0, null);
 		var timeoutFactor = number(data, "timeoutFactor", 1.5, 0, null);
@@ -147,6 +161,8 @@ class Config {
 			run: run,
 			// mutate
 			mutate: mutate,
+			// coverage
+			coverageAnalysis: coverageAnalysis,
 			// timing
 			timeoutMS: timeoutMS,
 			timeoutFactor: timeoutFactor,

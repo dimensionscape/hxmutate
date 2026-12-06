@@ -8,6 +8,9 @@ class Env {
 	/** The mutant to switch on: its id in the report (12 hex digits). Unset or empty: none. Set by the runner. **/
 	public static inline var ACTIVE = "HXMUTATE_ACTIVE";
 
+	/** A file the runtime appends what the tests reach to (`Coverage`). Set by the runner for the baseline only; unset or empty: nothing is recorded. **/
+	public static inline var COVERAGE = "HXMUTATE_COVERAGE";
+
 	/** The build resource the mutator embeds: the table that maps `ACTIVE`'s id to an index (`ID=INDEX,ID=INDEX`). **/
 	public static inline var IDS_RESOURCE = "hxmutate_ids";
 }

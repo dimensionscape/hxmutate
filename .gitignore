@@ -6,3 +6,4 @@ fixtures/**/out/
 dist/
 .hxmutate/
 fixtures/**/.hxmutate/
+fixtures/coverage/copies/

@@ -25,6 +25,15 @@ class TestConfig extends utest.Test {
 		Assert.equals("reports", s.reportDir);
 	}
 
+	function testCoverageAnalysis() {
+		Assert.equals("perTest", Config.parse('{"hxml": "t.hxml"}').coverageAnalysis);
+		for (v in ["off", "all", "perTest"])
+			Assert.equals(v, Config.parse('{"hxml": "t.hxml", "coverageAnalysis": "$v"}').coverageAnalysis);
+		var message = 'hxmutate.json: field "coverageAnalysis" must be "off", "all" or "perTest"';
+		Assert.equals(message, fails('{"hxml": "t.hxml", "coverageAnalysis": "some"}'));
+		Assert.equals(message, fails('{"hxml": "t.hxml", "coverageAnalysis": true}'));
+	}
+
 	function testDir() {
 		Assert.equals(".", Config.parse('{"hxml": "t.hxml"}').dir);
 		Assert.equals("test", Config.parse('{"hxml": "t.hxml", "dir": "test/"}').dir);

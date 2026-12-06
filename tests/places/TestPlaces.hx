@@ -13,8 +13,8 @@ class TestPlaces extends FixtureTest {
 	function testBasic() {
 		Assert.equals(0, run("places/basic"));
 		Assert.same([
-			"hxmutate: 14 mutants, 10 killed, 1 timeout, 3 survived, 0 compile errors",
-			"mutation score: 78.6%",
+			"hxmutate: 14 mutants, 10 killed, 1 timeout, 3 survived, 0 no coverage, 0 compile errors",
+			"mutation score: 78.6% (78.6% of covered)",
 			"report: reports/mutation.html"
 		], out.slice(out.length - 3));
 
@@ -90,7 +90,7 @@ class TestPlaces extends FixtureTest {
 		// An empty `default:` has a null expression; mutating past it used to crash.
 		Assert.equals(0, run("places/empty-default"));
 		Assert.equals(0, err.length);
-		Assert.equals("mutation score: 100.0%", out[out.length - 2]);
+		Assert.equals("mutation score: 100.0% (100.0% of covered)", out[out.length - 2]);
 	}
 
 	// Thread 9eecd10d09bb: code a macro copies or writes is mutated once per copy.
@@ -168,7 +168,7 @@ class TestPlaces extends FixtureTest {
 
 	function testAChainStillMeansWhatItMeans() {
 		Assert.equals(0, run("places/chain"));
-		Assert.same(["hxmutate: 39 mutants, 39 killed, 0 timeout, 0 survived, 0 compile errors"], out.filter(s -> s.indexOf(" mutants, ") > 0));
+		Assert.same(["hxmutate: 39 mutants, 39 killed, 0 timeout, 0 survived, 0 no coverage, 0 compile errors"], out.filter(s -> s.indexOf(" mutants, ") > 0));
 	}
 
 	/** The check build over a fixture, as the runner does it, in `fixtures/NAME/out`, with a minute to finish. **/

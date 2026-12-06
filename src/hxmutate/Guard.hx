@@ -193,6 +193,7 @@ class Guard {
 				table.push(id + "=" + e.index);
 			mutants.push({
 				id: id,
+				index: e.index,
 				key: e.key,
 				file: e.file,
 				mutatorName: e.mutatorName,

@@ -23,7 +23,9 @@ typedef Counts = {
 	killed:Int,
 	timeout:Int,
 	survived:Int,
-	compileErrors:Int
+	compileErrors:Int,
+	/** Not run: no test reached them. **/
+	?noCoverage:Int
 }
 
 /** The report, in the mutation-testing-report-schema format (version 2), and the summary. **/
@@ -32,13 +34,14 @@ class Report {
 	public static inline var ELEMENTS_URL = "https://www.unpkg.com/mutation-testing-elements@3.9.0/dist/mutation-test-elements.js";
 
 	public static function counts(results:Array<MutantResult>):Counts {
-		var c = {total: results.length, killed: 0, timeout: 0, survived: 0, compileErrors: 0};
+		var c:Counts = {total: results.length, killed: 0, timeout: 0, survived: 0, compileErrors: 0, noCoverage: 0};
 		for (r in results)
 			switch r.status {
 				case "Killed": c.killed++;
 				case "Timeout": c.timeout++;
 				case "Survived": c.survived++;
 				case "CompileError": c.compileErrors++;
+				case "NoCoverage": c.noCoverage++;
 				default:
 			}
 		return c;
@@ -50,6 +53,16 @@ class Report {
 		return valid == 0 ? null : (c.killed + c.timeout) * 100 / valid;
 	}
 
+	/** Killed and Timeout out of the mutants that were reached: all but CompileError and NoCoverage; null with none. **/
+	public static function scoreOfCovered(c:Counts):Null<Float> {
+		var reached = c.total - c.compileErrors - noCoverage(c);
+		return reached == 0 ? null : (c.killed + c.timeout) * 100 / reached;
+	}
+
+	static inline function noCoverage(c:Counts):Int {
+		return c.noCoverage == null ? 0 : c.noCoverage;
+	}
+
 	public static function formatScore(s:Null<Float>):String {
 		if (s == null)
 			return "n/a";
@@ -57,12 +70,15 @@ class Report {
 		return '${Std.int(tenths / 10)}.${tenths % 10}%';
 	}
 
-	public static function summary(c:Counts, htmlPath:String):Array<String> {
+	/** With `covered` (coverage analysis on) the summary also gives the count of mutants no test reached and the score of those that were. **/
+	public static function summary(c:Counts, htmlPath:String, covered = false):Array<String> {
 		inline function n(count:Int, one:String, many:String)
 			return '$count ${count == 1 ? one : many}';
+		var none = covered ? ', ${noCoverage(c)} no coverage' : "";
+		var ofCovered = covered ? ' (${formatScore(scoreOfCovered(c))} of covered)' : "";
 		return [
-			'hxmutate: ${n(c.total, "mutant", "mutants")}, ${c.killed} killed, ${c.timeout} timeout, ${c.survived} survived, ${n(c.compileErrors, "compile error", "compile errors")}',
-			'mutation score: ${formatScore(score(c))}',
+			'hxmutate: ${n(c.total, "mutant", "mutants")}, ${c.killed} killed, ${c.timeout} timeout, ${c.survived} survived$none, ${n(c.compileErrors, "compile error", "compile errors")}',
+			'mutation score: ${formatScore(score(c))}$ofCovered',
 			'report: $htmlPath'
 		];
 	}

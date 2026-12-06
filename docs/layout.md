@@ -17,6 +17,7 @@ src/hxmutate/
     EqualityOperator.hx LogicalOperator.hx ConditionalExpression.hx BooleanLiteral.hx
   rt/                     compiled into the user's tests (read "The runtime" in formats.md)
     Active.hx             the switch: `Active.is(n)`
+    Coverage.hx           records which mutants the tests reach: `testStart`, `testEnd`, `mark`
     Env.hx                the names the runner and the runtime agree on
   runner/                 runs in Neko (`run.n`): one run, step by step
     Runner.hx             puts the steps in order; the exit status; the report files
@@ -26,7 +27,9 @@ src/hxmutate/
     Hxml.hx               reads the hxml: the target, the --cmd lines, the copy that builds once
     Build.hx              builds with every mutant; leaves out those that don't type-check
     CompilerErrors.hx     finds mutants in the compiler's errors
-    Baseline.hx           the run with no mutant; its time
+    Baseline.hx           the run with no mutant; its time; records coverage
+    CoverageFile.hx       reads the coverage file
+    Reach.hx              which mutants the baseline reached, through the manifest
     Mutants.hx            one test run per mutant: outcome, timeout, progress lines
     Exec.hx               starts a process, with a timeout
     Report.hx             the JSON and HTML report, the summary, the score
@@ -72,6 +75,7 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `runner` | `haxe tests/runner.hxml` | `Run.hx`, `Runner.hx`, `Plan.hx`, `Cli.hx`, `Mutants.hx`, `fixtures/runner/` | 8 s |
 | `places` | `haxe tests/places.hxml` | `Mutator.hx`, `Guard.hx`, `Manifest.hx`, `MutatorSettings.hx`, `fixtures/places/` | 19 s |
 | `mutators` | `haxe tests/mutators.hxml` | `mutators/`, `fixtures/mutators/` | 19 s |
+| `coverage` | `haxe tests/coverage.hxml` | `rt/Coverage.hx`, `CoverageFile.hx`, `Reach.hx`, `Baseline.hx`, `fixtures/coverage/` | 33 s |
 | `pack` | `haxe tools/pack.hxml dist/check.zip` | `tools/`, `src/`, `run.hxml`, the package files | 1 s |
 | `tests` | `haxe test.hxml` | everything | 35 s |
 

@@ -1,6 +1,8 @@
 package hxmutate.runner;
 
 import hxmutate.Failure;
+import hxmutate.rt.Env;
+import sys.FileSystem;
 import hxmutate.runner.Plan.PlanData;
 
 using StringTools;
@@ -11,9 +13,16 @@ using StringTools;
 	`dryRunTimeoutMinutes` (in `hxmutate.json`).
 **/
 class Baseline {
-	/** The seconds the baseline took. **/
-	public static function run(plan:PlanData, dryRunTimeoutMinutes:Float):Float {
+	/**
+		The seconds the baseline took. With `coverage`, the run records what the tests reach into
+		that file (see `rt/Coverage.hx`); it is the only run that does.
+	**/
+	public static function run(plan:PlanData, dryRunTimeoutMinutes:Float, ?coverage:String):Float {
+		if (coverage != null && FileSystem.exists(coverage))
+			FileSystem.deleteFile(coverage);
+		Sys.putEnv(Env.COVERAGE, coverage == null ? "" : coverage);
 		var baseline = Plan.runTests(plan, dryRunTimeoutMinutes * 60);
+		Sys.putEnv(Env.COVERAGE, "");
 		if (baseline.timedOut) {
 			var unit = dryRunTimeoutMinutes == 1 ? "minute" : "minutes";
 			throw new Failure('the tests ran for more than ${dryRunTimeoutMinutes} $unit with no mutant active (dryRunTimeoutMinutes)');

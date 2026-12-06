@@ -17,10 +17,13 @@ class Active {
 	public static function is(index:Int):Bool {
 		if (current == null)
 			current = load();
+		if (Coverage.recording)
+			Coverage.mark(index);
 		return index == current;
 	}
 
 	static function load():Int {
+		Coverage.init();
 		#if sys
 		var value = Sys.getEnv(Env.ACTIVE);
 		if (value == null || value == "")

@@ -8,10 +8,10 @@ The parts of hxmutate meet in files, environment variables and one compiler flag
 | runner → mutator | the settings file | built: `MutatorSettings.hx` |
 | mutator → runner | the manifest | built: `Manifest.hx` |
 | mutator → runtime | the id table, a build resource | built: `rt/Env.hx`, `Guard.hx`, `rt/Active.hx` |
-| runner → runtime | environment variables | `HXMUTATE_ACTIVE` built (`rt/Env.hx`); the rest planned |
+| runner → runtime | environment variables | `HXMUTATE_ACTIVE` and `HXMUTATE_COVERAGE` built (`rt/Env.hx`); the rest planned |
 | compiler → runner | errors that name a mutant | built: `runner/CompilerErrors.hx` |
 | runner → user | the report | built: `runner/Report.hx` |
-| runtime → runner | the coverage file | planned (0.3.0, F1/F2) |
+| runtime → runner | the coverage file | built: `rt/Coverage.hx`, `runner/CoverageFile.hx` (the test adapter that calls it is F2's) |
 | runner → runner | saved results | planned (0.5.0) |
 
 ## hxmutate.json (built)
@@ -38,10 +38,11 @@ The working folder is `.hxmutate/` in the project folder (`hxmutate.md`, "Workin
 Written by `Guard.finish` when typing ends (`Context.onAfterTyping`); read by `Build.hx` through `Manifest.read` and `Manifest.readData`. One entry per mutant, in the order they are run and reported (file path, then position), and the files the build compiled. Typed as `Manifest.ManifestData`:
 
 ```json
-{"mutants": [{"id": "b35f972822f6", "key": "src/Calc.hx|47|56|EqualityOperator|0", "file": "src/Calc.hx", "mutatorName": "EqualityOperator", "replacement": "age > 18", "location": {"start": {"line": 5, "column": 10}, "end": {"line": 5, "column": 19}}, "excluded": false, "function": {"name": "Calc.isAdult", "first": 4, "last": 6}}],
+{"mutants": [{"id": "b35f972822f6", "index": 0, "key": "src/Calc.hx|47|56|EqualityOperator|0", "file": "src/Calc.hx", "mutatorName": "EqualityOperator", "replacement": "age > 18", "location": {"start": {"line": 5, "column": 10}, "end": {"line": 5, "column": 19}}, "excluded": false, "function": {"name": "Calc.isAdult", "first": 4, "last": 6}}],
  "files": [{"file": "src/Calc.hx", "hash": "3dffaa991b6f6f9a33871d3faaf133fe5fb1fdf4"}]}
 ```
 
+- `index`: the mutant's number in the build, the `n` of its guard `Active.is(n)`, from 0; -1 for a mutant that was left out. The coverage file marks indices, and the manifest turns them into ids.
 - `id`: the mutant's name in the report and in `HXMUTATE_ACTIVE`: 12 hex digits, the start of the SHA-1 of six values made from the source (`hxmutate.md`, "Ids"; `Guard.finish`). Every module treats an id as an opaque string.
 - `key`: `FILE|START|END|MUTATOR|N`, START and END byte offsets, N the variant's place among the mutants at that expression. It names a place, so a place that the build compiles many times has one key (and one mutant). It is what compiler errors and `exclude` name; `CompilerErrors` finds it in the compiler's output.
 - `location`: line and column of the original code, both from 1, the end exclusive.
@@ -77,7 +78,7 @@ Every replacement is given a position in the file `hxmutate-mutant[KEY]` (`Guard
 | Variable | Set by | Read by | State |
 | --- | --- | --- | --- |
 | `HXMUTATE_ACTIVE` | runner, before each test run | `rt/Active.hx` | built. A mutant's id; unset or empty: none |
-| `HXMUTATE_COVERAGE` | runner | the runtime | planned (0.3.0): a file the runtime appends one line per test to |
+| `HXMUTATE_COVERAGE` | runner, for the baseline only | `rt/Coverage.hx` | built. A file the runtime appends to; unset or empty: nothing is recorded |
 | `HXMUTATE_TESTS` | runner | the test-framework adapter | planned (0.3.0): a file naming the tests to run |
 | `HXMUTATE_WORKER` | runner | the tests | planned (0.5.0): the worker's number from 1 |
 
@@ -104,10 +105,20 @@ Rung 2 asks the mutants for their function: **an entry may have `"function": {"n
 
 `reports/mutation.json` in the mutation-testing-report-schema format, version 2, and `reports/mutation.html` showing it. Built by `runner/Report.hx` from `MutantResult`s (`id`, `file`, `mutatorName`, `replacement`, `location`, `status`, optionally `statusReason` and `duration`). The summary lines and the score are in the same module. `duration` (milliseconds) is the run that decided the status: for a mutant stopped at the limit, the second run at three times the limit (thread 60fec781e6c4).
 
-## Saved results and coverage (planned)
+## Saved results and coverage
 
 - **Results (0.5.0):** one JSON line per finished mutant, appended to a file in `.hxmutate/` and flushed: the `MutantResult` plus whatever the continue rules need. A stopped run and an incremental run read the same file.
-- **Coverage (0.3.0):** with `HXMUTATE_COVERAGE=FILE`, the runtime appends one line per test: the test's name and the build indices marked while it ran; marks made outside any test go to a line of their own. The runner turns indices into ids with the manifest.
+- **Coverage (0.3.0, built):** with `HXMUTATE_COVERAGE=FILE`, the runtime appends to FILE and flushes after each line. A test framework's adapter calls `hxmutate.rt.Coverage.testStart(NAME)` and `testEnd()` around each test method (`NAME` is the test's name, such as `math.Vector2Test.testAdd`); `Active.is(n)` marks `n` while the file is open. The file is lines of tab-separated fields, marks being build indices separated by spaces:
+
+  ```
+  outside	14
+  test	math.Vector2Test.testAdd	0.0123	3 9 14
+  ```
+
+  - `test NAME SECONDS MARKS`: written by `testEnd`: the indices marked since `testStart`, each once, and the seconds between the two calls (from `Sys.time()`). A test still running when the next starts is ended by it. A tab or line break in a name becomes a space.
+  - `outside INDEX`: written the first time an index is marked while no test runs (a static initialiser, `setupClass`, between two tests), so that marks after the last test are not lost.
+  - `runner/CoverageFile.read(path)` gives `{outside:Array<Int>, tests:Array<{name, seconds, marks:Array<Int>}>}`: indices sorted, each once, tests in the order they ended (a name that ends twice has two entries), and null when there is no file. A last line with no line break (a crash) is left out. `runner/Reach.reached(mutants, data)` turns the indices into the ids of the reached mutants through the manifest's `index`.
+  - The runner sets the variable for the baseline only. A baseline with no file is an error: the tests didn't run the mutated build.
 
 ## The runtime
 

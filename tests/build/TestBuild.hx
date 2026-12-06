@@ -16,8 +16,8 @@ class TestBuild extends FixtureTest {
 
 	function testCompileErrorsDontStopTheRun() {
 		Assert.equals(0, run("build/compile-errors"));
-		Assert.equals("hxmutate: 3 mutants, 1 killed, 0 timeout, 0 survived, 2 compile errors", out[out.length - 3]);
-		Assert.equals("mutation score: 100.0%", out[out.length - 2]);
+		Assert.equals("hxmutate: 3 mutants, 1 killed, 0 timeout, 0 survived, 0 no coverage, 2 compile errors", out[out.length - 3]);
+		Assert.equals("mutation score: 100.0% (100.0% of covered)", out[out.length - 2]);
 		var mutants:Array<Dynamic> = Reflect.field(report("build/compile-errors").files, "src/Dist.hx").mutants;
 		Assert.same(["CompileError", "CompileError", "Killed"], [for (m in mutants) m.status]);
 		Assert.equals("Cannot compare Meters and Meters", mutants[0].statusReason);
@@ -26,7 +26,7 @@ class TestBuild extends FixtureTest {
 	/** Thread b74d46a823fb: the hxml asks for `-D message.reporting=pretty`; the result is the same. **/
 	function testPrettyErrorsAreTheSame() {
 		Assert.equals(0, run("build/pretty"));
-		Assert.equals("hxmutate: 3 mutants, 1 killed, 0 timeout, 0 survived, 2 compile errors", out[out.length - 3]);
+		Assert.equals("hxmutate: 3 mutants, 1 killed, 0 timeout, 0 survived, 0 no coverage, 2 compile errors", out[out.length - 3]);
 		var mutants:Array<Dynamic> = Reflect.field(report("build/pretty").files, "src/Dist.hx").mutants;
 		Assert.same(["CompileError", "CompileError", "Killed"], [for (m in mutants) m.status]);
 		Assert.equals("Cannot compare Meters and Meters", mutants[0].statusReason);

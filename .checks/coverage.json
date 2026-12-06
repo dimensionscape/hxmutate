@@ -1,0 +1,1 @@
+{"run": ["haxe", "tests/coverage.hxml"], "inputs": ["src/hxmutate/rt/Coverage.hx", "src/hxmutate/rt/Active.hx", "src/hxmutate/rt/Env.hx", "src/hxmutate/runner/CoverageFile.hx", "src/hxmutate/runner/Reach.hx", "src/hxmutate/runner/Baseline.hx", "tests/coverage/**", "tests/coverage.hxml", "fixtures/coverage/**"]}

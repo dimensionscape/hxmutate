@@ -8,7 +8,7 @@ import hxmutate.runner.Report.MutantResult;
 
 /**
 	Runs the tests once for each mutant, in the manifest's order, and gives each an outcome:
-	`CompileError` for one that was left out, else `Killed`, `Survived` or `Timeout`. A run stopped at the
+	`CompileError` for one that was left out, `NoCoverage` for one `reached` doesn't name (not run), else `Killed`, `Survived` or `Timeout`. A run stopped at the
 	limit is run once more at three times the limit: `Timeout` only if that is stopped too. Prints a line as
 	each finishes. A mutant that was left out has no place in the run; the others are counted from 1.
 **/
@@ -18,13 +18,18 @@ class Mutants {
 		return baselineSeconds * cfg.timeoutFactor + cfg.timeoutMS / 1000;
 	}
 
-	/** The runs that will be made: the mutants that weren't left out. **/
-	public static function toRun(built:Built):Int {
+	/** The runs that will be made: the mutants that weren't left out and, with `reached` (ids), were reached. **/
+	public static function toRun(built:Built, ?reached:Map<String, Bool>):Int {
 		var n = 0;
 		for (m in built.mutants)
-			if (!m.excluded)
+			if (!m.excluded && isReached(m.id, reached))
 				n++;
 		return n;
+	}
+
+	/** No coverage analysis (`reached` is null): every mutant counts as reached. **/
+	static function isReached(id:String, reached:Null<Map<String, Bool>>):Bool {
+		return reached == null || reached.exists(id);
 	}
 
 	/** `hxmutate: 3219 mutants to run, about 4 h 50 min` **/
@@ -34,9 +39,9 @@ class Mutants {
 		return 'hxmutate: $runs mutant' + (runs == 1 ? "" : "s") + ' to run, about $about';
 	}
 
-	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void):Array<MutantResult> {
+	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>):Array<MutantResult> {
 		var results:Array<MutantResult> = [];
-		var n = toRun(built);
+		var n = toRun(built, reached);
 		var done = 0;
 		for (m in built.mutants) {
 			var r:MutantResult = {
@@ -52,6 +57,8 @@ class Mutants {
 				var reason = built.reasons.get(m.key);
 				if (reason != null)
 					r.statusReason = reason;
+			} else if (!isReached(m.id, reached)) {
+				r.status = "NoCoverage";
 			} else {
 				Sys.putEnv(Env.ACTIVE, m.id);
 				var run = Plan.runTests(plan, timeout);
@@ -64,7 +71,7 @@ class Mutants {
 				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
 			}
 			results.push(r);
-			print((m.excluded ? "" : '[$done/$n] ') + '${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');
+			print((m.excluded || r.status == "NoCoverage" ? "" : '[$done/$n] ') + '${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');
 		}
 		Sys.putEnv(Env.ACTIVE, "");
 		return results;
