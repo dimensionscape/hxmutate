@@ -29,7 +29,8 @@ typedef Settings = {
 	timeoutFactor:Float,
 	dryRunTimeoutMinutes:Float,
 
-	// Which tests a mutant runs (F2)
+	// Which tests take part (F3), and which a mutant runs (F2)
+	tests:Array<String>,
 	testSelection:String,
 	ignoreStatic:Bool,
 
@@ -63,6 +64,7 @@ class Config {
 		"timeoutFactor",
 		"dryRunTimeoutMinutes",
 		// test selection
+		"tests",
 		"testSelection",
 		"ignoreStatic",
 		// result
@@ -171,6 +173,16 @@ class Config {
 			throw new Failure('$FILE: field "dryRunTimeoutMinutes" must be more than 0');
 
 		// --- test selection
+		var tests:Array<String> = [];
+		if (Reflect.hasField(data, "tests")) {
+			var ts:Dynamic = Reflect.field(data, "tests");
+			if (!(ts is Array) || (ts : Array<Dynamic>).length == 0)
+				throw new Failure('$FILE: field "tests" must be a list of test name patterns');
+			for (p in (ts : Array<Dynamic>))
+				if (!(p is String) || p == "" || p == "!")
+					throw new Failure('$FILE: field "tests" must be a list of test name patterns');
+			tests = ts;
+		}
 		var testSelection = "class";
 		if (Reflect.hasField(data, "testSelection")) {
 			var t:Dynamic = Reflect.field(data, "testSelection");
@@ -222,6 +234,7 @@ class Config {
 			timeoutFactor: timeoutFactor,
 			dryRunTimeoutMinutes: dryRunTimeoutMinutes,
 			// test selection
+			tests: tests,
 			testSelection: testSelection,
 			ignoreStatic: ignoreStatic,
 			// result

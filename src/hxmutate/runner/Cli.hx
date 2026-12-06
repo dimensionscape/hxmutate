@@ -7,6 +7,8 @@ using StringTools;
 
 	- `--mutate PATTERN`, any number of times: for this run, these patterns replace `mutate` of the
 	  configuration (`null` when there is none);
+	- `--tests PATTERN`, any number of times: for this run, these patterns replace `tests` of the
+	  configuration (`null` when there is none);
 	- `--list`: print the mutants and stop, with no test run (see `Runner.run`);
 	- `--only ID`, any number of times: test only these mutants and print their statuses (see `Only`).
 
@@ -17,6 +19,7 @@ typedef Options = {
 	?mutate:Array<String>,
 	?list:Bool,
 	?only:Array<String>,
+	?tests:Array<String>,
 	?error:String
 }
 
@@ -38,6 +41,16 @@ class Cli {
 				if (o.mutate == null)
 					o.mutate = [];
 				o.mutate.push(pattern);
+				i++;
+			} else if (a == "--tests") {
+				var pattern = i + 1 < args.length ? args[i + 1] : "";
+				if (pattern == "" || pattern.startsWith("--")) {
+					o.error = "--tests needs a pattern, such as math.*";
+					return o;
+				}
+				if (o.tests == null)
+					o.tests = [];
+				o.tests.push(pattern);
 				i++;
 			} else if (a == "--only") {
 				var id = i + 1 < args.length ? args[i + 1] : "";

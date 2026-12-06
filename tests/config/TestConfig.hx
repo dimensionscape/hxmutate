@@ -57,6 +57,13 @@ class TestConfig extends utest.Test {
 		Assert.equals("out/r", s.reportDir);
 	}
 
+	function testTests() {
+		Assert.same([], Config.parse('{"hxml": "t.hxml"}').tests);
+		Assert.same(["math.*", "!math.Matrix4Test.*"], Config.parse('{"hxml": "t.hxml", "tests": ["math.*", "!math.Matrix4Test.*"]}').tests);
+		Assert.equals('hxmutate.json: field "tests" must be a list of test name patterns', fails('{"hxml": "t.hxml", "tests": "math.*"}'));
+		Assert.equals('hxmutate.json: field "tests" must be a list of test name patterns', fails('{"hxml": "t.hxml", "tests": [""]}'));
+	}
+
 	function testTestSelection() {
 		var d = Config.parse('{"hxml": "t.hxml"}');
 		Assert.equals("class", d.testSelection);

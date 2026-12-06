@@ -5,6 +5,7 @@ import hxmutate.Glob;
 import hxmutate.Manifest;
 import hxmutate.Manifest.ManifestEntry;
 import hxmutate.Paths;
+import hxmutate.UtestHook;
 import hxmutate.rt.Env;
 import hxmutate.runner.Cli.Options;
 import hxmutate.runner.Config.Settings;
@@ -57,6 +58,8 @@ class Runner {
 		var cfg = Config.load(dir);
 		if (options != null && options.mutate != null)
 			cfg.mutate = options.mutate;
+		if (options != null && options.tests != null)
+			cfg.tests = options.tests;
 
 		var plan = Plan.make(dir, cfg, libDir);
 		Sys.setCwd(plan.runDir);
@@ -88,7 +91,9 @@ class Runner {
 				print('hxmutate: $outside files match mutate but are not in the test build');
 		}
 		var coverage = cfg.coverageAnalysis == "off" ? null : plan.workDir + "/coverage.txt";
-		Selection.beforeBaseline(plan);
+		if (cfg.tests.length > 0 && !FileSystem.exists(plan.workDir + "/" + UtestHook.FRAMEWORK))
+			throw new Failure('tests (or --tests) needs a test framework hxmutate knows, and the build has none');
+		Selection.beforeBaseline(plan, cfg.tests);
 		var baselineSeconds = Baseline.run(plan, cfg.dryRunTimeoutMinutes, coverage);
 		var depends = Selection.afterBaseline(plan);
 		var reached = coverage == null ? null : reachedBy(coverage, built.mutants);

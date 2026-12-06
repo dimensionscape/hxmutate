@@ -27,6 +27,11 @@ class TestCli extends FixtureTest {
 		Assert.isNull(o.error);
 	}
 
+	function testParseTests() {
+		Assert.same(["math.*", "!math.A.*"], Cli.parse(["--tests", "math.*", "--tests", "!math.A.*"]).tests);
+		Assert.equals("--tests needs a pattern, such as math.*", Cli.parse(["--tests"]).error);
+	}
+
 	function testParseNothing() {
 		var o = Cli.parse([]);
 		Assert.isFalse(o.list);

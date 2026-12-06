@@ -2,6 +2,7 @@ package hxmutate.runner;
 
 import hxmutate.UtestHook;
 import hxmutate.rt.Env;
+import hxmutate.rt.TestPick;
 import hxmutate.runner.Build.Built;
 import hxmutate.runner.Config.Settings;
 import hxmutate.runner.CoverageFile.CoverageData;
@@ -71,6 +72,7 @@ class Selection {
 		var observed = observe(built, data, depends, baselineSeconds);
 		var ids = [for (m in built.mutants) if (!m.excluded) m.id];
 		var choices = choose(observed, ids, cfg.testSelection == "method", cfg.ignoreStatic);
+		restrict(choices, observed, cfg.tests);
 		var outside = outsideOnly(choices);
 		if (outside > 0)
 			print(outsideLine(outside, cfg.ignoreStatic));
@@ -218,10 +220,32 @@ class Selection {
 		return plan.workDir + "/results.txt";
 
 	/** Before the baseline: the runtime writes what it learns about the tests (`Env.RESULTS`). **/
-	public static function beforeBaseline(plan:PlanData):Void {
+	public static function beforeBaseline(plan:PlanData, ?tests:Array<String>):Void {
 		removeFile(resultsFile(plan));
+		filter = tests == null ? [] : tests;
 		Sys.putEnv(Env.TESTS, "");
 		Sys.putEnv(Env.RESULTS, resultsFile(plan));
+		useFilter(plan);
+	}
+
+	/** The `tests` patterns of this run: only these tests take part, in every run. **/
+	static var filter:Array<String> = [];
+
+	/** `Env.TESTS` is the `tests` patterns' file, or empty (every test) when there are none. **/
+	static function useFilter(plan:PlanData):Void {
+		if (filter.length == 0)
+			return Sys.putEnv(Env.TESTS, "");
+		File.saveContent(testsFile(plan), filter.join("\n") + "\n");
+		Sys.putEnv(Env.TESTS, testsFile(plan));
+	}
+
+	/** Each choice's tests, as the names of the observed tests that `tests` also picks: the baseline ran only those. **/
+	static function restrict(choices:Map<String, Choice>, reach:Observed, tests:Array<String>):Void {
+		if (tests.length == 0)
+			return;
+		for (c in choices)
+			if (!c.all)
+				c.patterns = [for (t in reach.tests) if (TestPick.selects(c.patterns, t.name) && TestPick.selects(tests, t.name)) t.name];
 	}
 
 	/** The classes' dependencies the baseline's run wrote, and no more. **/
@@ -233,6 +257,7 @@ class Selection {
 				depends.set(f[1], f.slice(2));
 		}
 		Sys.putEnv(Env.RESULTS, "");
+		Sys.putEnv(Env.TESTS, "");
 		return depends;
 	}
 
@@ -285,7 +310,7 @@ class Selection {
 		removeFile(resultsFile(plan));
 		if (choice == null) {
 			// Every test still writes its result: the test that killed a mutant is named (`killedBy`).
-			Sys.putEnv(Env.TESTS, "");
+			useFilter(plan);
 			Sys.putEnv(Env.RESULTS, resultsFile(plan));
 		} else {
 			File.saveContent(testsFile(plan), choice.patterns.join("\n") + "\n");
@@ -293,7 +318,7 @@ class Selection {
 			Sys.putEnv(Env.RESULTS, resultsFile(plan));
 		}
 		var run = Plan.runTests(plan, limit);
-		Sys.putEnv(Env.TESTS, "");
+		useFilter(plan);
 		Sys.putEnv(Env.RESULTS, "");
 		return run;
 	}
