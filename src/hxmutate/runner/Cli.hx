@@ -7,7 +7,8 @@ using StringTools;
 
 	- `--mutate PATTERN`, any number of times: for this run, these patterns replace `mutate` of the
 	  configuration (`null` when there is none);
-	- `--list`: print the mutants and stop, with no test run (see `Runner.run`).
+	- `--list`: print the mutants and stop, with no test run (see `Runner.run`);
+	- `--only ID`, any number of times: test only these mutants and print their statuses (see `Only`).
 
 	`error` says what is wrong with the command line (an option hxmutate doesn't know, a missing
 	pattern, a stray word); `Runner.run` stops with it as its message and exit status 2.
@@ -15,6 +16,7 @@ using StringTools;
 typedef Options = {
 	?mutate:Array<String>,
 	?list:Bool,
+	?only:Array<String>,
 	?error:String
 }
 
@@ -36,6 +38,16 @@ class Cli {
 				if (o.mutate == null)
 					o.mutate = [];
 				o.mutate.push(pattern);
+				i++;
+			} else if (a == "--only") {
+				var id = i + 1 < args.length ? args[i + 1] : "";
+				if (id == "" || id.startsWith("--")) {
+					o.error = "--only needs a mutant id, such as 6f1d09c2a4be";
+					return o;
+				}
+				if (o.only == null)
+					o.only = [];
+				o.only.push(id);
 				i++;
 			} else {
 				o.error = a.startsWith("-") ? 'unknown option $a' : 'unexpected argument $a';

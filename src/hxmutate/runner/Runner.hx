@@ -76,6 +76,7 @@ class Runner {
 			removeDir(plan.workDir);
 			return 0;
 		}
+		var only = options == null || options.only == null ? null : Only.select(built, options.only);
 		var compiled = Manifest.readData(plan.manifestPath);
 		if (compiled != null && compiled.files != null) {
 			var outside = Manifest.notInBuild(dir, cfg.mutate, compiled.files);
@@ -85,6 +86,11 @@ class Runner {
 		var coverage = cfg.coverageAnalysis == "off" ? null : plan.workDir + "/coverage.txt";
 		var baselineSeconds = Baseline.run(plan, cfg.dryRunTimeoutMinutes, coverage);
 		var reached = coverage == null ? null : reachedBy(coverage, built.mutants);
+		if (only != null) {
+			var named = Mutants.run(plan, only, Mutants.timeout(baselineSeconds, cfg), print, reached);
+			removeDir(plan.workDir);
+			return Only.status(named);
+		}
 		print(Mutants.announce(Mutants.toRun(built, reached), baselineSeconds));
 		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print, reached);
 
