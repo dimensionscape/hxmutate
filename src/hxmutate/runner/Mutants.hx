@@ -28,6 +28,16 @@ class Mutants {
 		return n;
 	}
 
+	/** The runs that will be made: `toRun`, less the mutants that `ignore` or `ignoreStatic` leave out. **/
+	public static function runs(built:Built, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>):Int {
+		var n = 0;
+		for (m in built.mutants)
+			if (!m.excluded && isReached(m.id, reached) && !(ignores != null && ignores.exists(m.id))
+				&& !(selected != null && selected.choices.exists(m.id) && selected.choices.get(m.id).ignored))
+				n++;
+		return n;
+	}
+
 	/** No coverage analysis (`reached` is null): every mutant counts as reached. **/
 	static function isReached(id:String, reached:Null<Map<String, Bool>>):Bool {
 		return reached == null || reached.exists(id);
@@ -40,9 +50,9 @@ class Mutants {
 		return 'hxmutate: $runs mutant' + (runs == 1 ? "" : "s") + ' to run, about $about';
 	}
 
-	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected):Array<MutantResult> {
+	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>):Array<MutantResult> {
 		var results:Array<MutantResult> = [];
-		var n = toRun(built, reached) - Selection.ignoredCount(selected, built);
+		var n = runs(built, reached, selected, ignores);
 		var done = 0;
 		for (m in built.mutants) {
 			var r:MutantResult = {
@@ -58,6 +68,9 @@ class Mutants {
 				var reason = built.reasons.get(m.key);
 				if (reason != null)
 					r.statusReason = reason;
+			} else if (ignores != null && ignores.exists(m.id)) {
+				r.status = "Ignored";
+				r.statusReason = ignores.get(m.id);
 			} else if (!isReached(m.id, reached)) {
 				r.status = "NoCoverage";
 			} else if (selected != null && selected.choices.exists(m.id) && selected.choices.get(m.id).ignored) {

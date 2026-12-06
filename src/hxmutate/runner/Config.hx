@@ -19,6 +19,7 @@ typedef Settings = {
 	run:Null<Array<String>>,
 	// What to mutate
 	mutate:Array<String>,
+	ignore:Array<IgnoreEntry>,
 
 	// Coverage: what the baseline records ("off", "all" or "perTest")
 	coverageAnalysis:String,
@@ -37,6 +38,12 @@ typedef Settings = {
 	reportDir:String
 }
 
+/** One entry of `ignore`: a mutant that is not run, and why (`reading.md`, "Mutants no test can kill"). **/
+typedef IgnoreEntry = {
+	id:String,
+	reason:String
+}
+
 /** Reads `hxmutate.json`. Every problem is a Failure naming the file and the field. **/
 class Config {
 	public static inline var FILE = "hxmutate.json";
@@ -48,6 +55,7 @@ class Config {
 		"run",
 		// mutate
 		"mutate",
+		"ignore",
 		// coverage
 		"coverageAnalysis",
 		// timing
@@ -122,6 +130,28 @@ class Config {
 			mutate = m;
 		}
 
+		// --- ignore: mutants that are not run; each needs an id and a reason
+		var ignore:Array<IgnoreEntry> = [];
+		if (Reflect.hasField(data, "ignore")) {
+			var list:Dynamic = Reflect.field(data, "ignore");
+			if (!(list is Array))
+				throw new Failure('$FILE: field "ignore" must be a list of {"id", "reason"} objects');
+			for (e in (list : Array<Dynamic>)) {
+				if (!isObject(e) || !Reflect.hasField(e, "id") || !Reflect.hasField(e, "reason"))
+					throw new Failure('$FILE: field "ignore" must be a list of {"id", "reason"} objects');
+				for (f in Reflect.fields(e))
+					if (f != "id" && f != "reason")
+						throw new Failure('$FILE: unknown field "ignore.$f"');
+				var id:Dynamic = Reflect.field(e, "id");
+				var reason:Dynamic = Reflect.field(e, "reason");
+				if (!(id is String) || id == "")
+					throw new Failure('$FILE: field "ignore" needs an "id": the id of a mutant');
+				if (!(reason is String) || StringTools.trim(reason) == "")
+					throw new Failure('$FILE: field "ignore" needs a "reason" that isn\'t empty (mutant $id)');
+				ignore.push({id: id, reason: reason});
+			}
+		}
+
 		// --- coverage
 		var coverageAnalysis = "perTest";
 		if (Reflect.hasField(data, "coverageAnalysis")) {
@@ -184,6 +214,7 @@ class Config {
 			run: run,
 			// mutate
 			mutate: mutate,
+			ignore: ignore,
 			// coverage
 			coverageAnalysis: coverageAnalysis,
 			// timing

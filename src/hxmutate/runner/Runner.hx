@@ -78,6 +78,8 @@ class Runner {
 			removeDir(plan.workDir);
 			return 0;
 		}
+		var ignores = Ignore.reasons(cfg);
+		var unnamed = Ignore.unnamed(cfg, built);
 		var only = options == null || options.only == null ? null : Only.select(built, options.only);
 		var compiled = Manifest.readData(plan.manifestPath);
 		if (compiled != null && compiled.files != null) {
@@ -92,12 +94,12 @@ class Runner {
 		var reached = coverage == null ? null : reachedBy(coverage, built.mutants);
 		var selected = coverage == null ? null : Selection.prepare(plan, cfg, built, CoverageFile.read(coverage), baselineSeconds, depends, print);
 		if (only != null) {
-			var named = Mutants.run(plan, only, Mutants.timeout(baselineSeconds, cfg), print, reached, selected);
+			var named = Mutants.run(plan, only, Mutants.timeout(baselineSeconds, cfg), print, reached, selected, ignores);
 			removeDir(plan.workDir);
 			return Only.status(named);
 		}
-		print(Mutants.announce(Mutants.toRun(built, reached) - Selection.ignoredCount(selected, built), baselineSeconds));
-		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print, reached, selected);
+		print(Mutants.announce(Mutants.runs(built, reached, selected, ignores), baselineSeconds));
+		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print, reached, selected, ignores);
 
 		var sources = new Map<String, String>();
 		for (r in results)
@@ -113,6 +115,9 @@ class Runner {
 		var counts = Report.counts(results);
 		for (line in Report.summary(counts, plan.reportDirName + "/mutation.html", coverage != null))
 			print(line);
+
+		if (unnamed > 0)
+			print(Ignore.unnamedLine(unnamed));
 
 		var score = Report.score(counts);
 		if (cfg.breakAt != null && score != null && score < cfg.breakAt) {

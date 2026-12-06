@@ -1,1 +1,1 @@
-{"run": ["haxe", "tests/reading.hxml"], "inputs": ["src/hxmutate/runner/Survivors.hx", "src/hxmutate/runner/Only.hx","tests/reading/**", "tests/reading.hxml", "fixtures/reading/**"]}
+{"run": ["haxe", "tests/reading.hxml"], "inputs": ["src/hxmutate/runner/Survivors.hx", "src/hxmutate/runner/Only.hx", "src/hxmutate/runner/Ignore.hx", "tests/reading/**", "tests/reading.hxml", "fixtures/reading/**"]}
