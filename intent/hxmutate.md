@@ -200,6 +200,7 @@ A mutant that does not type-check must never stop the other mutants from running
 hxmutate builds with every mutant and reads the compiler's errors (decided in thread 97e1c76c3fec). Each mutant's code carries a position that names it, so:
 
 - an error at a mutant leaves out that mutant;
+- an error on a line that a mutant's code spans (an operand it kept, say) leaves out the mutants of the smallest such place; if the error is still there on the next try, the rules below take it;
 - an error anywhere else leaves out every mutant of the function the error is in;
 - an error in no function that has mutants leaves out every mutant of the first file with mutants that the error's lines name (a macro that fails on a mutated argument says where it was called from).
 
@@ -220,6 +221,8 @@ public static function len(s:Null<String>):Int {
 ```
 
 Its three mutants (`s == null`, `true`, `false`) each stop `s.length` from compiling, and Haxe reports that at `s.length`, not at a mutant. All three are `CompileError` with `Null safety: Cannot access "length" of a nullable value. (at src/Name.hx:5)`, and the mutants in every other function run.
+
+Example: `f.writeString(self + " " + pid);`, with ArithmeticOperator asked for, has the mutant `self + " " - pid`. Haxe reports `String should be Int` at `self + " "`, on that mutant's line and not at the mutant. That mutant alone is `CompileError`, and the other mutants of the function run.
 
 ## Baseline
 

@@ -18,6 +18,8 @@ A `+` with a string literal on either side joins strings, and is left alone.
 
 Example: `"id-" + n` gives no mutant. `label + n`, where `label` is a `String` variable, gives `label - n`, which is a `CompileError`.
 
+ArithmeticOperator is off unless asked for (see Choosing mutators). Before types are known, a `+` that joins two strings looks like one that adds numbers, and on real code its mutants on strings don't compile: on crossbyte they were most of its mutants that failed.
+
 ## UnaryOperator
 
 `-a` becomes `a`, and `~a` becomes `a`. A negative number written as a literal (`-1`) is left alone.
@@ -80,10 +82,14 @@ A string that isn't empty becomes `""`, and `""` becomes `"hxmutate"`. A string 
 
 Example: `return "ready";` gives one mutant, `return "";`.
 
-Undecided: whether StringLiteral is on unless excluded, or off unless asked for. In Lime it would mutate the name in each of the `CFFI.load("lime", "lime_…", …)` calls that bind native functions, hundreds of mutants that every test kills at start-up. The owner decides. Thread dacdab4459a0.
+StringLiteral is off unless asked for (see Choosing mutators; the owner, thread dacdab4459a0). In Lime it would mutate the name in each of the `CFFI.load("lime", "lime_…", …)` calls that bind native functions, hundreds of mutants that every test kills at start-up.
 
 ## Choosing mutators
 
 `mutator.excludedMutations` in `hxmutate.json` lists mutators to leave out of a run, by name. A name that isn't a mutator is an error (see Exit status in `hxmutate.md`), and the message names it and lists the mutators.
 
 Example: `{"hxml": "test.hxml", "mutator": {"excludedMutations": ["StringLiteral", "BlockStatement"]}}` runs every mutator but those two.
+
+ArithmeticOperator and StringLiteral are off unless asked for. `mutator.includedMutations` lists the ones to add to a run, by name. A name that isn't a mutator is an error, as for `excludedMutations`, and so is a name in both lists.
+
+Example: `{"hxml": "test.hxml", "mutator": {"includedMutations": ["ArithmeticOperator"]}}` runs the mutators that are on, and ArithmeticOperator.
