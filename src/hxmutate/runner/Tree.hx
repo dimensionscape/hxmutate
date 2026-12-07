@@ -30,7 +30,12 @@ class Tree {
 			case "tree":
 				quiet("taskkill", ["/PID", "" + pid, "/T", "/F"]);
 			case "group":
-				quiet("sh", ["-c", 'kill -KILL -- -$pid 2>/dev/null; kill -KILL $pid 2>/dev/null']);
+				// The processes under it are listed first: once their parents die, they can't be found by parent id.
+				// dash, Ubuntu's sh, has no `--` in its `kill`, so the group is `-PID`, and /bin/kill is tried too.
+				// A child that started a group of its own is caught by the list.
+				var under = below(pid);
+				var them = under.length == 0 ? "" : '; kill -KILL ${under.join(" ")} 2>/dev/null';
+				quiet("sh", ["-c", 'kill -KILL -$pid 2>/dev/null; /bin/kill -KILL -- -$pid 2>/dev/null; kill -KILL $pid 2>/dev/null$them']);
 			default:
 				var all = below(pid);
 				all.reverse();
