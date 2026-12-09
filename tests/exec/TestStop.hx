@@ -120,6 +120,32 @@ class TestStop extends FixtureTest {
 		process, the watchdog, does the rest.
 	**/
 	function testCtrlCStopsTheRun() {
+		var running = [0];
+		try {
+			ctrlC(running);
+		} catch (e:Dynamic) {
+			leave(running[0]);
+			throw e;
+		}
+		leave(running[0]);
+	}
+
+	/**
+		Stops hxmutate and what it started if they are still there, so a test that failed leaves
+		nothing running: a run that kept its pipes open would hang the suite.
+	**/
+	static function leave(pid:Int):Void {
+		var mode = Sys.systemName() == "Windows" ? "tree" : "walk";
+		if (pid > 0 && Tree.alive(pid))
+			Tree.kill(pid, mode);
+		for (p in pidLines("fixtures/exec/ctrlc/out/pids.txt")) {
+			var n = Std.parseInt(p[p.length - 1]);
+			if (n != null && Tree.alive(n))
+				Tree.kill(n, mode);
+		}
+	}
+
+	function ctrlC(running:Array<Int>) {
 		var pids = "fixtures/exec/ctrlc/out/pids.txt";
 		var out = FileSystem.fullPath("bin") + "/ctrlc-out.txt";
 		remove(pids);
@@ -138,11 +164,13 @@ class TestStop extends FixtureTest {
 			var ps = new Process("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tests/exec/start.ps1", runN, project, out, Sys.getCwd()]);
 			ps.exitCode();
 			started = Std.parseInt(File.getContent(out + ".pid").trim());
+			running[0] = started;
 		} else {
 			Sys.putEnv("HAXELIB_RUN", "1");
 			process = new Process("neko", [runN, project]);
 			Sys.putEnv("HAXELIB_RUN", "");
 			started = process.getPid();
+			running[0] = started;
 			sys.thread.Thread.create(() -> {
 				try collected.add(process.stdout.readAll().toString()) catch (_:Dynamic) {}
 				finished.release();
