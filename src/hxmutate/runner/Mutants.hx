@@ -55,7 +55,7 @@ class Mutants {
 		are in the manifest's order whatever the number of workers: a line is printed once every
 		mutant before it has its result.
 	**/
-	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>, workers = 1):Array<MutantResult> {
+	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>, workers = 1, ?saved:Saved):Array<MutantResult> {
 		var n = runs(built, reached, selected, ignores);
 		var total = built.mutants.length;
 		var results:Array<MutantResult> = [];
@@ -83,6 +83,8 @@ class Mutants {
 			} else if (selected != null && selected.choices.exists(m.id) && selected.choices.get(m.id).ignored) {
 				r.status = "Ignored";
 				r.statusReason = "reached only outside tests (ignoreStatic)";
+			} else if (saved != null && saved.has(m.id)) {
+				saved.apply(r);
 			} else {
 				jobs.push(i);
 			}
@@ -123,6 +125,8 @@ class Mutants {
 				if (r.status == "Killed" && selected != null)
 					TestFiles.killed(r, Selection.ran(plan, worker), run.code);
 				lock.acquire();
+				if (saved != null)
+					saved.add(r);
 				finished[i] = true;
 				have++;
 				Watchdog.progress(have, total);

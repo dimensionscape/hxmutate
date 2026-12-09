@@ -91,7 +91,7 @@ class Runner {
 		if (options != null && options.list) {
 			for (line in listLines(dir, built.mutants))
 				print(line);
-			removeDir(plan.workDir);
+			Saved.clean(plan.workDir);
 			return 0;
 		}
 		var ignores = Ignore.reasons(cfg);
@@ -113,11 +113,13 @@ class Runner {
 		var selected = coverage == null ? null : Selection.prepare(plan, cfg, built, CoverageFile.read(coverage), baselineSeconds, depends, print);
 		if (only != null) {
 			var named = Mutants.run(plan, only, Mutants.timeout(baselineSeconds, cfg), print, reached, selected, ignores, workers);
-			removeDir(plan.workDir);
+			Saved.clean(plan.workDir);
 			return Only.status(named);
 		}
-		print(Mutants.announce(Mutants.runs(built, reached, selected, ignores), baselineSeconds, workers));
-		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print, reached, selected, ignores, workers);
+		var runs = Mutants.runs(built, reached, selected, ignores);
+		var saved = Saved.open(plan.workDir, dir, options, compiled == null || compiled.files == null ? [] : compiled.files, built.mutants.length - runs, built.mutants.length, print);
+		print(Mutants.announce(runs - Std.int(Math.min(saved.count, runs)), baselineSeconds, workers));
+		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print, reached, selected, ignores, workers, saved);
 
 		var sources = new Map<String, String>();
 		for (r in results)
@@ -199,9 +201,9 @@ class Runner {
 		return [for (p in text.replace("\r", "").split("\n")) if (p.trim() != "") p.trim()].join(" ");
 	}
 
-	/** Takes the working folder away when a run stops before the end; the report folder is only made once there is a report. **/
+	/** Takes the working folder away when a run stops before the end, but not the saved results (see `Saved`); the report folder is only made once there is a report. **/
 	static function leaveNothing(projectDir:String):Void {
-		try removeDir(Paths.normalize(FileSystem.fullPath(projectDir)) + "/.hxmutate") catch (_:Dynamic) {}
+		try Saved.clean(Paths.normalize(FileSystem.fullPath(projectDir)) + "/.hxmutate") catch (_:Dynamic) {}
 	}
 
 	/** The message of a run with no mutants: how many files `mutate` matches in the project folder. **/

@@ -11,7 +11,8 @@ using StringTools;
 	  configuration (`null` when there is none);
 	- `--list`: print the mutants and stop, with no test run (see `Runner.run`);
 	- `--only ID`, any number of times: test only these mutants and print their statuses (see `Only`);
-	- `--concurrency N`: for this run, test N mutants at once in place of `concurrency` of the configuration.
+	- `--concurrency N`: for this run, test N mutants at once in place of `concurrency` of the configuration;
+	- `--fresh`: start over, whatever a stopped run saved (see `Saved`).
 
 	`error` says what is wrong with the command line (an option hxmutate doesn't know, a missing
 	pattern, a stray word); `Runner.run` stops with it as its message and exit status 2.
@@ -22,6 +23,7 @@ typedef Options = {
 	?only:Array<String>,
 	?tests:Array<String>,
 	?concurrency:Int,
+	?fresh:Bool,
 	?error:String
 }
 
@@ -64,6 +66,8 @@ class Cli {
 					o.only = [];
 				o.only.push(id);
 				i++;
+			} else if (a == "--fresh") {
+				o.fresh = true;
 			} else if (a == "--concurrency") {
 				var n = i + 1 < args.length ? Std.parseInt(args[i + 1]) : null;
 				if (n == null || n < 1 || "" + n != args[i + 1]) {

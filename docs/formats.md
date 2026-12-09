@@ -12,7 +12,7 @@ The parts of hxmutate meet in files, environment variables and one compiler flag
 | compiler → runner | errors that name a mutant | built: `runner/CompilerErrors.hx` |
 | runner → user | the report | built: `runner/Report.hx`; `survivors.txt` beside it: `runner/Survivors.hx` |
 | runtime → runner | the coverage file | built: `rt/Coverage.hx`, `runner/CoverageFile.hx` (the test adapter that calls it is F2's) |
-| runner → runner | saved results | planned (0.5.0) |
+| runner → runner | saved results | built: `runner/Saved.hx` |
 
 ## hxmutate.json (built)
 
@@ -31,7 +31,7 @@ Written by `Build.hx` into the working folder as `settings.json` before each com
 - `manifest`: where the mutator writes the manifest.
 - `exclude`: mutant **keys** (below) to leave out. The runner grows this list between compiler runs; a mutant on it is still listed, with `excluded: true`, and has no guard.
 
-The working folder is `.hxmutate/` in the project folder (`hxmutate.md`, "Working files"); the runner removes it on every exit. Planned: C1 may add what the ladder needs (a function or file to leave out).
+The working folder is `.hxmutate/` in the project folder (`hxmutate.md`, "Working files"); the runner removes it on every exit except a run that is stopped or fails, which keeps the saved results (below). Planned: C1 may add what the ladder needs (a function or file to leave out).
 
 ## The manifest (built)
 
@@ -112,7 +112,17 @@ With `perTest` and tests recorded (`runner/TestFiles.hx`, `coverage.md`, "Tests 
 
 ## Saved results and coverage
 
-- **Results (0.5.0):** one JSON line per finished mutant, appended to a file in `.hxmutate/` and flushed: the `MutantResult` plus whatever the continue rules need. A stopped run and an incremental run read the same file.
+- **Results (0.5.0, built):** `.hxmutate/saved.jsonl` (`runner/Saved.hx`), written as each mutant finishes, so a run that ends any way (Ctrl-C, a closed terminal, a crash, the power) leaves it. It is in the working folder, which a finished run removes whole; a failed run, `--list` and `--only` remove everything else and leave it.
+
+  ```
+  {"saved":1,"version":"0.5.0","config":"SHA-1 of hxmutate.json","options":"{\"mutate\":null,\"tests\":null,\"only\":null}","files":[{"file":"src/Calc.hx","hash":"3dff..."}]}
+  {"id":"b35f972822f6","status":"Killed","duration":812.5,"killedBy":["CalcTest.testAdult"]}
+  ```
+
+  - The first line says what the run was: hxmutate's version, the hash of `hxmutate.json` as it is on disk, the options that choose mutants or tests (`--mutate`, `--tests`, `--only`, as JSON), and the manifest's `files` (every source file the test build compiled, with its hash). `--concurrency` is not in it: the report doesn't depend on it.
+  - Each other line is one mutant that was tested: `id`, `status`, and `statusReason`, `duration`, `killedBy` when it has them. Each line is appended and the file closed, so a write that didn't finish is a last line with no line break, and it is dropped. A mutant with a status that needs no test run (`CompileError`, `NoCoverage`, `Ignored`) has no line: the run works those out again. A later line for the same id replaces an earlier one, so a verdict that is checked again can be saved again.
+  - The next run, once it has built, compares the first line with its own: version, `hxmutate.json`, options, then each file. If all are the same and there are results, it prints `hxmutate: continuing: N of M mutants already have results` (N counts the mutants with a status that needs no test run too, as the stopped line does) and tests only the mutants with no line. Else, or with `--fresh`, it replaces the file with its own first line; when there were results it says `hxmutate: starting over: WHY` (`src/Calc.hx changed since the stopped run`, `hxmutate.json changed ...`, `the options on the command line changed ...`, `hxmutate's version changed ...`, `FILE is in the test build now, and wasn't in the stopped run`, `FILE is not in the test build now, and was in the stopped run`).
+  - Results are saved by id as they finish, in any order; the report is in the manifest's order whatever the order of the lines.
 - **Coverage (0.3.0, built):** with `HXMUTATE_COVERAGE=FILE`, the runtime appends to FILE and flushes after each line. A test framework's adapter calls `hxmutate.rt.Coverage.testStart(NAME)` and `testEnd()` around each test method (`NAME` is the test's name, such as `math.Vector2Test.testAdd`); `Active.is(n)` marks `n` while the file is open. The file is lines of tab-separated fields, marks being build indices separated by spaces:
 
   ```

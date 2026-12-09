@@ -18,6 +18,7 @@ class TestAll {
 			.concat(reading.Cases.all())
 			.concat(selection.Cases.all())
 			.concat(lime.Cases.all())
-			.concat(workers.Cases.all()));
+			.concat(workers.Cases.all())
+			.concat(saved.Cases.all()));
 	}
 }

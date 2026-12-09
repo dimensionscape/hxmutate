@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main saved.Main
+-neko bin/saved.n
+--cmd neko bin/saved.n
