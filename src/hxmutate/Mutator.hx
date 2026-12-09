@@ -69,7 +69,8 @@ class Mutator {
 			var raw = Context.getPosInfos(pos).file;
 			var full = try FileSystem.fullPath(raw) catch (_:Dynamic) null;
 			var rel = full == null || !FileSystem.exists(full) ? null : Paths.relative(root, full);
-			if (rel != null && rel.endsWith(".hx"))
+			// Not hxmutate's own working folder: a build in it makes files of its own, new each time.
+			if (rel != null && rel.endsWith(".hx") && !rel.startsWith(".hxmutate/"))
 				rels.set(rel, true);
 		}
 		for (t in types)
