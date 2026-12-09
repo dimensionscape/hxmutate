@@ -218,11 +218,30 @@ hxmutate reads the hxml you point it at, as it is. You don't need a second copy 
 | `--only ID` | Run just this mutant, with no report. Can be repeated |
 | `--tests PATTERN` | Run only matching tests, instead of `tests`. Can be repeated |
 | `--concurrency N` | Test N mutants at once, instead of `concurrency` |
+| `--fresh` | Ignore the results a stopped run saved, and start over |
 | `--version` | Print the version |
 
 ## Several at once
 
 hxmutate tests as many mutants at once as half your logical processors. Change that with `concurrency`, or `--concurrency 4` for one run. The report comes out the same.
+
+Before the first mutant, the tests run once on every worker at once, and the slowest run sets the time limits. If a test fails only under that load, hxmutate says so and carries on:
+
+```
+hxmutate: 1 test is unreliable under load: system.TimerTest.testDelay
+```
+
+Unless `coverageAnalysis` is `perTest`, it can't tell which test it was, so it halves the workers and tries again:
+
+```
+hxmutate: the tests fail when 16 run at once: using 8 workers
+```
+
+Any `Timeout`, and any mutant killed by an unreliable test, is run again alone at the end, and the new status replaces the old one:
+
+```
+hxmutate: alone: Survived (was Timeout) EqualityOperator src/Calc.hx:3 age > 18
+```
 
 Each test run gets an environment variable, `HXMUTATE_WORKER`, set to its worker's number, from 1 up to `concurrency`. The first run, with no mutant, is worker 1, so a test that needs its own file or port can build the name from it.
 
@@ -232,7 +251,19 @@ A test run that times out is stopped along with everything it started. Ctrl-C do
 hxmutate: stopped: 1234 of 3219 mutants have results. Run again to continue, or with --fresh to start over.
 ```
 
-Continuing isn't there yet: the next run starts over. On Windows the exit status after Ctrl-C is the system's, not 130.
+Each result is saved in `.hxmutate/saved.jsonl` as its mutant finishes, so the next run in that project carries on from there:
+
+```
+hxmutate: continuing: 1234 of 3219 mutants already have results
+```
+
+That only works if nothing changed: hxmutate's version, `hxmutate.json`, `--mutate`, `--tests`, `--only`, and every file the tests compile. If something did, hxmutate says what, and starts over:
+
+```
+hxmutate: starting over: src/Calc.hx changed since the stopped run
+```
+
+`--fresh` starts over whatever is saved. A finished run removes the saved results. On Windows the exit status after Ctrl-C is the system's, not 130.
 
 ## Mutators
 
@@ -286,7 +317,6 @@ Exit codes: `0` when the run finished (and the score met `thresholds.break`, if 
 ## Not there yet
 
 - Targets other than Neko and `--interp` (hxcpp, HashLink, JS), and Lime targets other than `neko`
-- Resuming a stopped run
 - Building from OpenFL `project.xml` files
 - More mutators (strings)
 

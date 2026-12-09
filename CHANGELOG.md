@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.0 - 2026-12-09
+
+hxmutate now carries on a stopped run, and checks results that load could have caused.
+
+### Changes you will see
+
+- With several workers, the tests run on every worker at once before the first mutant. If one fails only under that load, you get a line naming it, or the workers are halved.
+- A `Timeout`, or a mutant killed by a test that fails under load, is run again alone at the end. Its new status replaces the old one, so you may see fewer timeouts.
+
+### Added
+
+- A stopped run is continued by the next run: results are saved in `.hxmutate/saved.jsonl` as each mutant finishes. It carries on only if the version, `hxmutate.json`, `--mutate`, `--tests`, `--only` and the compiled files are the same. Otherwise it says what changed and starts over.
+- `--fresh`: start over, whatever is saved. A finished run removes the saved results.
+
+### Fixed
+
+- hxmutate gives back the caller's folder and environment when it stops on an error.
+- Deleting the working folder is tried again for 2 seconds, since Windows can hold a file for a moment.
+
 ## 0.4.1 - 2026-12-09
 
 ### Fixed

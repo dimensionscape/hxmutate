@@ -6,5 +6,5 @@ package hxmutate;
 	where they differ.
 **/
 class Version {
-	public static inline var VERSION = "0.4.1";
+	public static inline var VERSION = "0.5.0";
 }
