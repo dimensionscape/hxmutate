@@ -17,7 +17,7 @@ hxmutate now carries on a stopped run, and checks results that load could have c
 ### Fixed
 
 - hxmutate gives back the caller's folder and environment when it stops on an error.
-- Deleting the working folder is tried again for 2 seconds, since Windows can hold a file for a moment.
+- A file hxmutate deletes is tried again for 2 seconds, since Windows can hold a file for a moment. Before, a run with several workers could stop with `std@file_delete` and no report.
 
 ## 0.4.1 - 2026-12-09
 
