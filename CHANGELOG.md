@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 - 2026-12-09
+
+### Fixed
+
+- On Linux, a test run stopped at its timeout, or by Ctrl-C, now takes everything it started with it. Before, the processes the tests started kept running.
+
 ## 0.4.0 - 2026-12-06
 
 hxmutate now tests several mutants at once, builds Lime projects, and has more mutators.

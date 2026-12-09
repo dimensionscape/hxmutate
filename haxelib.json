@@ -4,9 +4,9 @@
   "license": "MIT",
   "tags": ["test", "testing", "mutation", "cross"],
   "description": "Mutation testing for Haxe. Finds the code your tests don't actually check.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "classPath": "src",
-  "releasenote": "Tests several mutants at once, builds Lime projects, and adds more mutators.",
+  "releasenote": "Fixes Linux: a test run stopped at its timeout, or by Ctrl-C, now takes everything it started with it.",
   "contributors": ["Dimensionscape"],
   "dependencies": {}
 }
