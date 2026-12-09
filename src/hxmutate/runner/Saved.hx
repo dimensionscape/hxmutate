@@ -100,19 +100,10 @@ class Saved {
 			if (f == FILE)
 				kept = true;
 			else
-				remove(p);
+				hxmutate.Files.deleteAll(p);
 		}
 		if (!kept)
-			FileSystem.deleteDirectory(workDir);
-	}
-
-	static function remove(p:String):Void {
-		if (FileSystem.isDirectory(p)) {
-			for (f in FileSystem.readDirectory(p))
-				remove(p + "/" + f);
-			FileSystem.deleteDirectory(p);
-		} else
-			FileSystem.deleteFile(p);
+			hxmutate.Files.deleteAll(workDir);
 	}
 
 	/** What a run has to be the same as, to be continued. **/

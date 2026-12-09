@@ -1,0 +1,43 @@
+package hxmutate;
+
+import sys.FileSystem;
+
+/**
+	Deletes that wait out a Windows lock: a file a program has just closed can stay locked for a moment
+	(a virus scanner reading it). Each delete is tried for up to 2 s, then fails as a `Failure` that names
+	the path, so the run ends with a message instead of a crash.
+**/
+class Files {
+	/** Deletes the file, if it is there. **/
+	public static function delete(path:String):Void {
+		retry(path, () -> FileSystem.deleteFile(path));
+	}
+
+	/** Deletes the file, or the folder and everything in it, if it is there. **/
+	public static function deleteAll(path:String):Void {
+		if (!FileSystem.exists(path))
+			return;
+		if (!FileSystem.isDirectory(path)) {
+			delete(path);
+			return;
+		}
+		for (f in FileSystem.readDirectory(path))
+			deleteAll(path + "/" + f);
+		retry(path, () -> FileSystem.deleteDirectory(path));
+	}
+
+	static function retry(path:String, remove:() -> Void):Void {
+		for (i in 0...40) {
+			if (!FileSystem.exists(path))
+				return;
+			try {
+				remove();
+				return;
+			} catch (_:Dynamic) {
+				Sys.sleep(0.05);
+			}
+		}
+		if (FileSystem.exists(path))
+			try remove() catch (e:Dynamic) throw new Failure('can\'t remove $path: $e');
+	}
+}

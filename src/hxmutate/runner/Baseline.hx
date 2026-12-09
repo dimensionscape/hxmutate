@@ -18,8 +18,8 @@ class Baseline {
 		that file (see `rt/Coverage.hx`); it is the only run that does.
 	**/
 	public static function run(plan:PlanData, dryRunTimeoutMinutes:Float, ?coverage:String):Float {
-		if (coverage != null && FileSystem.exists(coverage))
-			FileSystem.deleteFile(coverage);
+		if (coverage != null)
+			hxmutate.Files.delete(coverage);
 		Sys.putEnv(Env.COVERAGE, coverage == null ? "" : coverage);
 		// The baseline is on worker 1 (`workers.md`, "Telling workers apart").
 		Sys.putEnv(Env.WORKER, "1");

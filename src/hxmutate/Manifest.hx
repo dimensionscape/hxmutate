@@ -78,8 +78,7 @@ class Manifest {
 	}
 
 	public static function delete(path:String):Void {
-		if (FileSystem.exists(path))
-			FileSystem.deleteFile(path);
+		Files.delete(path);
 	}
 
 	/**

@@ -281,19 +281,7 @@ class Selection {
 	}
 
 	static function removeFile(path:String):Void {
-		// On Windows a file just closed can stay locked for a moment (a virus scanner reading it): try for 2 s.
-		for (i in 0...40) {
-			if (!FileSystem.exists(path))
-				return;
-			try {
-				FileSystem.deleteFile(path);
-				return;
-			} catch (_:Dynamic) {
-				Sys.sleep(0.05);
-			}
-		}
-		if (FileSystem.exists(path))
-			FileSystem.deleteFile(path);
+		hxmutate.Files.delete(path);
 	}
 
 	/**

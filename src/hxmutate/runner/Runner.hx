@@ -227,31 +227,6 @@ class Runner {
 	}
 
 	static function removeDir(path:String):Void {
-		if (!FileSystem.exists(path))
-			return;
-		for (f in FileSystem.readDirectory(path)) {
-			var p = path + "/" + f;
-			if (FileSystem.isDirectory(p))
-				removeDir(p);
-			else
-				retry(p, () -> FileSystem.deleteFile(p));
-		}
-		retry(path, () -> FileSystem.deleteDirectory(path));
-	}
-
-	/**
-		On Windows a file a test program has just closed can stay locked for a moment (a virus scanner
-		reading it), so a delete is tried for up to 2 s before it fails the run.
-	**/
-	static function retry(path:String, delete:() -> Void):Void {
-		for (i in 0...40) {
-			try {
-				delete();
-				return;
-			} catch (_:Dynamic) {
-				Sys.sleep(0.05);
-			}
-		}
-		try delete() catch (e:Dynamic) throw new Failure('can\'t remove $path: $e');
+		hxmutate.Files.deleteAll(path);
 	}
 }
