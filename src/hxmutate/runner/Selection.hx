@@ -198,9 +198,9 @@ class Selection {
 	/**
 		The most seconds a run of `choice` may take: `(time to start + the times of its tests) × timeoutFactor + timeoutMS`.
 		The time to start is what the baseline took besides its tests; a run of every test is the baseline's time
-		(`Mutants.timeout`).
+		(`Mutants.timeout`). With more than one worker `scale` is how much slower the tests are under load (`Load`).
 	**/
-	public static function timeout(choice:Choice, reach:Observed, cfg:Settings):Float {
+	public static function timeout(choice:Choice, reach:Observed, cfg:Settings, scale = 1.0):Float {
 		var start = 0.0;
 		if (!choice.all) {
 			var tests = 0.0;
@@ -208,7 +208,7 @@ class Selection {
 				tests += t.seconds;
 			start = Math.max(0, reach.baselineSeconds - tests);
 		}
-		return (start + choice.seconds) * cfg.timeoutFactor + cfg.timeoutMS / 1000;
+		return (start + choice.seconds) * scale * cfg.timeoutFactor + cfg.timeoutMS / 1000;
 	}
 
 	// --- files: the baseline's have no number; each worker has its own (`worker` from 1)
@@ -298,6 +298,14 @@ class Selection {
 		if (!run.timedOut && ran(plan, worker).length == 0)
 			run = confirmed(plan, id, worker, null, fullLimit);
 		return run;
+	}
+
+	/**
+		One run of every test with no mutant on `worker`, for the load round (`Load`): it stops at no failing
+		test, and writes each test's result to the worker's file.
+	**/
+	public static function unmutated(plan:PlanData, worker:Int, limit:Float):ExecResult {
+		return once(plan, Env.NO_MUTANT, worker, null, limit);
 	}
 
 	static function confirmed(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float):ExecResult {

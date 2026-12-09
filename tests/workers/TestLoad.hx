@@ -1,0 +1,131 @@
+package workers;
+
+import hxmutate.runner.Config;
+import hxmutate.runner.Load;
+import hxmutate.runner.Load.Loaded;
+import hxmutate.runner.Report.MutantResult;
+import hxmutate.runner.Runner;
+import hxmutate.runner.Selection;
+import hxmutate.runner.Selection.Choice;
+import hxmutate.runner.Selection.Observed;
+import sys.FileSystem;
+import utest.Assert;
+
+using StringTools;
+
+/** Tests under load, and verdicts checked alone (`workers.md`). **/
+class TestLoad extends FixtureTest {
+	function testTheUnreliableLine() {
+		Assert.equals("hxmutate: 1 test is unreliable under load: system.TimerTest.testDelay", Load.unreliableLine(["system.TimerTest.testDelay"]));
+		Assert.equals("hxmutate: 2 tests are unreliable under load: A.a, B.b", Load.unreliableLine(["A.a", "B.b"]));
+	}
+
+	function testWhatLoadCouldHaveCaused() {
+		var load:Loaded = {
+			workers: 4,
+			shared: true,
+			seconds: 1,
+			scale: 1,
+			unreliable: ["A.a"],
+			aloneTimeout: 1
+		};
+		function result(status:String, ?by:String):MutantResult {
+			var r:MutantResult = {
+				id: "x",
+				file: "f.hx",
+				mutatorName: "M",
+				replacement: "r",
+				location: {start: {line: 1, column: 1}, end: {line: 1, column: 2}},
+				status: status
+			};
+			if (by != null)
+				r.killedBy = [by];
+			return r;
+		}
+		Assert.isTrue(Load.suspect(load, result("Timeout")));
+		Assert.isTrue(Load.suspect(load, result("Killed", "A.a")));
+		Assert.isFalse(Load.suspect(load, result("Killed", "B.b")));
+		Assert.isFalse(Load.suspect(load, result("Survived")));
+	}
+
+	function testTheLimitOfASelectedRunScalesWithLoad() {
+		var cfg = Config.parse('{"hxml": "test.hxml", "timeoutFactor": 2, "timeoutMS": 1000}');
+		var choice:Choice = {all: true, ignored: false, patterns: [], seconds: 3, reachedBy: []};
+		var observed:Observed = {tests: [], outside: [], depends: new Map(), baselineSeconds: 3};
+		Assert.floatEquals(7, Selection.timeout(choice, observed, cfg));
+		Assert.floatEquals(13, Selection.timeout(choice, observed, cfg, 2));
+	}
+
+	/** A test that fails only when two runs overlap is named, the run goes on with every worker, and its kills are run again alone. **/
+	function testATestThatFailsUnderLoadIsNamedAndItsKillsAreCheckedAlone() {
+		Assert.equals(0, runWith("workers/lock", 1));
+		var alone = statusesOf("workers/lock");
+		Assert.isTrue(alone.length >= 5, alone.join(", "));
+		assertNoLoadLines();
+		Assert.equals(0, runWith("workers/lock", 4));
+		Assert.contains("hxmutate: 1 test is unreliable under load: LockTest.testOneAtATime", out);
+		Assert.equals(0, linesWith("run at once").length, "no halving");
+		Assert.isTrue(linesWith("hxmutate: alone: ").length >= 1, "a kill by that test was run again: " + out.join("\n"));
+		Assert.same(alone, statusesOf("workers/lock"));
+	}
+
+	/** A run that is stopped at its limit only because the machine is busy ends `Survived`, as it does alone. **/
+	function testASlowRunIsCheckedAloneAndSurvives() {
+		Assert.equals(0, runWith("workers/slow", 1));
+		var alone = statusesOf("workers/slow");
+		Assert.isTrue(alone.length >= 2, alone.join(", "));
+		assertNoLoadLines();
+		Assert.equals(0, runWith("workers/slow", 4));
+		Assert.isTrue(linesWith("(was Timeout)").length >= 1, "a run that timed out was run again: " + out.join("\n"));
+		for (l in linesWith("hxmutate: alone: "))
+			Assert.stringContains("alone: Survived (was Timeout)", l);
+		Assert.same(alone, statusesOf("workers/slow"));
+		Assert.equals(-1, statusesOf("workers/slow").join(" ").indexOf("Timeout"));
+	}
+
+	/** Without `perTest` a failing load round halves the workers, down to 1. **/
+	function testWithoutPerTestTheWorkersAreHalved() {
+		Assert.equals(0, runWith("workers/lockall", 1));
+		var alone = statusesOf("workers/lockall");
+		Assert.equals(0, runWith("workers/lockall", 4));
+		Assert.contains("hxmutate: the tests fail when 4 run at once: using 2 workers", out);
+		Assert.contains("hxmutate: the tests fail when 2 run at once: using 1 worker", out);
+		Assert.equals(0, linesWith("hxmutate: alone: ").length);
+		Assert.same(alone, statusesOf("workers/lockall"));
+	}
+
+	function assertNoLoadLines() {
+		for (l in out) {
+			Assert.equals(-1, l.indexOf("under load"), l);
+			Assert.equals(-1, l.indexOf("run at once"), l);
+			Assert.equals(-1, l.indexOf("hxmutate: alone"), l);
+		}
+	}
+
+	function linesWith(text:String):Array<String> {
+		return [for (l in out) if (l.indexOf(text) >= 0) l];
+	}
+
+	function runWith(fixture:String, workers:Int):Int {
+		var dir = "fixtures/" + fixture + "/out";
+		if (FileSystem.exists(dir + "/lock.txt"))
+			FileSystem.deleteFile(dir + "/lock.txt");
+		if (!FileSystem.exists(dir))
+			FileSystem.createDirectory(dir);
+		out = [];
+		err = [];
+		return Runner.run("fixtures/" + fixture, Sys.getCwd(), s -> out.push(s), s -> err.push(s), {concurrency: workers});
+	}
+
+	/** `ID STATUS` for each mutant of the report, by file and then in the report's order. **/
+	function statusesOf(fixture:String):Array<String> {
+		var r = report(fixture);
+		var files = Reflect.fields(r.files);
+		files.sort((a, b) -> a < b ? -1 : a > b ? 1 : 0);
+		var list = [];
+		for (f in files)
+			for (m in (Reflect.field(r.files, f).mutants : Array<Dynamic>))
+				list.push(m.id + " " + m.status);
+		return list;
+	}
+}

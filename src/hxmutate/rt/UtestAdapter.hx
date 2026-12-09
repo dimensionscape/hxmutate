@@ -15,7 +15,7 @@ import utest.TestFixture;
 	- With `HXMUTATE_RESULTS`, it appends a line to that file for each test that finished
 	  (`test<TAB>NAME<TAB>pass` or `fail`) and, when the run starts, one for each class with
 	  dependencies (`depends<TAB>CLASS<TAB>DEPENDENCY...`).
-	- With a mutant active (`HXMUTATE_ACTIVE`), the run ends with status 1 after the first test
+	- With a mutant active (`HXMUTATE_ACTIVE`, other than `Env.NO_MUTANT`), the run ends with status 1 after the first test
 	  that fails, once its `fail` line is written. The baseline never stops early.
 
 	It uses utest's `Runner` internals (`iTestFixtures`, `fixtures`): `UtestHook` checks that they
@@ -40,7 +40,7 @@ class UtestAdapter {
 		if (out != null && out != "")
 			results = sys.io.File.append(out);
 		var active = Sys.getEnv(Env.ACTIVE);
-		var mutantActive = active != null && active != "";
+		var mutantActive = active != null && active != "" && active != Env.NO_MUTANT;
 		r.onStart.add(_ -> start(r, patterns));
 		r.onTestStart.add(h -> Coverage.testStart(nameOf(h.fixture)));
 		r.onTestComplete.add(h -> {

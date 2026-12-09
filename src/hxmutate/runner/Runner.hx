@@ -115,15 +115,19 @@ class Runner {
 		var depends = Selection.afterBaseline(plan);
 		var reached = coverage == null ? null : reachedBy(coverage, built.mutants);
 		var selected = coverage == null ? null : Selection.prepare(plan, cfg, built, CoverageFile.read(coverage), baselineSeconds, depends, print);
+		// With several workers: the tests run all at once first, and that sets the timeouts (`Load`).
+		var load = Load.round(plan, cfg, Mutants.runs(only != null ? only : built, reached, selected, ignores), workers, baselineSeconds, selected != null, print);
+		workers = load.workers;
+		var timeout = Mutants.timeout(load.seconds, cfg);
 		if (only != null) {
-			var named = Mutants.run(plan, only, Mutants.timeout(baselineSeconds, cfg), print, reached, selected, ignores, workers);
+			var named = Mutants.run(plan, only, timeout, print, reached, selected, ignores, workers, null, load);
 			Saved.clean(plan.workDir);
 			return Only.status(named);
 		}
 		var runs = Mutants.runs(built, reached, selected, ignores);
 		var saved = Saved.open(plan.workDir, dir, options, compiled == null || compiled.files == null ? [] : compiled.files, built.mutants.length - runs, built.mutants.length, print);
 		print(Mutants.announce(runs - Std.int(Math.min(saved.count, runs)), baselineSeconds, workers));
-		var results = Mutants.run(plan, built, Mutants.timeout(baselineSeconds, cfg), print, reached, selected, ignores, workers, saved);
+		var results = Mutants.run(plan, built, timeout, print, reached, selected, ignores, workers, saved, load);
 
 		var sources = new Map<String, String>();
 		for (r in results)

@@ -77,7 +77,7 @@ Every replacement is given a position in the file `hxmutate-mutant[KEY]` (`Guard
 
 | Variable | Set by | Read by | State |
 | --- | --- | --- | --- |
-| `HXMUTATE_ACTIVE` | runner, before each test run | `rt/Active.hx` | built. A mutant's id; unset or empty: none |
+| `HXMUTATE_ACTIVE` | runner, before each test run | `rt/Active.hx` | built. A mutant's id; unset or empty: none. `none` is a run with no mutant that is still a mutant's run in every other way: the load round (`runner/Load.hx`), which does not stop at its first failing test (`Env.NO_MUTANT`) |
 | `HXMUTATE_COVERAGE` | runner, for the baseline only | `rt/Coverage.hx` | built. A file the runtime appends to; unset or empty: nothing is recorded |
 | `HXMUTATE_TESTS` | runner | the test-framework adapter | built (`rt/UtestAdapter.hx`): a file of test patterns, one per line, the tests this run executes; unset or empty: all |
 | `HXMUTATE_RESULTS` | runner | the test-framework adapter | built: a file the adapter appends to, one line per test that ran (see "The test framework's adapter") |

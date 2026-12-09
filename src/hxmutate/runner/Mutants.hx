@@ -1,6 +1,7 @@
 package hxmutate.runner;
 
 import hxmutate.runner.Build.Built;
+import hxmutate.runner.Load.Loaded;
 import hxmutate.runner.Config.Settings;
 import hxmutate.runner.Plan.PlanData;
 import hxmutate.runner.Report.MutantResult;
@@ -10,7 +11,7 @@ import hxmutate.runner.Selection.Selected;
 	Runs the tests once for each mutant, in the manifest's order, and gives each an outcome:
 	`CompileError` for one that was left out, `NoCoverage` for one `reached` doesn't name (not run), else `Killed`, `Survived` or `Timeout`. A run stopped at the
 	limit is run once more at three times the limit: `Timeout` only if that is stopped too. Prints a line as
-	each finishes. A mutant that was left out has no place in the run; the others are counted from 1.
+	each finishes. With several workers, a `Timeout`, and a `Killed` by a test that fails under load, is run again alone at the end (`Load`). A mutant that was left out has no place in the run; the others are counted from 1.
 **/
 class Mutants {
 	/** How long one test run may take: the baseline's time times `timeoutFactor`, plus `timeoutMS`. **/
@@ -55,7 +56,7 @@ class Mutants {
 		are in the manifest's order whatever the number of workers: a line is printed once every
 		mutant before it has its result.
 	**/
-	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>, workers = 1, ?saved:Saved):Array<MutantResult> {
+	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>, workers = 1, ?saved:Saved, ?load:Loaded):Array<MutantResult> {
 		var n = runs(built, reached, selected, ignores);
 		var total = built.mutants.length;
 		var results:Array<MutantResult> = [];
@@ -110,6 +111,8 @@ class Mutants {
 
 		// A sweep at one run's timeout would stop the other workers' runs too: it is made once, at the end.
 		var shared = workers > 1 && jobs.length > 1;
+		// A result load could have caused is saved once it is checked alone, so a stopped run does it again.
+		var alone = shared && load != null && load.shared;
 		if (shared)
 			Exec.sweepOnTimeout = false;
 		try {
@@ -118,14 +121,14 @@ class Mutants {
 				var m = built.mutants[i], r = results[i];
 				// A run stopped at the limit is confirmed by one more run (thread 60fec781e6c4), and a selected run that ran no test is run again with every test: `Selection.test`.
 				var choice = selected == null ? null : selected.choices.get(m.id);
-				var limit = choice == null ? timeout : Selection.timeout(choice, selected.observed, selected.cfg);
+				var limit = choice == null ? timeout : Selection.timeout(choice, selected.observed, selected.cfg, load == null ? 1.0 : load.scale);
 				var run = Selection.test(plan, m.id, worker, choice, limit, timeout);
 				r.duration = run.seconds * 1000;
 				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
 				if (r.status == "Killed" && selected != null)
 					TestFiles.killed(r, Selection.ran(plan, worker), run.code);
 				lock.acquire();
-				if (saved != null)
+				if (saved != null && !(alone && Load.suspect(load, r)))
 					saved.add(r);
 				finished[i] = true;
 				have++;
@@ -140,6 +143,9 @@ class Mutants {
 		if (shared) {
 			Exec.sweepOnTimeout = true;
 			Tree.sweep(Exec.sweepDirs);
+			// What load could have changed is run again, alone, after all the others (`workers.md`, "Verdicts checked alone").
+			if (alone)
+				Load.checkAlone(plan, built, results, jobs, selected, load, saved, print);
 		}
 		return results;
 	}
