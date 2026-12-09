@@ -55,7 +55,11 @@ class Runner {
 			printError("hxmutate: error: " + f.message);
 			return 2;
 		} catch (e:Dynamic) {
+			// Not one of ours: still give back the folder and environment the caller had.
 			Watchdog.stop();
+			Sys.setCwd(cwd);
+			Sys.putEnv(Env.ACTIVE, "");
+			Sys.putEnv(Env.WORKER, "");
 			throw e;
 		}
 	}
@@ -226,8 +230,24 @@ class Runner {
 			if (FileSystem.isDirectory(p))
 				removeDir(p);
 			else
-				FileSystem.deleteFile(p);
+				retry(p, () -> FileSystem.deleteFile(p));
 		}
-		FileSystem.deleteDirectory(path);
+		retry(path, () -> FileSystem.deleteDirectory(path));
+	}
+
+	/**
+		On Windows a file a test program has just closed can stay locked for a moment (a virus scanner
+		reading it), so a delete is tried for up to 2 s before it fails the run.
+	**/
+	static function retry(path:String, delete:() -> Void):Void {
+		for (i in 0...40) {
+			try {
+				delete();
+				return;
+			} catch (_:Dynamic) {
+				Sys.sleep(0.05);
+			}
+		}
+		try delete() catch (e:Dynamic) throw new Failure('can\'t remove $path: $e');
 	}
 }

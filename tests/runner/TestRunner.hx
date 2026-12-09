@@ -62,6 +62,27 @@ class TestRunner extends FixtureTest {
 		Assert.isTrue(mutants[0].duration >= 2000);
 	}
 
+	/** An error that isn't hxmutate's own still gives back the folder the caller was in. **/
+	function testAnyErrorGivesBackTheFolder() {
+		var cwd = Sys.getCwd();
+		var thrown:Dynamic = null;
+		try
+			Runner.run("fixtures/runner/threshold", cwd, s -> throw "boom", s -> {})
+		catch (e:Dynamic)
+			thrown = e;
+		Assert.equals("boom", thrown);
+		Assert.equals(cwd, Sys.getCwd());
+		removeAll("fixtures/runner/threshold/.hxmutate");
+	}
+
+	static function removeAll(path:String):Void {
+		if (!FileSystem.exists(path))
+			return;
+		for (f in FileSystem.readDirectory(path))
+			FileSystem.isDirectory('$path/$f') ? removeAll('$path/$f') : FileSystem.deleteFile('$path/$f');
+		FileSystem.deleteDirectory(path);
+	}
+
 	function testMissingConfig() {
 		Assert.equals(2, run("no-such-project"));
 		Assert.isTrue(err[0].startsWith("hxmutate: error: no folder at"));
