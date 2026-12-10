@@ -60,7 +60,7 @@ class TestTargets extends FixtureTest {
 
 	function testOtherTargetIsAnError() {
 		Assert.equals(2, run("runner/othertarget"));
-		Assert.stringContains("test.hxml:4: -js", err[0]);
+		Assert.stringContains("test.hxml:4: -python", err[0]);
 	}
 
 	function testNekoBuildsOnce() {

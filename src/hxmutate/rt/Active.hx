@@ -8,7 +8,8 @@ package hxmutate.rt;
 	unmutated source.
 
 	Compiled into the user's tests and run before their statics exist: use `Sys`, files, arrays
-	and strings, and nothing else (see `docs/formats.md`, "The runtime").
+	and strings, and nothing else (see `docs/formats.md`, "The runtime"). `Host` is these on
+	every target, Node's `process` and `fs` on JS.
 **/
 @:keep
 class Active {
@@ -24,15 +25,11 @@ class Active {
 
 	static function load():Int {
 		Coverage.init();
-		#if sys
-		var value = Sys.getEnv(Env.ACTIVE);
+		var value = Host.getEnv(Env.ACTIVE);
 		if (value == null || value == "")
 			return -1;
 		var table = haxe.Resource.getString(Env.IDS_RESOURCE);
 		return table == null ? -1 : lookup(table, value);
-		#else
-		return -1;
-		#end
 	}
 
 	/** The index `table` gives `id`, or -1 when it doesn't hold it. **/

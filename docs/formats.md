@@ -151,9 +151,11 @@ The runner (`runner/Selection.hx`) sets `HXMUTATE_RESULTS` for the baseline, whi
 
 Everything under `src/hxmutate/rt/` is compiled into the user's tests and runs before their statics exist, on every target. It uses `Sys`, files, arrays and strings, and nothing else: no `haxe.Timer` (Lime replaces it with something that needs its native library), no `EReg`, no `Map` of the project's types, nothing from the project. `rt/Env.hx` holds constants only.
 
+The environment, files, the clock and the exit status go through `rt/Host.hx` and `rt/Appender.hx`: `Sys` and files on the `sys` targets, and on JS Node's `process` and `fs`, reached with `js.Syntax`, so a JS build needs no `hxnodejs`. They stand in for `Sys` and files, and still use nothing of the project's libraries.
+
 ## The hxml (built)
 
-`runner/Hxml.hx` reads the project's hxml (and the hxml files it includes) once, in `Plan.make`. A line is `OPTION VALUE`; `#` lines and blank lines are skipped. A `--next`, `--each`, `--connect` or a target other than `-neko`, `--interp`, `--run` stops the run as `FILE:LINE: ...`. With `-neko FILE` the build is kept: `.hxmutate/build.hxml` (the hxml without its `--cmd` lines) is built by the type-check loop, so the last passing pass is the build; a test run is then the `--cmd` lines in order (`Plan.runTests`), or `neko FILE`, or the `run` command of `hxmutate.json`.
+`runner/Hxml.hx` reads the project's hxml (and the hxml files it includes) once, in `Plan.make`. A line is `OPTION VALUE`; `#` lines and blank lines are skipped. A `--next`, `--each`, `--connect` or a target other than `-neko`, `-js`, `--interp`, `--run` stops the run as `FILE:LINE: ...`. With `-neko FILE` or `-js FILE` the build is kept: `.hxmutate/build.hxml` (the hxml without its `--cmd` lines) is built by the type-check loop, so the last passing pass is the build; a test run is then the `--cmd` lines in order (`Plan.runTests`), or `neko FILE` (`node FILE` for `-js`, `runner/Js.hx`; it stops the run when `node` isn't on the PATH), or the `run` command of `hxmutate.json`.
 
 
 ## Lime (built)

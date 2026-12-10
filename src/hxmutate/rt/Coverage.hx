@@ -11,7 +11,8 @@ package hxmutate.rt;
 		outside	MARKS
 
 	Compiled into the user's tests and run before their statics exist: use `Sys`, files, arrays
-	and strings, and nothing else. Statics here have no initial value for that reason.
+	and strings, and nothing else (`Host` and `Appender`: Node's `process` and `fs` on JS). Statics
+	here have no initial value for that reason.
 **/
 @:keep
 class Coverage {
@@ -26,9 +27,7 @@ class Coverage {
 	static var marks:Null<Array<Int>>;
 	static var name:String;
 	static var began:Float;
-	#if sys
-	static var file:sys.io.FileOutput;
-	#end
+	static var file:Null<Appender>;
 
 	/** A test begins. One that was still running is ended first. Does nothing when nothing is recorded. **/
 	public static function testStart(name:String):Void {
@@ -71,35 +70,31 @@ class Coverage {
 		if (started)
 			return;
 		started = true;
-		#if sys
-		var path = Sys.getEnv(Env.COVERAGE);
+		var path = Host.getEnv(Env.COVERAGE);
 		if (path != null && path != "")
 			open(path);
-		#end
 	}
 
 	/** Records to `path` (appended to), from now on. Called by `init`; a test of the runtime calls it too. **/
 	public static function open(path:String):Void {
-		#if sys
+		if (!Host.available())
+			return;
 		close();
-		file = sys.io.File.append(path, true);
+		file = new Appender(path);
 		inTest = [];
 		outside = [];
 		marks = null;
 		started = true;
 		recording = true;
-		#end
 	}
 
 	/** Stops recording and closes the file. **/
 	public static function close():Void {
-		#if sys
 		recording = false;
 		marks = null;
 		if (file != null)
 			file.close();
 		file = null;
-		#end
 	}
 
 	/**
@@ -132,20 +127,12 @@ class Coverage {
 	}
 
 	static function write(line:String):Void {
-		#if sys
-		if (file == null)
-			return;
-		file.writeString(line);
-		file.flush();
-		#end
+		if (file != null)
+			file.write(line);
 	}
 
 	static function time():Float {
-		#if sys
-		return Sys.time();
-		#else
-		return 0;
-		#end
+		return Host.time();
 	}
 
 	/** A name with no tab or line break in it, so that it stays one field. **/

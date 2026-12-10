@@ -15,31 +15,33 @@ import utest.TestFixture;
 	- With `HXMUTATE_RESULTS`, it appends a line to that file for each test that finished
 	  (`test<TAB>NAME<TAB>pass` or `fail`) and, when the run starts, one for each class with
 	  dependencies (`depends<TAB>CLASS<TAB>DEPENDENCY...`).
+	- On JS a failing test also sets the exit status to 1 (`Host.failed`): utest's report ends the
+	  program with its own status, and a run with no report would end with 0.
 	- With a mutant active (`HXMUTATE_ACTIVE`, other than `Env.NO_MUTANT`), the run ends with status 1 after the first test
 	  that fails, once its `fail` line is written. The baseline never stops early.
 
 	It uses utest's `Runner` internals (`iTestFixtures`, `fixtures`): `UtestHook` checks that they
 	are there, and without them there is no adapter and the run is `"all"`.
 
-	Compiled into the user's tests: `Sys`, files, arrays and strings (`docs/formats.md`).
+	Compiled into the user's tests: `Sys`, files, arrays and strings, which here are `Host` and
+	`Appender` (`docs/formats.md`).
 **/
 @:access(utest.Runner)
 @:access(utest.TestFixture)
 class UtestAdapter {
-	#if sys
-	static var results:Null<sys.io.FileOutput>;
-	#end
+	static var results:Null<Appender>;
 
 	public static function attach(r:Runner):Void {
-		#if sys
+		if (!Host.available())
+			return;
 		var patterns:Null<Array<String>> = null;
-		var tests = Sys.getEnv(Env.TESTS);
+		var tests = Host.getEnv(Env.TESTS);
 		if (tests != null && tests != "")
 			patterns = readLines(tests);
-		var out = Sys.getEnv(Env.RESULTS);
+		var out = Host.getEnv(Env.RESULTS);
 		if (out != null && out != "")
-			results = sys.io.File.append(out);
-		var active = Sys.getEnv(Env.ACTIVE);
+			results = new Appender(out);
+		var active = Host.getEnv(Env.ACTIVE);
 		var mutantActive = active != null && active != "" && active != Env.NO_MUTANT;
 		r.onStart.add(_ -> start(r, patterns));
 		r.onTestStart.add(h -> Coverage.testStart(nameOf(h.fixture)));
@@ -52,14 +54,14 @@ class UtestAdapter {
 					default: failed = true;
 				}
 			write("test\t" + nameOf(h.fixture) + "\t" + (failed ? "fail" : "pass"));
+			if (failed)
+				Host.failed();
 			// With a mutant active, the first failure kills it: the rest need not run.
 			if (failed && mutantActive)
-				Sys.exit(1);
+				Host.exit(1);
 		});
-		#end
 	}
 
-	#if sys
 	static function nameOf(f:TestFixture):String {
 		return Type.getClassName(Type.getClass(f.target)) + "." + f.method;
 	}
@@ -67,13 +69,12 @@ class UtestAdapter {
 	static function write(line:String):Void {
 		if (results == null)
 			return;
-		results.writeString(line + "\n");
-		results.flush();
+		results.write(line + "\n");
 	}
 
 	static function readLines(path:String):Array<String> {
 		var lines = [];
-		for (l in sys.io.File.getContent(path).split("\n")) {
+		for (l in Host.readText(path).split("\n")) {
 			var line = StringTools.trim(l);
 			if (line != "")
 				lines.push(line);
@@ -127,5 +128,4 @@ class UtestAdapter {
 		}
 		Reflect.setField(r, "length", r.fixtures.length);
 	}
-	#end
 }

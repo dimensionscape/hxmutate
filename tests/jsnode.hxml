@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main jsnode.Main
+-neko bin/jsnode.n
+--cmd neko bin/jsnode.n

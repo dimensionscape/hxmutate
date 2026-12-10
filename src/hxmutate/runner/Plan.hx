@@ -40,12 +40,17 @@ typedef PlanData = {
 	typeCheck:Command,
 	/** One test run: the commands in order, the run ends at the first that fails. Each run of the tests, baseline and mutants alike, is these with `HXMUTATE_ACTIVE` set (see `Plan.runTests`). **/
 	test:Array<Command>,
+<<<<<<< yours
+	/** The hxml without its `--cmd` lines, to write to `path` before the build: for a Neko or JS build kept between runs. **/
+	buildHxml:Null<{path:String, text:String}>
+=======
 	/** The hxml without its `--cmd` lines, to write to `path` before the build: for a Neko build kept between runs. **/
 	buildHxml:Null<{path:String, text:String}>,
 	/** The folder an hxcpp build writes (absolute): it holds the generated C++ and the compiler's object files, and is kept between runs. Null for other builds. **/
 	cppDir:Null<String>,
 	/** The program a kept build makes, when the tests run it with no `--cmd` line: absolute. **/
 	program:Null<String>
+>>>>>>> theirs
 }
 
 class Plan {
@@ -79,13 +84,27 @@ class Plan {
 			};
 
 		var analysis = Hxml.analyse(Hxml.read(cfg.hxml, runDir));
+<<<<<<< yours
+		var kept = analysis.neko != null || analysis.js != null;
+=======
 		var kept = analysis.kind != null;
+>>>>>>> theirs
 		if (cfg.run != null && !kept)
+<<<<<<< yours
+			throw new Failure('${Config.FILE}: field "run" needs a build that is kept between runs, and ${cfg.hxml} has no -neko or -js line');
+		if (analysis.js != null)
+			Js.needNode(analysis.js, cfg.hxml);
+=======
 			throw new Failure('${Config.FILE}: field "run" needs a build that is kept between runs, and ${cfg.hxml} has no -neko or -cpp line');
 		var cppDir = analysis.kind == "cpp" ? Paths.normalize(Path.isAbsolute(analysis.out) ? analysis.out : Path.normalize(runDir + "/" + analysis.out)) : null;
 		var program = kept ? builtProgram(analysis, cppDir) : null;
+>>>>>>> theirs
 		var copy = workDir + "/build.hxml";
+<<<<<<< yours
+		var test:Array<Command> = if (cfg.run != null) [{program: cfg.run[0], args: cfg.run.slice(1)}] else if (!kept) [{program: "haxe", args: haxeArgs([], cfg.hxml)}] else if (analysis.cmds.length > 0) [for (c in analysis.cmds) command(c)] else if (analysis.js != null) [Js.test(analysis.js)] else [{program: "neko", args: [analysis.neko]}];
+=======
 		var test:Array<Command> = if (cfg.run != null) [{program: cfg.run[0], args: cfg.run.slice(1)}] else if (!kept) [{program: "haxe", args: haxeArgs([], cfg.hxml)}] else if (analysis.cmds.length > 0) [for (c in analysis.cmds) command(c)] else if (analysis.kind == "neko") [{program: "neko", args: [analysis.out]}] else [{program: program, args: []}];
+>>>>>>> theirs
 
 		return {
 			dir: dir,
