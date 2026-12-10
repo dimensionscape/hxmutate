@@ -88,10 +88,13 @@ class Runner {
 		}
 
 		Sys.putEnv(Env.ACTIVE, "");
-		Watchdog.start([plan.workDir]);
+		// A test program that is left running is stopped with the run: the compiled one is in the build folder.
+		Watchdog.start(plan.cppDir == null ? [plan.workDir] : [plan.workDir, plan.cppDir]);
 		var built = Build.run(plan, cfg);
 		if (built.mutants.length == 0)
 			throw new Failure(nothingToMutate(dir, cfg));
+		if (plan.program != null && plan.test.length == 1 && plan.test[0].program == plan.program && !FileSystem.exists(plan.program))
+			throw new Failure('the build made no program at ${plan.program}: hxmutate runs it when the hxml has no --cmd line');
 		if (options != null && options.list) {
 			for (line in listLines(dir, built.mutants))
 				print(line);

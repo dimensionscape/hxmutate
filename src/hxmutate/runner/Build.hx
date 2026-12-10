@@ -35,6 +35,8 @@ private typedef Range = {
 	2. an error anywhere else leaves out the mutants of the function it is in;
 	3. an error in no function that has mutants leaves out the mutants of the first file with
 	   mutants that its lines name (a macro that fails on a mutated argument says where it was called from);
+	3b. an hxcpp build compiles the C++ too: a C++ error in a generated file leaves out the mutants of
+	   the Haxe file it was made from (`CppErrors`);
 	4. anything else: build once with no mutant. If that fails the project's own code is wrong; if it
 	   passes a mutant did it and the compiler doesn't say which. Both stop the run.
 
@@ -77,6 +79,8 @@ class Build {
 				for (e in errors)
 					wide(e, entries);
 			if (exclude.length == before)
+				cpp(check.output, entries);
+			if (exclude.length == before)
 				giveUp(check.output);
 		}
 		var mutants = Manifest.read(plan.manifestPath);
@@ -103,8 +107,53 @@ class Build {
 	function giveUp(output:String):Void {
 		var bare = typeCheck([]);
 		if (!bare.ok)
-			throw new Failure('the test build doesn\'t compile:\n${bare.output}');
-		throw new Failure('a mutant breaks the test build and the compiler doesn\'t say which:\n$output');
+			throw new Failure('the test build doesn\'t compile:\n${shown(bare.output)}');
+		throw new Failure('a mutant breaks the test build and the compiler doesn\'t say which:\n${shown(output)}');
+	}
+
+	/** What to show of a failed build: for hxcpp the compiler's errors, not the list of every file it compiled. **/
+	function shown(output:String):String {
+		if (plan.cppDir == null)
+			return output;
+		var haxeError = ~/^\s*(Error|Called from)\b|: characters? \d|: lines \d/;
+		var errors = [for (l in output.split("\n")) if (haxeError.match(l)) l.trim()].concat(CppErrors.lines(output));
+		return errors.length == 0 ? output.split("\n").slice(-40).join("\n") : errors.join("\n");
+	}
+
+	/**
+		Rung 3b: C++ errors in files hxcpp made from Haxe files with mutants leave out all the mutants of
+		each such file (the mutant that breaks the C++ is in the function the error is in, but the C++
+		can name a line, not a mutant). The first message for a file is its reason.
+	**/
+	function cpp(output:String, entries:Null<Array<ManifestEntry>>):Void {
+		if (plan.cppDir == null || entries == null)
+			return;
+		var live = live(entries);
+		for (e in CppErrors.parse(output, plan.cppDir)) {
+			if (e.file == null)
+				continue;
+			var from = CppErrors.origin(plan.cppDir, e.file, e.line);
+			if (from == null)
+				continue;
+			var files:Array<String> = [];
+			for (m in live)
+				if ((m.file == from.file || m.file.endsWith("/" + from.file)) && files.indexOf(m.file) < 0)
+					files.push(m.file);
+			if (files.length > 1) {
+				// Two files with the same name in different folders: the one with a function of the class.
+				var type = CppErrors.haxeType(from.type) + ".";
+				var own = [for (f in files) if (Lambda.exists(live, m -> m.file == f && inType(m, type))) f];
+				if (own.length > 0)
+					files = own;
+			}
+			for (f in files)
+				leaveOut([for (m in live) if (m.file == f) m.key], reason(e.message, f, from.line));
+		}
+	}
+
+	static function inType(m:ManifestEntry, prefix:String):Bool {
+		var fn:Dynamic = Reflect.field(m, "function");
+		return fn != null && Std.isOfType(fn.name, String) && StringTools.startsWith(fn.name, prefix);
 	}
 
 	/**
@@ -166,7 +215,7 @@ class Build {
 
 	static function reason(message:String, file:String, line:Int):String {
 		var m = message.length > MAX_REASON ? message.substr(0, MAX_REASON) + "..." : message;
-		return '$m (at $file:$line)';
+		return line > 0 ? '$m (at $file:$line)' : '$m (at $file)';
 	}
 
 	/**

@@ -1,0 +1,5 @@
+-cp src
+-main TestMain
+--cpp bin/cpp
+--cmd bin/cpp/TestMain --quick
+-cmd echo done

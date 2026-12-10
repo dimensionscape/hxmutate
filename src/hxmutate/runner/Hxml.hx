@@ -15,8 +15,14 @@ typedef HxmlLine = {
 
 /** What the hxml says about running the tests (hxmutate.md, "Targets"). **/
 typedef Analysis = {
-	/** The file `-neko` writes, when the build is a Neko program that is kept; else null. **/
-	neko:Null<String>,
+	/** `neko` or `cpp` when the build is kept between runs; else null. **/
+	kind:Null<String>,
+	/** What it writes: the file `-neko` names, or the folder `-cpp` names; else null. **/
+	out:Null<String>,
+	/** The main class's name without its package (`-main a.b.Main` gives `Main`), when the hxml has one. **/
+	main:Null<String>,
+	/** Whether the hxml builds with `-debug` (hxcpp then names the program with `-debug` at the end). **/
+	debug:Bool,
 	/** The `--cmd` lines, in order, as written. **/
 	cmds:Array<String>,
 	/** The hxml without its `--cmd` lines: what builds the Neko program once. **/
@@ -25,7 +31,7 @@ typedef Analysis = {
 
 /** Reads an hxml: what the target is, which commands run the tests. **/
 class Hxml {
-	static final otherTargets = ["-cpp", "--cpp", "-hl", "--hl", "-js", "--js", "-java", "--java", "-jvm", "--jvm", "-cs", "--cs", "-php", "--php", "-python", "--python", "-lua", "--lua", "-swf", "--swf", "-as3", "--as3", "-cppia", "--cppia"];
+	static final otherTargets = ["-hl", "--hl", "-js", "--js", "-java", "--java", "-jvm", "--jvm", "-cs", "--cs", "-php", "--php", "-python", "--python", "-lua", "--lua", "-swf", "--swf", "-as3", "--as3", "-cppia", "--cppia"];
 
 	/** The lines of `text`; blank lines and `#` comments are left out. **/
 	public static function parse(text:String, file:String):Array<HxmlLine> {
@@ -72,7 +78,10 @@ class Hxml {
 
 	/** Decides how the tests are built and run, or says why they can't be. **/
 	public static function analyse(lines:Array<HxmlLine>):Analysis {
-		var neko:Null<String> = null;
+		var kind:Null<String> = null;
+		var out:Null<String> = null;
+		var main:Null<String> = null;
+		var debug = false;
 		var cmds = [];
 		var build = [];
 		for (l in lines) {
@@ -86,14 +95,24 @@ class Hxml {
 					cmds.push(l.value);
 					continue;
 				case "-neko", "--neko":
-					neko = l.value;
+					kind = "neko";
+					out = l.value;
+				case "-cpp", "--cpp":
+					kind = "cpp";
+					out = l.value;
+				case "-main", "--main", "-m":
+					main = l.value.substr(l.value.lastIndexOf(".") + 1);
+				case "-debug", "--debug":
+					debug = true;
+				case "-D" if (l.value == "debug"):
+					debug = true;
 				case o if (otherTargets.indexOf(o) >= 0):
-					throw new Failure(where + o + ": only the Neko target is supported (-neko FILE), besides --interp and --run");
+					throw new Failure(where + o + ": only the Neko and hxcpp targets are supported (-neko FILE, -cpp DIR), besides --interp and --run");
 				case _:
 			}
 			build.push(l.option + (l.value == "" ? "" : " " + l.value));
 		}
-		return {neko: neko, cmds: neko == null ? [] : cmds, build: build.join("\n") + "\n"};
+		return {kind: kind, out: out, main: main, debug: debug, cmds: kind == null ? [] : cmds, build: build.join("\n") + "\n"};
 	}
 
 	/** A command line as a program and its arguments: split at spaces, `"` keeps spaces together. **/

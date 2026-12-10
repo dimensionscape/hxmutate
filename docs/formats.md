@@ -42,7 +42,7 @@ Written by `Guard.finish` when typing ends (`Context.onAfterTyping`); read by `B
  "files": [{"file": "src/Calc.hx", "hash": "3dffaa991b6f6f9a33871d3faaf133fe5fb1fdf4"}]}
 ```
 
-- `index`: the mutant's number in the build, the `n` of its guard `Active.is(n)`, from 0; -1 for a mutant that was left out. The coverage file marks indices, and the manifest turns them into ids.
+- `index`: the mutant's number in the build, the `n` of its guard `Active.is(n)`; -1 for a mutant that was left out. It is made from the mutant's file, function, mutator and text (28 bits, not 0, 1, 2…), so that an edit to one function changes the code of its own file only and a compiled build compiles little again. Don't rely on its size or order. The coverage file marks indices, and the manifest turns them into ids.
 - `id`: the mutant's name in the report and in `HXMUTATE_ACTIVE`: 12 hex digits, the start of the SHA-1 of six values made from the source (`hxmutate.md`, "Ids"; `Guard.finish`). Every module treats an id as an opaque string.
 - `key`: `FILE|START|END|MUTATOR|N`, START and END byte offsets, N the variant's place among the mutants at that expression. It names a place, so a place that the build compiles many times has one key (and one mutant). It is what compiler errors and `exclude` name; `CompilerErrors` finds it in the compiler's output.
 - `location`: line and column of the original code, both from 1, the end exclusive.

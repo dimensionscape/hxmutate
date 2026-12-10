@@ -90,7 +90,10 @@ class Guard {
 	static var entries:Array<Made>;
 	/** Place key => build index, for the places already made (-1: left out). **/
 	static var places:Map<String, Int>;
-	static var nextIndex = 0;
+	/** Index => the key that has it: no two mutants of a build have one number. **/
+	static var taken:Map<Int, String>;
+	/** A mutant's field and what it changes => how many of them the walk has made: tells equal ones apart, as `finish` does for ids. **/
+	static var made:Map<String, Int>;
 	static var written = false;
 	static var field:Null<FieldContext>;
 
@@ -99,6 +102,8 @@ class Guard {
 		excluded = [for (k in exclude) k => true];
 		entries = [];
 		places = new Map();
+		taken = new Map();
+		made = new Map();
 	}
 
 	public static function started():Bool {
@@ -220,6 +225,33 @@ class Guard {
 	}
 
 	/**
+		The number of a mutant in the guards, `Active.is(INDEX)`. It comes from what the mutant is (its file,
+		field, mutator and text, and how many equal ones the walk made before it), and not from how many
+		mutants came before it: an edit to one function then changes the code of its own file only, and
+		the C++ compiler has no other file to compile again (`targets.md`, "Building again"). Numbers are
+		28 bits; two mutants with one number get the later one's next try.
+	**/
+	static function indexOf(key:String, parts:Array<String>):Int {
+		var same = parts.join("
+");
+		var n = made.get(same);
+		if (n == null)
+			n = 0;
+		made.set(same, n + 1);
+		var tries = 0;
+		while (true) {
+			var index = Std.parseInt("0x" + Sha1.encode(same + "
+" + n + (tries == 0 ? "" : "
+" + tries)).substr(0, 7));
+			if (!taken.exists(index)) {
+				taken.set(index, key);
+				return index;
+			}
+			tries++;
+		}
+	}
+
+	/**
 		`orig` is the unmutated expression: its position and text are the mutant's, and `base` is it
 		with its operands walked. Returns the code to compile in its place: `base` wrapped in the
 		switch for each variant not left out, written as `form` says. Code that isn't in the field's
@@ -238,10 +270,10 @@ class Guard {
 			var index = places.get(key);
 			if (index == null) {
 				var isExcluded = excluded.exists(key);
-				index = isExcluded ? -1 : nextIndex++;
-				places.set(key, index);
 				if (original == null)
 					original = Mutators.print(orig.expr, orig.pos);
+				index = isExcluded ? -1 : indexOf(key, [file, field.type + "." + field.name, mutatorName, original, variants[k].text]);
+				places.set(key, index);
 				entries.push({
 					index: index,
 					key: key,

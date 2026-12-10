@@ -1,7 +1,8 @@
 name: ci
 
 # design.md section 9: on every push, Windows and Linux, Haxe 4.3.7, every check, then pack
-# and the install-from-zip check. The weekly Lime run is not here yet.
+# and the install-from-zip check. The hxcpp check needs hxcpp 4.3.2 and a C++ compiler (MSVC, g++).
+# The weekly Lime run is not here yet.
 #
 # The checks (.checks/*.json) run from the folder that holds them. If the mirror keeps this
 # folder at its root, `working-directory` below is `.`; if the export puts it elsewhere, change it.
@@ -34,6 +35,20 @@ jobs:
 
       - name: Install utest 1.13.2
         run: haxelib install utest 1.13.2 --always
+
+      # The hxcpp check (.checks/hxcpp.json) builds test programs with hxcpp. MSVC is on windows-latest and
+      # g++ on ubuntu-latest; the Windows step puts cl.exe on the PATH for hxcpp, the Linux one shows
+      # which g++ it will use.
+      - name: Install hxcpp 4.3.2
+        run: haxelib install hxcpp 4.3.2 --always
+
+      - name: C++ compiler (Windows, MSVC)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: C++ compiler (Linux, g++)
+        if: runner.os == 'Linux'
+        run: g++ --version
 
       - name: Install Lime (Windows)
         if: runner.os == 'Windows'

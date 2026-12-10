@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main hxcpp.Main
+-neko bin/hxcpp.n
+--cmd neko bin/hxcpp.n

@@ -23,13 +23,14 @@ class TestTargets extends FixtureTest {
 	}
 
 	function testInterpAndRunKeepNoBuild() {
-		Assert.isNull(plan("-main A\n--interp").neko);
-		Assert.isNull(plan("-main A\n--run A").neko);
+		Assert.isNull(plan("-main A\n--interp").kind);
+		Assert.isNull(plan("-main A\n--run A").kind);
 	}
 
 	function testNekoBuildKeepsCmdLinesAside() {
 		var p = plan("# a comment\n-main A\n-neko bin/t.n\n--cmd neko bin/t.n\n-cmd echo done");
-		Assert.equals("bin/t.n", p.neko);
+		Assert.equals("neko", p.kind);
+		Assert.equals("bin/t.n", p.out);
 		Assert.same(["neko bin/t.n", "echo done"], p.cmds);
 		Assert.equals("-main A\n-neko bin/t.n\n", p.build);
 	}
@@ -41,7 +42,7 @@ class TestTargets extends FixtureTest {
 	function testRefusals() {
 		Assert.stringContains("test.hxml:2: --next", refused("-main A\n--next\n--interp"));
 		Assert.stringContains("test.hxml:1: --connect", refused("--connect 6123\n--interp"));
-		Assert.stringContains("test.hxml:2: -cpp", refused("-main A\n-cpp out"));
+		Assert.stringContains("test.hxml:2: -hl", refused("-main A\n-hl out.hl"));
 		Assert.stringContains("test.hxml:1: --each", refused("--each\n--interp"));
 	}
 

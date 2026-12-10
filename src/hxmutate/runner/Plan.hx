@@ -3,6 +3,7 @@ package hxmutate.runner;
 import haxe.io.Path;
 import hxmutate.Failure;
 import hxmutate.runner.Exec.ExecResult;
+import hxmutate.runner.Hxml.Analysis;
 import hxmutate.Paths;
 import hxmutate.runner.Config.Settings;
 import sys.FileSystem;
@@ -40,7 +41,11 @@ typedef PlanData = {
 	/** One test run: the commands in order, the run ends at the first that fails. Each run of the tests, baseline and mutants alike, is these with `HXMUTATE_ACTIVE` set (see `Plan.runTests`). **/
 	test:Array<Command>,
 	/** The hxml without its `--cmd` lines, to write to `path` before the build: for a Neko build kept between runs. **/
-	buildHxml:Null<{path:String, text:String}>
+	buildHxml:Null<{path:String, text:String}>,
+	/** The folder an hxcpp build writes (absolute): it holds the generated C++ and the compiler's object files, and is kept between runs. Null for other builds. **/
+	cppDir:Null<String>,
+	/** The program a kept build makes, when the tests run it with no `--cmd` line: absolute. **/
+	program:Null<String>
 }
 
 class Plan {
@@ -68,15 +73,19 @@ class Plan {
 				manifestPath: manifestPath,
 				typeCheck: Lime.build(cfg, workDir, settingsPath, lib),
 				test: Lime.test(cfg, runDir, workDir),
-				buildHxml: null
+				buildHxml: null,
+				cppDir: null,
+				program: null
 			};
 
 		var analysis = Hxml.analyse(Hxml.read(cfg.hxml, runDir));
-		var kept = analysis.neko != null;
+		var kept = analysis.kind != null;
 		if (cfg.run != null && !kept)
-			throw new Failure('${Config.FILE}: field "run" needs a build that is kept between runs, and ${cfg.hxml} has no -neko line');
+			throw new Failure('${Config.FILE}: field "run" needs a build that is kept between runs, and ${cfg.hxml} has no -neko or -cpp line');
+		var cppDir = analysis.kind == "cpp" ? Paths.normalize(Path.isAbsolute(analysis.out) ? analysis.out : Path.normalize(runDir + "/" + analysis.out)) : null;
+		var program = kept ? builtProgram(analysis, cppDir) : null;
 		var copy = workDir + "/build.hxml";
-		var test:Array<Command> = if (cfg.run != null) [{program: cfg.run[0], args: cfg.run.slice(1)}] else if (!kept) [{program: "haxe", args: haxeArgs([], cfg.hxml)}] else if (analysis.cmds.length > 0) [for (c in analysis.cmds) command(c)] else [{program: "neko", args: [analysis.neko]}];
+		var test:Array<Command> = if (cfg.run != null) [{program: cfg.run[0], args: cfg.run.slice(1)}] else if (!kept) [{program: "haxe", args: haxeArgs([], cfg.hxml)}] else if (analysis.cmds.length > 0) [for (c in analysis.cmds) command(c)] else if (analysis.kind == "neko") [{program: "neko", args: [analysis.out]}] else [{program: program, args: []}];
 
 		return {
 			dir: dir,
@@ -88,8 +97,26 @@ class Plan {
 			manifestPath: manifestPath,
 			typeCheck: {program: "haxe", args: kept ? haxeArgs([], copy) : haxeArgs(["--no-output"], cfg.hxml)},
 			test: test,
-			buildHxml: kept ? {path: copy, text: analysis.build} : null
+			buildHxml: kept ? {path: copy, text: analysis.build} : null,
+			cppDir: cppDir,
+			program: program
 		};
+	}
+
+	/**
+		The program an hxcpp build leaves in its folder: the main class's name, with `-debug` after it for
+		a debug build, and `.exe` on Windows. Null for a Neko build, which `neko` runs, and for an hxml with
+		no `-main` (its `--cmd` lines say what runs).
+	**/
+	static function builtProgram(analysis:Analysis, cppDir:Null<String>):Null<String> {
+		if (cppDir == null)
+			return null;
+		if (analysis.main == null) {
+			if (analysis.cmds.length == 0)
+				throw new Failure("the hxml has -cpp but no -main and no --cmd line: hxmutate can't tell which program to run");
+			return null;
+		}
+		return cppDir + "/" + analysis.main + (analysis.debug ? "-debug" : "") + (Sys.systemName() == "Windows" ? ".exe" : "");
 	}
 
 	static function command(line:String):Command {

@@ -19,9 +19,9 @@ class Coverage {
 	public static var recording:Bool;
 
 	static var started:Bool;
-	/** Marked in the running test, and again marked outside any test: by index. **/
-	static var inTest:Array<Bool>;
-	static var outside:Array<Bool>;
+	/** Marked in the running test, and again marked outside any test: sets of indices, in `BUCKETS` buckets by `index % BUCKETS`. **/
+	static var inTest:Array<Array<Int>>;
+	static var outside:Array<Array<Int>>;
 	/** The marks of the running test in the order made; null when no test runs. **/
 	static var marks:Null<Array<Int>>;
 	static var name:String;
@@ -49,7 +49,7 @@ class Coverage {
 		var seconds = time() - began;
 		var line = "test\t" + name + "\t" + seconds + "\t" + marks.join(" ") + "\n";
 		for (i in marks)
-			inTest[i] = false;
+			forget(inTest, i);
 		marks = null;
 		write(line);
 	}
@@ -102,14 +102,33 @@ class Coverage {
 		#end
 	}
 
+	/**
+		Indices are numbers the mutator makes up from the mutants (up to 28 bits), not 0, 1, 2…: a set
+		is an array of `BUCKETS` buckets, and a bucket holds the indices that end alike.
+	**/
+	static inline var BUCKETS = 512;
+
 	/** True the first time `index` is seen in `seen`; sets it. **/
-	static function first(seen:Array<Bool>, index:Int):Bool {
-		while (seen.length <= index)
-			seen.push(false);
-		if (seen[index])
+	static function first(seen:Array<Array<Int>>, index:Int):Bool {
+		var b = index % BUCKETS;
+		while (seen.length <= b)
+			seen.push(null);
+		var bucket = seen[b];
+		if (bucket == null) {
+			bucket = [];
+			seen[b] = bucket;
+		}
+		if (bucket.indexOf(index) >= 0)
 			return false;
-		seen[index] = true;
+		bucket.push(index);
 		return true;
+	}
+
+	/** Takes `index` out of `seen`. **/
+	static function forget(seen:Array<Array<Int>>, index:Int):Void {
+		var b = index % BUCKETS;
+		if (b < seen.length && seen[b] != null)
+			seen[b].remove(index);
 	}
 
 	static function write(line:String):Void {

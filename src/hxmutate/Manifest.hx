@@ -17,7 +17,7 @@ typedef ManifestFunction = {
 typedef ManifestEntry = {
 	/** The mutant's name in the report and in `HXMUTATE_ACTIVE`: 12 hex digits made from the source. **/
 	id:String,
-	/** The mutant's number in the build (`Active.is(INDEX)`), the one the coverage file marks; -1 when it was left out. **/
+	/** The mutant's number in the build (`Active.is(INDEX)`), the one the coverage file marks; made from the mutant, not counted; -1 when it was left out. **/
 	index:Int,
 	/** `FILE|START|END|MUTATOR|N`: names the mutant in compiler errors and in the settings' `exclude`. **/
 	key:String,
