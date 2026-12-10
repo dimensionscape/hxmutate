@@ -25,9 +25,9 @@ report: reports/mutation.html
 haxelib install hxmutate
 ```
 
-You need Haxe 4.3 and Neko on your `PATH`, and tests that exit with a non-zero status when they fail (utest does). For now the tests have to run on `--interp` or build for Neko.
+You need Haxe 4.3 and Neko on your `PATH`, and tests that exit with a non-zero status when they fail (utest does). The tests can run on `--interp`, Neko, hxcpp or JS on Node. See Targets.
 
-Tested with Haxe 4.3.7, Neko 2.4.1 and utest 1.13.2, on Windows and Linux.
+Tested with Haxe 4.3.7, Neko 2.4.1 and utest 1.13.2, on Windows and Linux. For hxcpp, CI builds with hxcpp 4.3.2, MSVC on Windows and g++ on Linux. For JS, it runs the tests on Node.
 
 ## Getting started
 
@@ -132,11 +132,80 @@ If your `test.hxml` only works from inside `test/` (it says `-cp ../src`, say), 
 
 The build and the tests run in `test/`. Paths in `mutate` and in the report stay relative to the project root, so the default `src/**/*.hx` still finds your code.
 
-If the hxml builds for Neko (`-neko`), Haxe compiles once with every mutant in the build, and each mutant is one run of the Neko program. That's much faster than `--interp`, which compiles again for every mutant.
+## Targets
+
+hxmutate reads the target from your hxml. With `-neko`, `-cpp` or `-js`, Haxe compiles once with every mutant in the build, and each mutant is one run of the program. That's much faster than `--interp`, which compiles again for every mutant.
+
+| The hxml has | Each test run |
+| --- | --- |
+| `--interp` or `--run` | `haxe`, which compiles again each time |
+| `-neko FILE` | the hxml's `--cmd` lines, or `neko FILE` |
+| `-cpp DIR` | the hxml's `--cmd` lines, or the program hxcpp built in `DIR` |
+| `-js FILE` | the hxml's `--cmd` lines, or `node FILE` |
+
+Use one target per hxml. `-js` with another target is an error. So are `-hl`, `-java`, `-python` and the other targets.
+
+### hxcpp
+
+Say `-cpp` in your `test.hxml`:
+
+```
+-cp src
+-cp test
+-lib utest
+-main TestMain
+-cpp bin/cpp
+```
+
+You need hxcpp (`haxelib install hxcpp`) and a C++ compiler hxcpp can find: MSVC on Windows, g++ on Linux. On Windows, start from a Visual Studio developer prompt, so hxcpp finds `cl.exe`.
+
+hxmutate runs `haxe` once, then the C++ compiler. Each test run starts `bin/cpp/TestMain.exe` (`bin/cpp/TestMain` outside Windows), or the hxml's `--cmd` lines if it has any. With `-debug` the program is `TestMain-debug`. With no `-main` and no `--cmd`, hxmutate can't tell what to run, and stops.
+
+On the `Calc` example above, one Windows machine took about 23 seconds for the first run, most of it the C++ compiler, and about 5 for the second.
+
+`bin/cpp` stays after the run, because it holds the compiled objects (see below). Add it to your `.gitignore`.
+
+#### C++ that doesn't compile
+
+Haxe can accept a mutant that the C++ compiler rejects. When that happens, every mutant of that Haxe file is `CompileError`, with the compiler's first message for the file as the reason, and the build is tried again without them. The mutants of the other files run. Say a mutant in `src/Buffer.hx` makes MSVC fail with `error C2676`: all of `src/Buffer.hx`'s mutants are `CompileError`, with that message, and nothing else is affected.
+
+If the C++ fails with no mutant in it, the error is in your project, and hxmutate stops and shows the compiler's errors.
+
+#### Building again
+
+A second run compiles only the C++ that changed. A mutant's number is made from the mutant itself, not from how many came before it, so editing one function changes the code of its own file and nothing else. The compiled objects are in the `-cpp` folder. For Lime, they are in `.hxmutate/build/<target>/obj`, which stays when the run ends. Delete the folder to build everything again.
+
+### JS on Node
+
+Say `-js` in your `test.hxml`:
+
+```
+-cp src
+-cp test
+-lib utest
+-main TestMain
+-js bin/test.js
+```
+
+hxmutate runs `haxe` once, then `node bin/test.js` for the baseline and for each mutant. If the hxml has `--cmd node bin/test.js`, that runs instead. Your hxml needs no extra library: hxmutate's code reads the environment and writes its files on Node by itself. On the `Calc` example above you get the same five mutants and the same ids as with Neko.
+
+`node` must be on your `PATH`. Without it, hxmutate stops with `test.hxml builds JS (bin/test.js) and the tests run on Node, and node is not on the PATH`. This holds even when your `--cmd` lines start something else.
 
 ## Lime
 
-If you build with Lime, use `lime` in place of `hxml` (see Configuration). hxmutate runs `lime build` once, into `.hxmutate/build/`, so your own build is untouched, and starts each test run there. Only `neko` works for now.
+If you build with Lime, use `lime` in place of `hxml` (see Configuration). hxmutate runs `lime build` once, into `.hxmutate/build/`, so your own build is untouched, and starts each test run there.
+
+`lime.target` can be `neko`, or `windows`, `linux` or `mac`, which Lime builds with hxcpp. A native target only works on the machine of that name: `windows` on Windows, and so on. Asked for another machine's target, or any other target (`html5`, `hl`, `android`), hxmutate says so and exits with 2.
+
+Windows is tested. On Linux, CI tries a native Lime run, which needs a virtual display, and it isn't a required check yet. Mac has not been tried at all.
+
+For example, Lime's math tests as a Windows program:
+
+```json
+{"dir": "tests/unit", "lime": {"target": "windows", "args": ["-release"]}, "mutate": ["src/lime/math/**/*.hx"], "tests": ["math.*"]}
+```
+
+C++ the compiler rejects is handled as for hxcpp above, and the second run builds only what changed.
 
 ### The tools tests
 
@@ -185,7 +254,7 @@ Only `hxml` or `lime` is required.
 | Field | Default | |
 | --- | --- | --- |
 | `hxml` | | The hxml that builds and runs your tests, relative to `dir` |
-| `lime` | | Build with Lime instead: `target`, `args` for `lime build`, and `project` |
+| `lime` | | Build with Lime instead: `target` (`neko`, or `windows`, `linux`, `mac`), `args` for `lime build`, and `project` |
 | `dir` | `.` | Folder the build and tests run in |
 | `concurrency` | half your logical processors | How many mutants are tested at once |
 | `mutator.excludedMutations` | none | Mutators to turn off, by name |
@@ -207,7 +276,7 @@ With utest, hxmutate finds which tests reach each mutant with no setup, and runs
 
 Unknown fields and wrong types are errors, so typos don't get silently ignored.
 
-hxmutate reads the hxml you point it at, as it is. You don't need a second copy or an extra library in it. Targets other than Neko and `--interp`, and `--next`, `--each` and `--connect`, are rejected with the line they're on.
+hxmutate reads the hxml you point it at, as it is. You don't need a second copy or an extra library in it. Targets other than `--interp`, Neko, hxcpp and JS, and `--next`, `--each` and `--connect`, are rejected with the line they're on.
 
 ## Command line
 
@@ -316,7 +385,10 @@ Exit codes: `0` when the run finished (and the score met `thresholds.break`, if 
 
 ## Not there yet
 
-- Targets other than Neko and `--interp` (hxcpp, HashLink, JS), and Lime targets other than `neko`
+- JS in a browser, such as Lime's `html5` target. JS runs on Node only
+- HashLink, and the other Haxe targets
+- One report across several targets. A run has one target
+- Lime targets other than `neko`, `windows`, `linux` and `mac`
 - Building from OpenFL `project.xml` files
 - More mutators (strings)
 

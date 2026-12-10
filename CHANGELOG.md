@@ -1,4 +1,29 @@
-# Changelog
+﻿# Changelog
+
+## 0.6.0 - 2026-12-09
+
+hxmutate now tests on hxcpp, on JS with Node, and on Lime's native targets.
+
+### Changes you will see
+
+- Mutant ids are the same as in 0.5.0, so `--only`, `ignore`, the reports and `survivors.txt` need no change. What changed is the number a mutant has inside the build (`Active.is(N)`, the number in the coverage file): it is made from the mutant's file, function, mutator and text, and no longer counts the mutants before it. You don't use that number. A run stopped under 0.5.0 starts over, as it does for any new version.
+- An hxml with `-cpp` or `-js`, and a Lime project with `lime.target` `windows`, `linux` or `mac`, used to be rejected. They run now.
+- An hxml with `-js` and another target is an error.
+
+### Added
+
+- hxcpp: an hxml with `-cpp DIR` is built once, by Haxe and then the C++ compiler. A test run is the hxml's `--cmd` lines, or the program hxcpp built in `DIR`.
+- C++ that doesn't compile: when the C++ compiler rejects a Haxe file's code, every mutant of that file is `CompileError`, with the compiler's first message as the reason, and the build is tried again without them. C++ that fails with no mutant in it stops the run and shows the compiler's errors.
+- Building again: a second run compiles only the C++ that changed. The objects stay in the `-cpp` folder, or in `.hxmutate/build/<target>/obj` for Lime.
+- JS on Node: an hxml with `-js FILE` is built once, and a test run is the hxml's `--cmd` lines, or `node FILE`. The project needs no extra library for it. Without `node` on the `PATH`, hxmutate stops and says so.
+- Lime: `lime.target` can be `windows`, `linux` or `mac`, on the machine of that name. Any other target, or a native one on another machine, stops with exit 2. Windows is tested, Linux is tried in CI, and mac has not been tried.
+- CI builds hxcpp with MSVC on Windows and g++ on Linux.
+
+### Not yet
+
+- JS in a browser (Lime's `html5`).
+- HashLink.
+- One report across several targets.
 
 ## 0.5.0 - 2026-12-09
 
