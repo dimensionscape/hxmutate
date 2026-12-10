@@ -7,3 +7,4 @@ dist/
 .hxmutate/
 fixtures/**/.hxmutate/
 fixtures/coverage/copies/
+fixtures/jsnode/**/log.txt

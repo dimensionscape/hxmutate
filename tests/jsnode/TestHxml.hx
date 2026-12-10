@@ -11,14 +11,14 @@ class TestHxml extends utest.Test {
 
 	function testJsBuildKeepsCmdLinesAside() {
 		var p = plan("-main A\n-lib utest\n-js bin/t.js\n--cmd node bin/t.js\n-cmd echo done");
-		Assert.equals("bin/t.js", p.js);
-		Assert.isNull(p.neko);
+		Assert.equals("js", p.kind);
+		Assert.equals("bin/t.js", p.out);
 		Assert.same(["node bin/t.js", "echo done"], p.cmds);
 		Assert.equals("-main A\n-lib utest\n-js bin/t.js\n", p.build);
 	}
 
 	function testLongOptionToo() {
-		Assert.equals("t.js", plan("--js t.js").js);
+		Assert.equals("t.js", plan("--js t.js").out);
 	}
 
 	function testAnotherTargetInTheSameBuildIsRefused() {
@@ -28,6 +28,6 @@ class TestHxml extends utest.Test {
 		} catch (f:hxmutate.Failure) {
 			message = f.message;
 		}
-		Assert.stringContains("-neko and -js", message);
+		Assert.stringContains("-js and -neko in one build", message);
 	}
 }
