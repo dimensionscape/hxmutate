@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<project>
+
+	<meta title="Cells" package="hxmutate.fixture.cells" version="1.0.0" company="hxmutate" />
+	<app file="CellTests" main="TestMain" />
+	<window hidden="true" />
+
+	<source path="src" />
+	<source path="test" />
+
+	<haxelib name="lime" />
+	<haxelib name="utest" />
+
+	<!-- the C++ of a function nobody calls is not written, so that only a mutant can break it -->
+	<haxeflag name="-dce" value="full" />
+</project>

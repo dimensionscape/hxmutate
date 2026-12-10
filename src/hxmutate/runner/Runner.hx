@@ -94,7 +94,7 @@ class Runner {
 		if (built.mutants.length == 0)
 			throw new Failure(nothingToMutate(dir, cfg));
 		if (plan.program != null && plan.test.length == 1 && plan.test[0].program == plan.program && !FileSystem.exists(plan.program))
-			throw new Failure('the build made no program at ${plan.program}: hxmutate runs it when the hxml has no --cmd line');
+			throw new Failure('the build made no program at ${plan.program}: hxmutate runs it when nothing else says what to run');
 		if (options != null && options.list) {
 			for (line in listLines(dir, built.mutants))
 				print(line);
@@ -230,6 +230,6 @@ class Runner {
 	}
 
 	static function removeDir(path:String):Void {
-		hxmutate.Files.deleteAll(path);
+		hxmutate.Files.deleteExcept(path, Lime.cppFolders(path));
 	}
 }

@@ -62,7 +62,9 @@ class Plan {
 			return ["-cp", lib, "-D", "hxmutate_settings=" + settingsPath, "--macro", "hxmutate.Mutator.apply()", "--macro", "hxmutate.UtestHook.install()"].concat(extra).concat([hxml]);
 		}
 
-		if (cfg.lime != null)
+		if (cfg.lime != null) {
+			Lime.needThisMachine(cfg);
+			var test = Lime.test(cfg, runDir, workDir);
 			return {
 				dir: dir,
 				runDir: runDir,
@@ -72,11 +74,12 @@ class Plan {
 				settingsPath: settingsPath,
 				manifestPath: manifestPath,
 				typeCheck: Lime.build(cfg, workDir, settingsPath, lib),
-				test: Lime.test(cfg, runDir, workDir),
+				test: test,
 				buildHxml: null,
-				cppDir: null,
-				program: null
+				cppDir: Lime.cppDir(cfg, workDir),
+				program: Lime.cppDir(cfg, workDir) != null && cfg.run == null ? test[0].program : null
 			};
+		}
 
 		var analysis = Hxml.analyse(Hxml.read(cfg.hxml, runDir));
 		var kept = analysis.kind != null;

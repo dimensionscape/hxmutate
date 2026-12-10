@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main limenative.Main
+-neko bin/limenative.n
+--cmd neko bin/limenative.n

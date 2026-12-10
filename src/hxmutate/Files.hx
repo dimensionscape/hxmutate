@@ -26,6 +26,24 @@ class Files {
 		retry(path, () -> FileSystem.deleteDirectory(path));
 	}
 
+	/**
+		Deletes the file, or the folder and everything in it, except the folders in `keep` (absolute, as
+		`path` is written) and the folders that hold them.
+	**/
+	public static function deleteExcept(path:String, keep:Array<String>):Void {
+		if (!FileSystem.exists(path))
+			return;
+		var inside = [for (k in keep) if (k == path || k.indexOf(path + "/") == 0) k];
+		if (inside.length == 0) {
+			deleteAll(path);
+			return;
+		}
+		if (inside.indexOf(path) >= 0)
+			return;
+		for (f in FileSystem.readDirectory(path))
+			deleteExcept(path + "/" + f, keep);
+	}
+
 	static function retry(path:String, remove:() -> Void):Void {
 		for (i in 0...40) {
 			if (!FileSystem.exists(path))

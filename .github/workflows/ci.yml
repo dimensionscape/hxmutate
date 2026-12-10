@@ -2,7 +2,7 @@ name: ci
 
 # design.md section 9: on every push, Windows and Linux, Haxe 4.3.7, every check, then pack
 # and the install-from-zip check. The hxcpp check needs hxcpp 4.3.2 and a C++ compiler (MSVC, g++).
-# The weekly Lime run is not here yet.
+# The weekly Lime run is not here yet. The lime-linux job tries a native Lime build on Linux (see there).
 #
 # The checks (.checks/*.json) run from the folder that holds them. If the mirror keeps this
 # folder at its root, `working-directory` below is `.`; if the export puts it elsewhere, change it.
@@ -121,3 +121,30 @@ jobs:
       # program on its own, which packs its own zip and installs it into an empty local repository.
       - name: Install from the zip (every OS)
         run: haxe tests/install.hxml
+
+  # An experiment: the native Lime check on Linux (.checks/limenative.json), with Lime 8.3.0's own Linux64
+  # ndll, g++ and a virtual display. A failure here doesn't fail the workflow: it says what Linux lacks.
+  lime-linux:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      HXMUTATE_REQUIRE_LIME: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Haxe 4.3.7
+        uses: krdlab/setup-haxe@v1.5.1
+        with:
+          haxe-version: 4.3.7
+
+      - name: Install utest, hxcpp and Lime
+        run: |
+          haxelib install utest 1.13.2 --always
+          haxelib install hxcpp 4.3.2 --always
+          haxelib install lime 8.3.0 --always
+
+      - name: g++
+        run: g++ --version
+
+      - name: The native Lime check
+        run: xvfb-run -a haxe tests/limenative.hxml

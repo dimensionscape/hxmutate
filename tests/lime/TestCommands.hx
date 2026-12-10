@@ -1,5 +1,6 @@
 package lime;
 
+import hxmutate.Failure;
 import hxmutate.runner.Config;
 import hxmutate.runner.Lime;
 import utest.Assert;
@@ -46,5 +47,33 @@ class TestCommands extends utest.Test {
 		Assert.equals("xvfb-run", t[0].program);
 		Assert.same(["-a", "./App"], t[0].args);
 		Assert.equals("/p/.hxmutate/build/neko/bin", t[0].cwd);
+	}
+
+	function testNativeTargetsBuildWithTheSameCommand() {
+		for (t in ["windows", "linux", "mac"]) {
+			var cfg = settings('{"lime": {"target": "$t", "args": ["-release"]}}');
+			var c = Lime.build(cfg, "/p/.hxmutate", "/p/.hxmutate/settings.json", "/h/src");
+			Assert.same(["run", "lime", "build", t, "-release"], c.args.slice(0, 5));
+			Assert.equals("/p/.hxmutate/build/" + t + "/obj", Lime.cppDir(cfg, "/p/.hxmutate"));
+		}
+	}
+
+	function testNekoHasNoCppFolder() {
+		Assert.isNull(Lime.cppDir(settings('{"lime": {"target": "neko"}}'), "/p/.hxmutate"));
+	}
+
+	function testAnotherMachinesTargetIsAnErrorThatNamesIt() {
+		var cfg = settings('{"lime": {"target": "mac"}}');
+		var message:String = null;
+		try {
+			Lime.needThisMachine(cfg, "windows");
+		} catch (f:Failure) {
+			message = f.message;
+		}
+		Assert.equals('hxmutate.json: field "lime.target" is "mac", which only builds and runs on a Mac machine, and this machine is Windows: use "windows"', message);
+		// This machine's own target, and a target no machine is named for, are fine.
+		Lime.needThisMachine(cfg, "mac");
+		Lime.needThisMachine(settings('{"lime": {"target": "neko"}}'), "linux");
+		Assert.pass();
 	}
 }

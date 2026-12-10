@@ -127,9 +127,9 @@ class TestConfig extends utest.Test {
 		Assert.equals('hxmutate.json: the fields "hxml" and "lime" can\'t both be set: use one', fails('{"hxml": "t.hxml", "lime": {"target": "neko"}}'));
 		Assert.equals('hxmutate.json: field "lime" must be an object with a "target"', fails('{"lime": "neko"}'));
 		Assert.equals('hxmutate.json: field "lime.target" is required', fails('{"lime": {}}'));
-		Assert.equals('hxmutate.json: field "lime.target" is "hl", which hxmutate doesn\'t support: it supports neko', fails('{"lime": {"target": "hl"}}'));
-		Assert.equals('hxmutate.json: field "lime.target" is "windows", which hxmutate doesn\'t support: it supports neko', fails('{"lime": {"target": "windows"}}'));
-		Assert.equals('hxmutate.json: field "lime.target" must be a Lime target: neko', fails('{"lime": {"target": 3}}'));
+		Assert.equals('hxmutate.json: field "lime.target" is "hl", which hxmutate doesn\'t support: it supports neko, windows, linux, mac', fails('{"lime": {"target": "hl"}}'));
+		Assert.equals('hxmutate.json: field "lime.target" is "html5", which hxmutate doesn\'t support: it supports neko, windows, linux, mac', fails('{"lime": {"target": "html5"}}'));
+		Assert.equals('hxmutate.json: field "lime.target" must be a Lime target: neko, windows, linux, mac', fails('{"lime": {"target": 3}}'));
 		Assert.equals('hxmutate.json: unknown field "lime.flags"', fails('{"lime": {"target": "neko", "flags": []}}'));
 		Assert.equals('hxmutate.json: field "lime.args" must be a list of strings', fails('{"lime": {"target": "neko", "args": "-release"}}'));
 		Assert.equals('hxmutate.json: field "lime.args" must be a list of strings', fails('{"lime": {"target": "neko", "args": [1]}}'));

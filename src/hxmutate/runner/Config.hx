@@ -302,7 +302,7 @@ class Config {
 	}
 
 	/** The Lime targets hxmutate can build and run. **/
-	public static final limeTargets = ["neko"];
+	public static final limeTargets = ["neko", "windows", "linux", "mac"];
 
 	static function parseLime(l:Dynamic):LimeSettings {
 		if (!isObject(l))

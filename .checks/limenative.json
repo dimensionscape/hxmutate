@@ -1,0 +1,1 @@
+{"run": ["haxe", "tests/limenative.hxml"], "inputs": ["src/hxmutate/runner/Lime.hx", "src/hxmutate/runner/Plan.hx", "src/hxmutate/runner/Config.hx", "src/hxmutate/runner/Build.hx", "src/hxmutate/runner/CppErrors.hx", "src/hxmutate/runner/Runner.hx", "src/hxmutate/runner/Saved.hx", "src/hxmutate/Files.hx", "tests/limenative/**", "tests/limenative.hxml", "fixtures/limenative/**"]}

@@ -1,0 +1,1 @@
+{"lime": {"target": "windows", "args": ["-release"]}, "mutate": ["src/Calc.hx", "src/Buffer.hx"], "concurrency": 1, "timeoutMS": 20000}

@@ -5,6 +5,7 @@ import hxmutate.Failure;
 import hxmutate.Paths;
 import hxmutate.runner.Config.Settings;
 import hxmutate.runner.Plan.Command;
+import sys.FileSystem;
 
 using StringTools;
 
@@ -17,6 +18,46 @@ using StringTools;
 class Lime {
 	/** The folder under `.hxmutate` that the build goes into. **/
 	public static inline var BUILD = "build";
+
+	/** The Lime targets that hxcpp builds for the machine they are named after. **/
+	public static final native = ["windows", "linux", "mac"];
+
+	/** The native Lime target of this machine. **/
+	public static function machine():String {
+		return switch Sys.systemName() {
+			case "Windows": "windows";
+			case "Mac": "mac";
+			default: "linux";
+		}
+	}
+
+	/** Stops a run whose `lime.target` is a native target of another machine. **/
+	public static function needThisMachine(cfg:Settings, ?on:String):Void {
+		var target = cfg.lime.target;
+		var here = on == null ? machine() : on;
+		if (native.indexOf(target) >= 0 && target != here)
+			throw new Failure('${Config.FILE}: field "lime.target" is "$target", which only builds and runs on a ${target == "mac" ? "Mac" : target == "windows" ? "Windows" : "Linux"} machine, and this machine is ${here == "mac" ? "a Mac" : here == "windows" ? "Windows" : "Linux"}: use "$here"');
+	}
+
+	/** The folder hxcpp writes the C++ and its object files in, for a native target (absolute); null for other targets. **/
+	public static function cppDir(cfg:Settings, workDir:String):Null<String> {
+		return native.indexOf(cfg.lime.target) < 0 ? null : buildDir(workDir) + "/" + cfg.lime.target + "/obj";
+	}
+
+	/**
+		The C++ folders of native builds under `workDir`, which a run leaves in place: the object files
+		in them are what a second run doesn't compile again.
+	**/
+	public static function cppFolders(workDir:String):Array<String> {
+		var found = [];
+		var build = buildDir(workDir);
+		if (!FileSystem.exists(build) || !FileSystem.isDirectory(build))
+			return found;
+		for (t in native)
+			if (FileSystem.exists(build + "/" + t + "/obj/Build.xml"))
+				found.push(build + "/" + t + "/obj");
+		return found;
+	}
 
 	/** The Lime command that builds: `haxelib run lime build [PROJECT] TARGET ARGS...` plus what hxmutate adds. **/
 	public static function build(cfg:Settings, workDir:String, settingsPath:String, lib:String):Command {
