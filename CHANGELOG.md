@@ -1,6 +1,6 @@
 ﻿# Changelog
 
-## 0.6.0 - 2026-12-09
+## 0.6.0 - 2026-12-10
 
 hxmutate now tests on hxcpp, on JS with Node, and on Lime's native targets.
 
