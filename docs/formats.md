@@ -83,6 +83,8 @@ Every replacement is given a position in the file `hxmutate-mutant[KEY]` (`Guard
 | `HXMUTATE_RESULTS` | runner | the test-framework adapter | built: a file the adapter appends to, one line per test that ran (see "The test framework's adapter") |
 | `HXMUTATE_WORKER` | runner | the tests | built: the worker's number, from 1 to `concurrency`; the baseline's is 1 |
 
+The `env` of `hxmutate.json` (`projects.md`) sets more variables, for the build and for every test run: `Setup.environment(env, run)` puts the run's own over them, and `Plan.runTests` and `Build` hand the result to `Exec.run`. `prepare` is run once by `Setup.prepare(dir, command, env)`, before the plan is made.
+
 A mutant's run gets its variables through `Exec.run`'s `env`, set only while its process starts (`Exec.starting`), since several runs start at once. Each worker has its own files in `.hxmutate/`: `tests-W.txt` and `results-W.txt`; the baseline's are `tests.txt` and `results.txt`, and the `tests` patterns are in `filter.txt`. A compile with `HXMUTATE_ACTIVE` set (a mutant's run on `--interp`) writes neither the manifest nor `framework` (`Guard.mutantRun`).
 
 The names are constants in `rt/Env.hx`; the runner uses them from there. A new variable gets a constant there and a row here.
