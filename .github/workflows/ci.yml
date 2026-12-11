@@ -1,7 +1,7 @@
 name: ci
 
 # design.md section 9: on every push, Windows and Linux, Haxe 4.3.7, every check, then pack
-# and the install-from-zip check. The hxcpp check needs hxcpp 4.3.2 and a C++ compiler (MSVC, g++).
+# and the install-from-zip check. The hxcpp check needs libhxcpp 6.0.4 and a C++ compiler (MSVC, g++).
 # The weekly Lime run is not here yet. The lime-linux job tries a native Lime build on Linux (see there).
 #
 # The checks (.checks/*.json) run from the folder that holds them. If the mirror keeps this
@@ -36,12 +36,6 @@ jobs:
       - name: Install utest 1.13.2
         run: haxelib install utest 1.13.2 --always
 
-      # The hxcpp check (.checks/hxcpp.json) builds test programs with hxcpp. MSVC is on windows-latest and
-      # g++ on ubuntu-latest; the Windows step puts cl.exe on the PATH for hxcpp, the Linux one shows
-      # which g++ it will use.
-      - name: Install hxcpp 4.3.2
-        run: haxelib install hxcpp 4.3.2 --always
-
       - name: C++ compiler (Windows, MSVC)
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
@@ -53,6 +47,14 @@ jobs:
       - name: Install Lime (Windows)
         if: runner.os == 'Windows'
         run: haxelib install lime --always
+
+      # The hxcpp check (.checks/hxcpp.json) builds test programs with libhxcpp, the maintained hxcpp (haxelib
+      # libhxcpp 6.0.4). Its setup makes hxcpp mean libhxcpp for everything that asks for it, the stock hxcpp
+      # Lime may install too, so it runs after Lime. MSVC is on windows-latest and g++ on ubuntu-latest.
+      - name: Install libhxcpp 6.0.4
+        run: |
+          haxelib install libhxcpp 6.0.4 --always
+          haxelib run libhxcpp setup
 
       - name: Run every check (Windows)
         if: runner.os == 'Windows'
@@ -124,8 +126,9 @@ jobs:
 
   # An experiment: the native Lime check on Linux (.checks/limenative.json), with Lime 8.3.0's own Linux64
   # ndll, g++ and a virtual display. A failure here doesn't fail the workflow: it says what Linux lacks.
-  # Its first run (48702612823) hung for 93 minutes: hxcpp 4.3.2's build tool deadlocks on Linux after a C++
-  # error in a parallel cold build. hxmutate stops such a build (Build.silentAfterCppError); the job is capped.
+  # Its first run (48702612823) hung for 93 minutes: stock hxcpp 4.3.2's build tool deadlocks on Linux after
+  # a C++ error in a parallel cold build (libhxcpp fixed it). The job runs libhxcpp; hxmutate also stops such a
+  # build (Build.silentAfterCppError), and the job is capped.
   lime-linux:
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -140,11 +143,12 @@ jobs:
         with:
           haxe-version: 4.3.7
 
-      - name: Install utest, hxcpp and Lime
+      - name: Install utest, Lime and libhxcpp
         run: |
           haxelib install utest 1.13.2 --always
-          haxelib install hxcpp 4.3.2 --always
           haxelib install lime 8.3.0 --always
+          haxelib install libhxcpp 6.0.4 --always
+          haxelib run libhxcpp setup
 
       - name: g++
         run: g++ --version
