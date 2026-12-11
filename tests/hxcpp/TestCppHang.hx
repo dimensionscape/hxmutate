@@ -36,6 +36,8 @@ class TestCppHang extends utest.Test {
 	}
 
 	function testABuildThatPrintsAnErrorAndHangsIsStoppedAndItsFileLeftOut() {
+		// The folder first: on Linux fullPath of a path that isn't there is an error.
+		mkdirs(DIR);
 		var dir = FileSystem.fullPath(DIR).replace("\\", "/");
 		mkdirs(dir + "/cpp/src");
 		mkdirs(dir + "/.hxmutate");
