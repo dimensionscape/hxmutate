@@ -129,7 +129,7 @@ jobs:
   lime-linux:
     runs-on: ubuntu-latest
     continue-on-error: true
-    timeout-minutes: 50
+    timeout-minutes: 60
     env:
       HXMUTATE_REQUIRE_LIME: "1"
     steps:
@@ -151,21 +151,33 @@ jobs:
 
       - name: Build and run the fixture by hand
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: |
           set +e
           cp -r fixtures/limenative/cpperror /tmp/cells
           cd /tmp/cells
-          echo "== lime build, $(date +%T)"
-          timeout -k 10 600 haxelib run lime build linux -release -verbose > build.log 2>&1
+          # Run 48716893387: this build alone took 77 s, but under the check hxcpp's build tool sat 25 minutes with
+          # no compiler running. Under hxmutate its input is an open pipe and the C++ of a mutant doesn't compile:
+          # each is tried here on its own.
+          echo "== lime build, input an open pipe as under hxmutate, $(date +%T)"
+          timeout -k 10 600 haxelib run lime build linux -release < <(exec sleep 1500) > build.log 2>&1
           echo "== lime build exit $?, $(date +%T)"
-          tail -n 80 build.log
+          tail -n 5 build.log
           exe=$(timeout 120 haxelib run lime display linux -release --output-file)
           echo "== program: $exe"
-          ls -la "$(dirname "$exe")"
-          cd "$(dirname "$exe")"
-          timeout -k 5 60 xvfb-run -a "$exe"
-          echo "== program exit $? (124: still running after 60 s), $(date +%T)"
+          (cd "$(dirname "$exe")" && timeout -k 5 60 xvfb-run -a "./$(basename "$exe")"; echo "== program exit $? (124: still running after 60 s), $(date +%T)")
+          cd bin/linux/obj
+          ls src | head -n 5
+          echo 'not C++' >> src/Calc.cpp
+          echo "== hxcpp on C++ that doesn't compile, input closed, $(date +%T)"
+          timeout -k 10 300 haxelib run hxcpp Build.xml -options "$PWD/Options.txt" -DHXCPP_M64 < /dev/null > err1.log 2>&1
+          echo "== hxcpp exit $? (124: still running after 300 s), $(date +%T)"
+          tail -n 20 err1.log
+          echo "== the same, input an open pipe, $(date +%T)"
+          timeout -k 10 300 haxelib run hxcpp Build.xml -options "$PWD/Options.txt" -DHXCPP_M64 < <(exec sleep 1500) > err2.log 2>&1
+          echo "== hxcpp exit $? (124: still running after 300 s), $(date +%T)"
+          tail -n 20 err2.log
+          pkill -x sleep
 
       - name: The native Lime check
         timeout-minutes: 30
