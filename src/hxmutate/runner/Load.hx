@@ -26,7 +26,7 @@ typedef Loaded = {
 /**
 	Tests under load, and verdicts checked alone (`workers.md`). Before any mutant runs, with more than
 	one worker, the unmutated tests run on every worker at once: `round`. After the other runs, a
-	verdict that load could have caused is run again with nothing else running: `checkAlone`.
+	verdict that load could have caused is run again, a few at a time, after the other runs: `checkAlone`.
 **/
 class Load {
 	/**
@@ -106,31 +106,58 @@ class Load {
 		return r.status == "Killed" && r.killedBy != null && load.unreliable.indexOf(r.killedBy[0]) >= 0;
 	}
 
+	/** How many verdicts are checked alone at once (`time.md`): a quarter of the workers, and at least one. **/
+	public static function aloneAtOnce(workers:Int):Int {
+		return Std.int(Math.max(1, Std.int(workers / 4)));
+	}
+
 	/**
-		Runs again, one at a time and after every other run, each of `jobs` (indices into `built.mutants`)
-		whose verdict load could have caused. The status of that run replaces the first. It is run as any
-		run is, so a run stopped at its limit is tried again at three times the limit.
+		Runs again, after every other run, each of `jobs` (indices into `built.mutants`) whose verdict load
+		could have caused, a few at a time (`aloneAtOnce`). The status of that run replaces the first. It is
+		run as any run is, so a run stopped at its limit is tried again at three times the limit. The lines
+		are printed in the order of `jobs`, whatever the order the runs end in.
 	**/
 	public static function checkAlone(plan:PlanData, built:Built, results:Array<MutantResult>, jobs:Array<Int>, selected:Null<Selected>, load:Loaded, saved:Null<Saved>, print:String->Void):Void {
 		var again = [for (i in jobs) if (suspect(load, results[i])) i];
 		if (again.length == 0)
 			return;
 		print('hxmutate: ${again.length} result' + (again.length == 1 ? "" : "s") + ' to check again, alone');
-		for (i in again) {
-			var m = built.mutants[i], r = results[i];
-			var was = r.status;
-			var choice = selected == null ? null : selected.choices.get(m.id);
-			var limit = choice == null ? load.aloneTimeout : Selection.timeout(choice, selected.observed, selected.cfg);
-			var run = Selection.test(plan, m.id, 1, choice, limit, load.aloneTimeout);
-			r.duration = run.seconds * 1000;
-			r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
-			r.killedBy = null;
-			r.statusReason = null;
-			if (r.status == "Killed" && selected != null)
-				TestFiles.killed(r, Selection.ran(plan, 1), run.code);
-			if (saved != null)
-				saved.add(r);
-			print('hxmutate: alone: ${r.status} (was $was) ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');
+		var atOnce = aloneAtOnce(load.workers);
+		var lock = new sys.thread.Mutex();
+		var lines:Array<Null<String>> = [for (_ in again) null];
+		var printed = 0;
+		// A sweep at one run's timeout would stop the other runs too: it is made once, at the end.
+		if (atOnce > 1)
+			Exec.sweepOnTimeout = false;
+		try {
+			Pool.run(again.length, atOnce, (job, worker) -> {
+				var i = again[job];
+				var m = built.mutants[i], r = results[i];
+				var was = r.status;
+				var choice = selected == null ? null : selected.choices.get(m.id);
+				var limit = choice == null ? load.aloneTimeout : Selection.timeout(choice, selected.observed, selected.cfg);
+				var run = Selection.test(plan, m.id, worker, choice, limit, load.aloneTimeout);
+				lock.acquire();
+				r.duration = run.seconds * 1000;
+				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
+				r.killedBy = null;
+				r.statusReason = null;
+				if (r.status == "Killed" && selected != null)
+					TestFiles.killed(r, Selection.ran(plan, worker), run.code);
+				if (saved != null)
+					saved.add(r);
+				lines[job] = 'hxmutate: alone: ${r.status} (was $was) ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}';
+				while (printed < lines.length && lines[printed] != null)
+					print(lines[printed++]);
+				lock.release();
+			});
+		} catch (e:Dynamic) {
+			Exec.sweepOnTimeout = true;
+			throw e;
+		}
+		if (atOnce > 1) {
+			Exec.sweepOnTimeout = true;
+			Tree.sweep(Exec.sweepDirs);
 		}
 	}
 }

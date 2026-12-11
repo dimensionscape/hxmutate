@@ -102,7 +102,7 @@ class Lime {
 	/** The file `lime display TARGET --output-file` prints, absolute. **/
 	static function outputFile(cfg:Settings, runDir:String, workDir:String):String {
 		var args = ["run", "lime", "display"].concat(common(cfg)).concat(["--app-path=" + buildDir(workDir), "--output-file"]);
-		var r = Exec.run("haxelib", args, 120, runDir);
+		var r = Exec.run("haxelib", args, 120, runDir, Setup.environment(cfg.env));
 		var lines = [for (l in r.stdout.replace("\r", "").split("\n")) if (l.trim() != "") l.trim()];
 		if (r.timedOut || r.code != 0 || lines.length == 0)
 			throw new Failure('lime display ${cfg.lime.target} --output-file failed${r.timedOut ? ": it ran for more than 2 minutes" : ""}:\n' + tail(r.stdout + "\n" + r.stderr));

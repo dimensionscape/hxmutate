@@ -14,7 +14,18 @@ class TestReport extends utest.Test {
 		], Report.summary(c, "reports/mutation.html"));
 	}
 
-	/** The example of `coverage.md`, "NoCoverage". **/
+	/** The example of time.md: the summary says how long the timeouts took, when there were any. **/
+	function testSummaryGivesTheTimeoutsTime() {
+		var c = {total: 182, killed: 81, timeout: 21, survived: 46, noCoverage: 34, compileErrors: 0};
+		Assert.equals("hxmutate: 182 mutants, 81 killed, 21 timeout, 46 survived, 34 no coverage, 0 compile errors (timeouts took 9 min 20 s)", Report.summary(c, "r.html", true, 560)[0]);
+		Assert.equals("hxmutate: 42 mutants, 35 killed, 0 timeout, 5 survived, 0 compile errors", Report.summary({total: 42, killed: 35, timeout: 0, survived: 5, compileErrors: 0}, "r.html", false, 0)[0]);
+		Assert.equals("26 s", Report.duration(26.4));
+		Assert.equals("2 min", Report.duration(120));
+		Assert.equals("1 h 5 min", Report.duration(3900));
+		Assert.equals("1 h", Report.duration(3600));
+	}
+
+	/** The example of coverage.md, "NoCoverage". **/
 	function testSummaryWithCoverage() {
 		var c = {total: 3219, killed: 1204, timeout: 3, survived: 453, compileErrors: 2, noCoverage: 1557};
 		Assert.same([

@@ -19,6 +19,10 @@ typedef Settings = {
 	lime:Null<LimeSettings>,
 	dir:String,
 	run:Null<Array<String>>,
+	// A command run once in `dir` before the build (`projects.md`); null for none
+	prepare:Null<Array<String>>,
+	// Environment variables for the build and every test run, on top of hxmutate's own
+	env:Map<String, String>,
 	// What to mutate
 	mutate:Array<String>,
 	ignore:Array<IgnoreEntry>,
@@ -72,6 +76,8 @@ class Config {
 		"lime",
 		"dir",
 		"run",
+		"prepare",
+		"env",
 		// mutate
 		"mutate",
 		"ignore",
@@ -103,9 +109,11 @@ class Config {
 		if (!FileSystem.exists(runDir) || !FileSystem.isDirectory(runDir))
 			throw new Failure('$FILE: field "dir" names ${settings.dir}, which isn\x27t a folder');
 		var where = settings.dir == "." ? "" : " in " + settings.dir;
-		if (settings.hxml != null && !FileSystem.exists(runDir + "/" + settings.hxml))
+		// A `prepare` command may write the files that are named: they are looked for when the build starts.
+		var written = settings.prepare != null;
+		if (!written && settings.hxml != null && !FileSystem.exists(runDir + "/" + settings.hxml))
 			throw new Failure('$FILE: field "hxml" names ${settings.hxml}, which doesn\x27t exist$where');
-		if (settings.lime != null && settings.lime.project != null && !FileSystem.exists(runDir + "/" + settings.lime.project))
+		if (!written && settings.lime != null && settings.lime.project != null && !FileSystem.exists(runDir + "/" + settings.lime.project))
 			throw new Failure('$FILE: field "lime.project" names ${settings.lime.project}, which doesn\x27t exist$where');
 		return settings;
 	}
@@ -146,6 +154,30 @@ class Config {
 				if (!(a is String) || (a == "" && a == (r : Array<Dynamic>)[0]))
 					throw new Failure('$FILE: field "run" must be a command: a list of strings, the program first');
 			run = r;
+		}
+
+		var prepare:Null<Array<String>> = null;
+		if (Reflect.hasField(data, "prepare")) {
+			var r:Dynamic = Reflect.field(data, "prepare");
+			if (!(r is Array) || (r : Array<Dynamic>).length == 0)
+				throw new Failure('$FILE: field "prepare" must be a command: a list of strings, the program first');
+			for (a in (r : Array<Dynamic>))
+				if (!(a is String) || (a == "" && a == (r : Array<Dynamic>)[0]))
+					throw new Failure('$FILE: field "prepare" must be a command: a list of strings, the program first');
+			prepare = r;
+		}
+
+		var env = new Map<String, String>();
+		if (Reflect.hasField(data, "env")) {
+			var e:Dynamic = Reflect.field(data, "env");
+			if (!isObject(e))
+				throw new Failure('$FILE: field "env" must be an object of environment variables: names and string values');
+			for (k in Reflect.fields(e)) {
+				var v:Dynamic = Reflect.field(e, k);
+				if (k == "" || k.indexOf("=") >= 0 || !(v is String))
+					throw new Failure('$FILE: field "env" must be an object of environment variables: names and string values (see "$k")');
+				env.set(k, v);
+			}
 		}
 
 		// --- mutate
@@ -278,6 +310,8 @@ class Config {
 			lime: lime,
 			dir: dir,
 			run: run,
+			prepare: prepare,
+			env: env,
 			// mutate
 			mutate: mutate,
 			ignore: ignore,

@@ -25,6 +25,21 @@ class TestConfig extends utest.Test {
 		Assert.equals("reports", s.reportDir);
 	}
 
+	/** `prepare` and `env` (projects.md). **/
+	function testPrepareAndEnv() {
+		var s = Config.parse('{"hxml": "t.hxml"}');
+		Assert.isNull(s.prepare);
+		Assert.isFalse(s.env.keys().hasNext());
+		s = Config.parse('{"hxml": "t.hxml", "prepare": ["haxe", "--run", "Make"], "env": {"SDL_VIDEODRIVER": "dummy", "EMPTY": ""}}');
+		Assert.same(["haxe", "--run", "Make"], s.prepare);
+		Assert.equals("dummy", s.env.get("SDL_VIDEODRIVER"));
+		Assert.equals("", s.env.get("EMPTY"));
+		for (bad in ['"prepare": []', '"prepare": "make"', '"prepare": [1]', '"prepare": [""]'])
+			Assert.stringContains('field "prepare" must be a command', fails('{"hxml": "t.hxml", ' + bad + '}'));
+		for (bad in ['"env": []', '"env": {"A": 1}', '"env": {"A=B": "x"}', '"env": "A=1"'])
+			Assert.stringContains('field "env" must be an object of environment variables', fails('{"hxml": "t.hxml", ' + bad + '}'));
+	}
+
 	function testCoverageAnalysis() {
 		Assert.equals("perTest", Config.parse('{"hxml": "t.hxml"}').coverageAnalysis);
 		for (v in ["off", "all", "perTest"])

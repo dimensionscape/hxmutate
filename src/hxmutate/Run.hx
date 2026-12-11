@@ -22,6 +22,11 @@ class Run {
 			Sys.println('hxmutate ${Version.VERSION}');
 			Sys.exit(0);
 		}
+		// `--help` and `-h` print each option and exit 0.
+		if (args.indexOf("--help") >= 0 || args.indexOf("-h") >= 0) {
+			Sys.println(Cli.help());
+			Sys.exit(0);
+		}
 		var libDir = Sys.getCwd();
 		var projectDir = Sys.getCwd();
 		if (Sys.getEnv("HAXELIB_RUN") == "1" && args.length > 0)

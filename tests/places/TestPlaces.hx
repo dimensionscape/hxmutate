@@ -8,15 +8,20 @@ import sys.FileSystem;
 import sys.io.File;
 import utest.Assert;
 
+using StringTools;
+
 /** Where mutants go: the walk over the code, how they are numbered and listed, and the report that follows. **/
 class TestPlaces extends FixtureTest {
 	function testBasic() {
 		Assert.equals(0, run("places/basic"));
 		Assert.same([
-			"hxmutate: 14 mutants, 10 killed, 1 timeout, 3 survived, 0 no coverage, 0 compile errors",
 			"mutation score: 78.6% (78.6% of covered)",
 			"report: reports/mutation.html"
-		], out.slice(out.length - 3));
+		], out.slice(out.length - 2));
+		// The summary says how long the timeout took (`time.md`).
+		var summary = out[out.length - 3];
+		Assert.isTrue(summary.startsWith("hxmutate: 14 mutants, 10 killed, 1 timeout, 3 survived, 0 no coverage, 0 compile errors (timeouts took "), summary);
+		Assert.isTrue(summary.endsWith(")"), summary);
 
 		var r = report("places/basic");
 		Assert.equals("2", r.schemaVersion);

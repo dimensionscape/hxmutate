@@ -34,11 +34,12 @@ src/hxmutate/
     Build.hx              builds with every mutant; leaves out those that don't type-check
     CompilerErrors.hx     finds mutants in the compiler's errors
     Baseline.hx           the run with no mutant; its time; records coverage
+    Setup.hx              a project's own setup: the `prepare` command and the `env` variables (`projects.md`)
     CoverageFile.hx       reads the coverage file
     Reach.hx              which mutants the baseline reached, through the manifest
     Mutants.hx            one test run per mutant: outcome, timeout, progress lines in the report's order
     Pool.hx               runs jobs on several workers at once (concurrency)
-    Load.hx               tests under load (the unmutated tests on every worker at once, before any mutant) and the runs of verdicts that load could have caused, again alone at the end
+    Load.hx               tests under load (the unmutated tests on every worker at once, before any mutant) and the runs of verdicts that load could have caused, again, a quarter of the workers at a time, at the end
     Saved.hx              saves each result as it finishes, and decides whether a stopped run can be continued
     Cpu.hx                the logical processors, for concurrency's default
     Exec.hx               starts a process, with a timeout and its own environment; a stopped run takes its whole process tree
@@ -89,6 +90,7 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `rt` | `haxe tests/rt.hxml` | `rt/` | 1 s |
 | `build` | `haxe tests/build.hxml` | `Build.hx`, `CompilerErrors.hx`, `fixtures/build/` | 4 s |
 | `baseline` | `haxe tests/baseline.hxml` | `Baseline.hx`, `fixtures/baseline/` | 3 s |
+| `setup` | `haxe tests/setup.hxml` | `runner/Setup.hx`, `Baseline.hx`, `Cli.hx`, `Run.hx`, `Runner.hx`, `fixtures/setup/`: `prepare`, `env`, the no-test warning, `--help` | 25 s |
 | `runner` | `haxe tests/runner.hxml` | `Run.hx`, `Runner.hx`, `Plan.hx`, `Cli.hx`, `Mutants.hx`, `fixtures/runner/` | 8 s |
 | `places` | `haxe tests/places.hxml` | `Mutator.hx`, `Guard.hx`, `Manifest.hx`, `MutatorSettings.hx`, `fixtures/places/` | 19 s |
 | `mutators` | `haxe tests/mutators.hxml` | `mutators/`, `fixtures/mutators/` | 19 s |

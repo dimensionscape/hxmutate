@@ -43,12 +43,15 @@ class Mutants {
 		return reached == null || reached.exists(id);
 	}
 
-	/** `hxmutate: 3219 mutants to run, about 4 h 50 min`, the time shared out over `workers`. **/
-	public static function announce(runs:Int, baselineSeconds:Float, workers = 1):String {
+	/**
+		`hxmutate: 3219 mutants to run, about 4 h 50 min, not counting the build or timeouts`, the time shared out
+		over `workers`. It says what it leaves out (`time.md`): the C++ build when `cpp`, and mutants that time out.
+	**/
+	public static function announce(runs:Int, baselineSeconds:Float, workers = 1, cpp = false):String {
 		var seconds = runs * baselineSeconds / Math.max(1, Math.min(workers, runs));
 		var minutes = Math.round(seconds / 60);
 		var about = if (seconds < 60) Std.int(Math.max(1, Math.round(seconds))) + " s" else if (minutes < 60) minutes + " min" else Std.int(minutes / 60) + " h " + (minutes % 60) + " min";
-		return 'hxmutate: $runs mutant' + (runs == 1 ? "" : "s") + ' to run, about $about';
+		return 'hxmutate: $runs mutant' + (runs == 1 ? "" : "s") + ' to run, about $about, not counting the ' + (cpp ? "C++ build" : "build") + ' or timeouts';
 	}
 
 	/**

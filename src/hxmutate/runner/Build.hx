@@ -107,7 +107,7 @@ class Build {
 		});
 		Manifest.delete(plan.manifestPath);
 		var hung = plan.cppDir == null ? null : {seconds: silentAfterCppError, isError: isCppError};
-		var r = Exec.run(plan.typeCheck.program, plan.typeCheck.args, null, null, null, hung);
+		var r = Exec.run(plan.typeCheck.program, plan.typeCheck.args, null, null, Setup.environment(plan.env), hung);
 		return {ok: r.code == 0, output: CompilerErrors.plain((r.stderr + "\n" + r.stdout).trim())};
 	}
 

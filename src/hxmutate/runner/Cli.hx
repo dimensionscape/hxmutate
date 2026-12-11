@@ -28,6 +28,25 @@ typedef Options = {
 }
 
 class Cli {
+	/** What `--help` and `-h` print: each option with one line about it. **/
+	public static function help():String {
+		return [
+			"usage: haxelib run hxmutate [options]",
+			"",
+			"Mutation testing for Haxe: runs from the folder that holds hxmutate.json.",
+			"",
+			"options:",
+			"  --mutate PATTERN      mutate the files this glob matches, in place of `mutate` (repeat for more)",
+			"  --tests PATTERN       run only the tests this pattern picks, in place of `tests` (repeat for more)",
+			"  --list                print the mutants and stop, with no test run",
+			"  --only ID             test only this mutant and print its status (repeat for more)",
+			"  --concurrency N       test N mutants at once, in place of `concurrency`",
+			"  --fresh               start over, whatever a stopped run saved",
+			"  --version             print the version",
+			"  --help, -h            print this help"
+		].join("\n");
+	}
+
 	/** `args` is what the command line holds after the project folder haxelib appends. **/
 	public static function parse(args:Array<String>):Options {
 		var o:Options = {list: false};

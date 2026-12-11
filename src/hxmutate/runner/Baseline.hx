@@ -35,6 +35,18 @@ class Baseline {
 		return baseline.seconds;
 	}
 
+	/** The line printed when the baseline passed but a test framework hxmutate knows reported no test (`projects.md`). **/
+	public static inline var NO_TEST = "hxmutate: warning: the tests passed with no mutant active, but no test ran: check that the test program starts its tests";
+
+	/**
+		Warns, and the run goes on, when the baseline passed and the framework reported no test. Only
+		with a framework hxmutate knows: a program judged by its exit status alone has none.
+	**/
+	public static function warnIfNoTest(plan:PlanData, print:String->Void):Void {
+		if (FileSystem.exists(plan.workDir + "/" + hxmutate.UtestHook.FRAMEWORK) && Selection.ran(plan).length == 0)
+			print(NO_TEST);
+	}
+
 	static function tail(text:String, lines = 30):String {
 		var all = text.trim().split("\n");
 		return all.slice(Std.int(Math.max(0, all.length - lines))).join("\n");

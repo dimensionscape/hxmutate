@@ -1,0 +1,1 @@
+{"hxml": "out/test.hxml", "prepare": ["haxe", "--run", "Make"]}

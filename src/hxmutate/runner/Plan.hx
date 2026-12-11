@@ -45,7 +45,9 @@ typedef PlanData = {
 	/** The folder an hxcpp build writes (absolute): it holds the generated C++ and the compiler's object files, and is kept between runs. Null for other builds. **/
 	cppDir:Null<String>,
 	/** The program a kept build makes, when the tests run it with no `--cmd` line: absolute. **/
-	program:Null<String>
+	program:Null<String>,
+	/** The `env` of the configuration: set for the build and for every test run (`Setup.environment`). **/
+	env:Map<String, String>
 }
 
 class Plan {
@@ -77,7 +79,8 @@ class Plan {
 				test: test,
 				buildHxml: null,
 				cppDir: Lime.cppDir(cfg, workDir),
-				program: Lime.cppDir(cfg, workDir) != null && cfg.run == null ? test[0].program : null
+				program: Lime.cppDir(cfg, workDir) != null && cfg.run == null ? test[0].program : null,
+				env: cfg.env
 			};
 		}
 
@@ -104,7 +107,8 @@ class Plan {
 			test: test,
 			buildHxml: kept ? {path: copy, text: analysis.build} : null,
 			cppDir: cppDir,
-			program: program
+			program: program,
+			env: cfg.env
 		};
 	}
 
@@ -137,6 +141,7 @@ class Plan {
 	**/
 	public static function runTests(plan:PlanData, ?timeout:Float, ?env:Map<String, String>):ExecResult {
 		var total:ExecResult = {code: 0, timedOut: false, stdout: "", stderr: "", seconds: 0};
+		env = Setup.environment(plan.env, env);
 		for (c in plan.test) {
 			var left = timeout == null ? null : Math.max(0.001, timeout - total.seconds);
 			var r = Exec.run(c.program, c.args, left, c.cwd, env);

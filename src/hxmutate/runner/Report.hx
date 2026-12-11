@@ -81,15 +81,36 @@ class Report {
 		return '${Std.int(tenths / 10)}.${tenths % 10}%';
 	}
 
+	/** The seconds the runs that ended `Timeout` took, added up. **/
+	public static function timeoutSeconds(results:Array<MutantResult>):Float {
+		var ms = 0.0;
+		for (r in results)
+			if (r.status == "Timeout" && r.duration != null)
+				ms += r.duration;
+		return ms / 1000;
+	}
+
+	/** `26 s`, `9 min 20 s`, `1 h 5 min`: whole seconds, with the units that are not 0. **/
+	public static function duration(seconds:Float):String {
+		var s = Math.round(seconds);
+		if (s < 60)
+			return s + " s";
+		if (s < 3600)
+			return Std.int(s / 60) + " min" + (s % 60 == 0 ? "" : " " + (s % 60) + " s");
+		var m = Std.int((s % 3600) / 60);
+		return Std.int(s / 3600) + " h" + (m == 0 ? "" : " " + m + " min");
+	}
+
 	/** With `covered` (coverage analysis on) the summary also gives the count of mutants no test reached and the score of those that were. **/
-	public static function summary(c:Counts, htmlPath:String, covered = false):Array<String> {
+	public static function summary(c:Counts, htmlPath:String, covered = false, ?timeoutSeconds:Float):Array<String> {
 		inline function n(count:Int, one:String, many:String)
 			return '$count ${count == 1 ? one : many}';
 		var none = covered ? ', ${noCoverage(c)} no coverage' : "";
 		var skipped = ignored(c) > 0 ? ', ${ignored(c)} ignored' : "";
 		var ofCovered = covered ? ' (${formatScore(scoreOfCovered(c))} of covered)' : "";
+		var took = c.timeout > 0 && timeoutSeconds != null && timeoutSeconds > 0 ? ' (timeouts took ${duration(timeoutSeconds)})' : "";
 		return [
-			'hxmutate: ${n(c.total, "mutant", "mutants")}, ${c.killed} killed, ${c.timeout} timeout, ${c.survived} survived$none$skipped, ${n(c.compileErrors, "compile error", "compile errors")}',
+			'hxmutate: ${n(c.total, "mutant", "mutants")}, ${c.killed} killed, ${c.timeout} timeout, ${c.survived} survived$none$skipped, ${n(c.compileErrors, "compile error", "compile errors")}$took',
 			'mutation score: ${formatScore(score(c))}$ofCovered',
 			'report: $htmlPath'
 		];

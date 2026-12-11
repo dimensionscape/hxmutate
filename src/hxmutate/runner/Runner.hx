@@ -1,5 +1,6 @@
 package hxmutate.runner;
 
+import haxe.io.Path;
 import hxmutate.Failure;
 import hxmutate.Glob;
 import hxmutate.Manifest;
@@ -77,6 +78,8 @@ class Runner {
 			cfg.concurrency = options.concurrency;
 		var workers = cfg.concurrency != null ? cfg.concurrency : Cpu.defaultWorkers();
 
+		// Once, in `dir`, before the build: it may write the files the build reads (`projects.md`).
+		Setup.prepare(Paths.normalize(Path.isAbsolute(cfg.dir) ? cfg.dir : Path.normalize(dir + "/" + cfg.dir)), cfg.prepare, Setup.environment(cfg.env));
 		var plan = Plan.make(dir, cfg, libDir);
 		Sys.setCwd(plan.runDir);
 		try {
@@ -115,6 +118,7 @@ class Runner {
 			throw new Failure('tests (or --tests) needs a test framework hxmutate knows, and the build has none');
 		Selection.beforeBaseline(plan, cfg.tests);
 		var baselineSeconds = Baseline.run(plan, cfg.dryRunTimeoutMinutes, coverage);
+		Baseline.warnIfNoTest(plan, print);
 		var depends = Selection.afterBaseline(plan);
 		var reached = coverage == null ? null : reachedBy(coverage, built.mutants);
 		var selected = coverage == null ? null : Selection.prepare(plan, cfg, built, CoverageFile.read(coverage), baselineSeconds, depends, print);
@@ -129,7 +133,7 @@ class Runner {
 		}
 		var runs = Mutants.runs(built, reached, selected, ignores);
 		var saved = Saved.open(plan.workDir, dir, options, compiled == null || compiled.files == null ? [] : compiled.files, built.mutants.length - runs, built.mutants.length, print);
-		print(Mutants.announce(runs - Std.int(Math.min(saved.count, runs)), baselineSeconds, workers));
+		print(Mutants.announce(runs - Std.int(Math.min(saved.count, runs)), baselineSeconds, workers, plan.cppDir != null));
 		var results = Mutants.run(plan, built, timeout, print, reached, selected, ignores, workers, saved, load);
 
 		var sources = new Map<String, String>();
@@ -149,7 +153,7 @@ class Runner {
 		removeDir(plan.workDir);
 
 		var counts = Report.counts(results);
-		for (line in Report.summary(counts, plan.reportDirName + "/mutation.html", coverage != null))
+		for (line in Report.summary(counts, plan.reportDirName + "/mutation.html", coverage != null, Report.timeoutSeconds(results)))
 			print(line);
 
 		if (unnamed > 0)

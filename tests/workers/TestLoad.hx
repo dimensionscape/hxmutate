@@ -3,6 +3,7 @@ package workers;
 import hxmutate.runner.Config;
 import hxmutate.runner.Load;
 import hxmutate.runner.Load.Loaded;
+import hxmutate.runner.Mutants;
 import hxmutate.runner.Report.MutantResult;
 import hxmutate.runner.Runner;
 import hxmutate.runner.Selection;
@@ -18,6 +19,22 @@ class TestLoad extends FixtureTest {
 	function testTheUnreliableLine() {
 		Assert.equals("hxmutate: 1 test is unreliable under load: system.TimerTest.testDelay", Load.unreliableLine(["system.TimerTest.testDelay"]));
 		Assert.equals("hxmutate: 2 tests are unreliable under load: A.a, B.b", Load.unreliableLine(["A.a", "B.b"]));
+	}
+
+	/** time.md: a quarter of the workers, and at least one. **/
+	function testVerdictsAreCheckedAloneAFewAtATime() {
+		Assert.equals(1, Load.aloneAtOnce(1));
+		Assert.equals(1, Load.aloneAtOnce(3));
+		Assert.equals(1, Load.aloneAtOnce(4));
+		Assert.equals(2, Load.aloneAtOnce(8));
+		Assert.equals(4, Load.aloneAtOnce(16));
+		Assert.equals(5, Load.aloneAtOnce(23));
+	}
+
+	/** time.md: the estimate says what it doesn't count. **/
+	function testTheEstimateSaysWhatItLeavesOut() {
+		Assert.equals("hxmutate: 1053 mutants to run, about 18 s, not counting the C++ build or timeouts", Mutants.announce(1053, 1.0, 58, true));
+		Assert.equals("hxmutate: 1 mutant to run, about 2 s, not counting the build or timeouts", Mutants.announce(1, 2.0));
 	}
 
 	function testWhatLoadCouldHaveCaused() {
@@ -81,6 +98,15 @@ class TestLoad extends FixtureTest {
 			Assert.stringContains("alone: Survived (was Timeout)", l);
 		Assert.same(alone, statusesOf("workers/slow"));
 		Assert.equals(-1, statusesOf("workers/slow").join(" ").indexOf("Timeout"));
+	}
+
+	/** With 8 workers two verdicts are checked at once (time.md): the same statuses. **/
+	function testTwoAtOnceGiveTheSameStatuses() {
+		Assert.equals(0, runWith("workers/slow", 1));
+		var alone = statusesOf("workers/slow");
+		Assert.equals(0, runWith("workers/slow", 8));
+		Assert.isTrue(linesWith("(was Timeout)").length >= 1, out.join("\n"));
+		Assert.same(alone, statusesOf("workers/slow"));
 	}
 
 	/** Without `perTest` a failing load round halves the workers, down to 1. **/
