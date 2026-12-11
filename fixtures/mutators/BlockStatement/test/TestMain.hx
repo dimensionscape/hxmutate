@@ -23,5 +23,9 @@ class TestMain {
 		check(Blocks.size(true) == 64);
 		check(logged(() -> Blocks.later("w")) == "w,w");
 		check(logged(() -> Blocks.stop(false)) == "go");
+		check(Blocks.signOf(true) == 1 && Blocks.signOf(false) == -1);
+		check(Blocks.tried(true) == 2 && Blocks.tried(false) == 1);
+		check(Blocks.fail(false) == 2);
+		check(logged(() -> Blocks.early(true)) == "early" && Blocks.early(false) == 0);
 	}
 }

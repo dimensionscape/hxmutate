@@ -92,6 +92,42 @@ class Blocks {
 		}
 	}
 
+	// Left alone: each block ends in a `return` with a value, or a `throw`, and is how the function ends.
+	public static function signOf(c:Bool):Int {
+		if (c) {
+			return 1;
+		} else {
+			return -1;
+		}
+	}
+
+	public static function tried(c:Bool):Int {
+		try {
+			if (c)
+				throw "no";
+			return 1;
+		} catch (e:Dynamic) {
+			return 2;
+		}
+	}
+
+	public static function fail(c:Bool):Int {
+		if (c) {
+			throw "no";
+		} else {
+			return 2;
+		}
+	}
+
+	// Not how the function ends: the block before `return 0` can be emptied.
+	public static function early(c:Bool):Int {
+		if (c) {
+			note("early");
+			return 1;
+		}
+		return 0;
+	}
+
 	// In an inline function a block that returns is left alone: Haxe can't inline a return that isn't the last step.
 	public static inline function sign(n:Int):Int {
 		if (n < 0) {

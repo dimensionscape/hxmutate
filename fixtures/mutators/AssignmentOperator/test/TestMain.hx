@@ -17,5 +17,8 @@ class TestMain {
 		check(Totals.mask(6) == 2);
 		check(Totals.set(1) == 5);
 		check(Totals.suffix("a") == "a!");
+		check(Totals.flip(2) == -2);
+		check(Totals.same(2) == 2);
+		check(Totals.unit(2) == 2);
 	}
 }

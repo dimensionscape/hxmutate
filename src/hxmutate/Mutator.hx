@@ -132,11 +132,13 @@ class Mutator {
 				case FVar(t, e):
 					// An inline var, or a value of an enum abstract, must stay a constant.
 					if (e != null && !inAbstract && !has(f.access, AInline)) {
+						BlockStatement.enter(e);
 						f.kind = FVar(t, walk(e, a, file));
 						changed = true;
 					}
 				case FProp(get, set, t, e):
 					if (e != null && !inAbstract && !has(f.access, AInline)) {
+						BlockStatement.enter(e);
 						f.kind = FProp(get, set, t, walk(e, a, file));
 						changed = true;
 					}

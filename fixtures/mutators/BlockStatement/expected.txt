@@ -17,3 +17,4 @@ src/Blocks.hx:81:46 BlockStatement { if (flag) return; note("go"); } -> {} Kille
 src/Blocks.hx:87:53 BlockStatement { if (a) { if (b) { note("ab"); } } } -> {} NoCoverage
 src/Blocks.hx:88:10 BlockStatement { if (b) { note("ab"); } } -> {} NoCoverage
 src/Blocks.hx:89:11 BlockStatement { note("ab"); } -> {} NoCoverage
+src/Blocks.hx:124:10 BlockStatement { note("early"); return 1; } -> {} Killed

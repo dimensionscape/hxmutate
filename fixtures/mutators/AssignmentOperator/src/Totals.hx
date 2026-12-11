@@ -49,4 +49,20 @@ class Totals {
 		s += "!";
 		return s;
 	}
+
+	/** Left alone: `*=` and `/=` with the literal `1` or `-1` on the right give the same value. **/
+	public static function flip(x:Int):Int {
+		x *= -1;
+		return x;
+	}
+
+	public static function same(x:Float):Float {
+		x /= 1;
+		return x;
+	}
+
+	public static function unit(x:Float):Float {
+		x *= (1.0);
+		return x;
+	}
 }
