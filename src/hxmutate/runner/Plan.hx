@@ -30,8 +30,10 @@ typedef PlanData = {
 	reportDirName:String,
 	/** Where the report goes, absolute. **/
 	reportDir:String,
-	/** hxmutate's working folder: `.hxmutate` in the project folder. **/
+	/** hxmutate's working folder for this build: `.hxmutate` in the project folder, and with several builds `.hxmutate/NAME`. **/
 	workDir:String,
+	/** The working folder of the run: `.hxmutate` in the project folder. It holds the saved results, and the folder of each build. **/
+	workRoot:String,
 	/** The settings file (see `MutatorSettings`). **/
 	settingsPath:String,
 	/** The manifest (see `Manifest`). **/
@@ -51,11 +53,15 @@ typedef PlanData = {
 }
 
 class Plan {
-	/** The plan for the project in `dir`, with hxmutate's own sources in `libDir/src`. **/
-	public static function make(dir:String, cfg:Settings, libDir:String):PlanData {
+	/**
+		The plan for the project in `dir`, with hxmutate's own sources in `libDir/src`. With several builds
+		(`builds.md`), `cfg` is the settings of the one build called `name`, and the build has a folder of its own.
+	**/
+	public static function make(dir:String, cfg:Settings, libDir:String, ?name:String):PlanData {
 		var reportDir = Path.isAbsolute(cfg.reportDir) ? cfg.reportDir : dir + "/" + cfg.reportDir;
 		var runDir = Path.isAbsolute(cfg.dir) ? Paths.normalize(cfg.dir) : Paths.normalize(Path.normalize(dir + "/" + cfg.dir));
-		var workDir = dir + "/.hxmutate";
+		var workRoot = dir + "/.hxmutate";
+		var workDir = name == null ? workRoot : workRoot + "/" + name;
 		var settingsPath = workDir + "/settings.json";
 		var manifestPath = workDir + "/mutants.json";
 		var lib = Paths.normalize(FileSystem.fullPath(libDir)) + "/src";
@@ -73,6 +79,7 @@ class Plan {
 				reportDirName: cfg.reportDir,
 				reportDir: reportDir,
 				workDir: workDir,
+				workRoot: workRoot,
 				settingsPath: settingsPath,
 				manifestPath: manifestPath,
 				typeCheck: Lime.build(cfg, workDir, settingsPath, lib),
@@ -101,6 +108,7 @@ class Plan {
 			reportDirName: cfg.reportDir,
 			reportDir: reportDir,
 			workDir: workDir,
+			workRoot: workRoot,
 			settingsPath: settingsPath,
 			manifestPath: manifestPath,
 			typeCheck: {program: "haxe", args: kept ? haxeArgs([], copy) : haxeArgs(["--no-output"], cfg.hxml)},

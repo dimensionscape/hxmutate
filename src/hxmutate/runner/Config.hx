@@ -19,7 +19,9 @@ typedef Settings = {
 	lime:Null<LimeSettings>,
 	dir:String,
 	run:Null<Array<String>>,
-	// A command run once in `dir` before the build (`projects.md`); null for none
+	// Several test builds in one run (`builds.md`): in place of hxml, lime, dir and run, each build has its own
+	builds:Null<Array<BuildSettings>>,
+	// A command run once in `dir` before the build (`projects.md`); null for none. With `builds`, the default of a build with none of its own
 	prepare:Null<Array<String>>,
 	// Environment variables for the build and every test run, on top of hxmutate's own
 	env:Map<String, String>,
@@ -60,6 +62,17 @@ typedef LimeSettings = {
 	project:Null<String>
 }
 
+/** One test build of `builds` (`builds.md`): what `hxml`, `lime`, `dir` and `run` are for a project of one build. **/
+typedef BuildSettings = {
+	name:String,
+	dir:String,
+	hxml:Null<String>,
+	lime:Null<LimeSettings>,
+	run:Null<Array<String>>,
+	/** Run once in this build's `dir` before it is built; null: the top-level `prepare`, if any. **/
+	prepare:Null<Array<String>>
+}
+
 /** One entry of `ignore`: a mutant that is not run, and why (`reading.md`, "Mutants no test can kill"). **/
 typedef IgnoreEntry = {
 	id:String,
@@ -76,6 +89,7 @@ class Config {
 		"lime",
 		"dir",
 		"run",
+		"builds",
 		"prepare",
 		"env",
 		// mutate
@@ -105,6 +119,11 @@ class Config {
 			throw new Failure('$FILE: not found in ${Paths.normalize(dir)}');
 		var text = try File.getContent(path) catch (e:Dynamic) throw new Failure('$FILE: can\'t be read: $e');
 		var settings = parse(text);
+		if (settings.builds != null) {
+			for (i in 0...settings.builds.length)
+				checkBuild(dir, settings.builds[i], i, settings.prepare != null);
+			return settings;
+		}
 		var runDir = Path.isAbsolute(settings.dir) ? settings.dir : dir + "/" + settings.dir;
 		if (!FileSystem.exists(runDir) || !FileSystem.isDirectory(runDir))
 			throw new Failure('$FILE: field "dir" names ${settings.dir}, which isn\x27t a folder');
@@ -118,6 +137,19 @@ class Config {
 		return settings;
 	}
 
+	/** The folder, hxml and Lime project of build `i` of `builds` exist. **/
+	static function checkBuild(dir:String, b:BuildSettings, i:Int, sharedPrepare:Bool):Void {
+		var runDir = Path.isAbsolute(b.dir) ? b.dir : dir + "/" + b.dir;
+		if (!FileSystem.exists(runDir) || !FileSystem.isDirectory(runDir))
+			throw new Failure('$FILE: field "builds[$i].dir" (build ${b.name}) names ${b.dir}, which isn\x27t a folder');
+		var where = b.dir == "." ? "" : " in " + b.dir;
+		var written = b.prepare != null || sharedPrepare;
+		if (!written && b.hxml != null && !FileSystem.exists(runDir + "/" + b.hxml))
+			throw new Failure('$FILE: field "builds[$i].hxml" (build ${b.name}) names ${b.hxml}, which doesn\x27t exist$where');
+		if (!written && b.lime != null && b.lime.project != null && !FileSystem.exists(runDir + "/" + b.lime.project))
+			throw new Failure('$FILE: field "builds[$i].lime.project" (build ${b.name}) names ${b.lime.project}, which doesn\x27t exist$where');
+	}
+
 	public static function parse(text:String):Settings {
 		var data:Dynamic = try Json.parse(text) catch (e:Dynamic) throw new Failure('$FILE: not valid JSON: $e');
 		if (!isObject(data))
@@ -129,8 +161,17 @@ class Config {
 		// --- build and run
 		var hxml:Dynamic = Reflect.field(data, "hxml");
 		var hasLime = Reflect.hasField(data, "lime");
-		if (hxml == null && !hasLime)
-			throw new Failure('$FILE: one of the fields "hxml" and "lime" is required');
+		var builds:Null<Array<BuildSettings>> = null;
+		if (Reflect.hasField(data, "builds")) {
+			for (f in ["hxml", "lime", "dir", "run"])
+				if (Reflect.hasField(data, f))
+					throw new Failure('$FILE: field "builds" takes the place of "hxml", "lime", "dir" and "run": "$f" goes in each build');
+			builds = parseBuilds(Reflect.field(data, "builds"));
+			hxml = null;
+			hasLime = false;
+		}
+		if (hxml == null && !hasLime && builds == null)
+			throw new Failure('$FILE: one of the fields "hxml", "lime" and "builds" is required');
 		if (hxml != null && hasLime)
 			throw new Failure('$FILE: the fields "hxml" and "lime" can\'t both be set: use one');
 		if (hxml != null && (!(hxml is String) || hxml == ""))
@@ -138,7 +179,7 @@ class Config {
 		var lime = hasLime ? parseLime(Reflect.field(data, "lime")) : null;
 
 		var dir = ".";
-		if (Reflect.hasField(data, "dir")) {
+		if (builds == null && Reflect.hasField(data, "dir")) {
 			var d:Dynamic = Reflect.field(data, "dir");
 			if (!(d is String) || d == "")
 				throw new Failure('$FILE: field "dir" must be a folder path');
@@ -146,27 +187,9 @@ class Config {
 		}
 
 		var run:Null<Array<String>> = null;
-		if (Reflect.hasField(data, "run")) {
-			var r:Dynamic = Reflect.field(data, "run");
-			if (!(r is Array) || (r : Array<Dynamic>).length == 0)
-				throw new Failure('$FILE: field "run" must be a command: a list of strings, the program first');
-			for (a in (r : Array<Dynamic>))
-				if (!(a is String) || (a == "" && a == (r : Array<Dynamic>)[0]))
-					throw new Failure('$FILE: field "run" must be a command: a list of strings, the program first');
-			run = r;
-		}
-
-		var prepare:Null<Array<String>> = null;
-		if (Reflect.hasField(data, "prepare")) {
-			var r:Dynamic = Reflect.field(data, "prepare");
-			if (!(r is Array) || (r : Array<Dynamic>).length == 0)
-				throw new Failure('$FILE: field "prepare" must be a command: a list of strings, the program first');
-			for (a in (r : Array<Dynamic>))
-				if (!(a is String) || (a == "" && a == (r : Array<Dynamic>)[0]))
-					throw new Failure('$FILE: field "prepare" must be a command: a list of strings, the program first');
-			prepare = r;
-		}
-
+		if (builds == null && Reflect.hasField(data, "run"))
+			run = parseRun(Reflect.field(data, "run"), '"run"');
+		var prepare:Null<Array<String>> = Reflect.hasField(data, "prepare") ? parseRun(Reflect.field(data, "prepare"), '"prepare"') : null;
 		var env = new Map<String, String>();
 		if (Reflect.hasField(data, "env")) {
 			var e:Dynamic = Reflect.field(data, "env");
@@ -252,6 +275,7 @@ class Config {
 					throw new Failure('$FILE: field "tests" must be a list of test name patterns');
 			tests = ts;
 		}
+		checkTests(tests, builds);
 		var testSelection = "class";
 		if (Reflect.hasField(data, "testSelection")) {
 			var t:Dynamic = Reflect.field(data, "testSelection");
@@ -310,6 +334,7 @@ class Config {
 			lime: lime,
 			dir: dir,
 			run: run,
+			builds: builds,
 			prepare: prepare,
 			env: env,
 			// mutate
@@ -335,37 +360,158 @@ class Config {
 		};
 	}
 
+	static function parseRun(r:Dynamic, field:String):Array<String> {
+		var message = '$FILE: field $field must be a command: a list of strings, the program first';
+		if (!(r is Array) || (r : Array<Dynamic>).length == 0)
+			throw new Failure(message);
+		for (a in (r : Array<Dynamic>))
+			if (!(a is String) || (a == "" && a == (r : Array<Dynamic>)[0]))
+				throw new Failure(message);
+		return r;
+	}
+
+	/** `builds`: a list of builds, each with a unique `name`, and a `dir`, `hxml` or `lime`, and `run`. **/
+	static function parseBuilds(list:Dynamic):Array<BuildSettings> {
+		if (!(list is Array) || (list : Array<Dynamic>).length == 0)
+			throw new Failure('$FILE: field "builds" must be a list of builds: objects with a "name" and an "hxml" or a "lime"');
+		var builds:Array<BuildSettings> = [];
+		var i = 0;
+		for (b in (list : Array<Dynamic>)) {
+			var at = 'builds[$i]';
+			if (!isObject(b))
+				throw new Failure('$FILE: field "$at" must be an object with a "name" and an "hxml" or a "lime"');
+			for (f in Reflect.fields(b))
+				if (["name", "dir", "hxml", "lime", "run", "prepare"].indexOf(f) < 0)
+					throw new Failure('$FILE: unknown field "$at.$f"');
+			var name:Dynamic = Reflect.field(b, "name");
+			if (name == null)
+				throw new Failure('$FILE: field "$at.name" is required');
+			if (!(name is String) || !~/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.match(name))
+				throw new Failure('$FILE: field "$at.name" must be a name of letters, digits, "_", "-" and ".", such as "unit"');
+			for (o in builds)
+				if (o.name == name)
+					throw new Failure('$FILE: two builds are named "$name"');
+			var hxml:Dynamic = Reflect.field(b, "hxml");
+			var hasLime = Reflect.hasField(b, "lime");
+			if (hxml == null && !hasLime)
+				throw new Failure('$FILE: build "$name" needs one of the fields "hxml" and "lime"');
+			if (hxml != null && hasLime)
+				throw new Failure('$FILE: build "$name": the fields "hxml" and "lime" can\'t both be set: use one');
+			if (hxml != null && (!(hxml is String) || hxml == ""))
+				throw new Failure('$FILE: field "$at.hxml" must be the path of an .hxml file');
+			var dir = ".";
+			if (Reflect.hasField(b, "dir")) {
+				var d:Dynamic = Reflect.field(b, "dir");
+				if (!(d is String) || d == "")
+					throw new Failure('$FILE: field "$at.dir" must be a folder path');
+				dir = Paths.normalize(d);
+			}
+			builds.push({
+				name: name,
+				dir: dir,
+				hxml: hxml,
+				lime: hasLime ? parseLime(Reflect.field(b, "lime"), '$at.lime') : null,
+				run: Reflect.hasField(b, "run") ? parseRun(Reflect.field(b, "run"), '"$at.run"') : null,
+				prepare: Reflect.hasField(b, "prepare") ? parseRun(Reflect.field(b, "prepare"), '"$at.prepare"') : null
+			});
+			i++;
+		}
+		return builds;
+	}
+
+	// --- the builds of a run, and the tests of each
+
+	/**
+		The builds of a run, each as the settings of a project of that one build: `dir`, `hxml`, `lime`, `run`
+		and `prepare` its own (the top-level `prepare` when it has none), `tests` the patterns that apply to it, the rest shared. A project with no `builds` is one
+		build with no name. With more than one build each has its name; one build in `builds` is a plain one.
+	**/
+	public static function expand(cfg:Settings):Array<{name:Null<String>, cfg:Settings}> {
+		if (cfg.builds == null)
+			return [{name: null, cfg: cfg}];
+		var several = cfg.builds.length > 1;
+		var out = [];
+		for (b in cfg.builds) {
+			var c:Settings = Reflect.copy(cfg);
+			c.builds = null;
+			c.dir = b.dir;
+			c.hxml = b.hxml;
+			c.lime = b.lime;
+			c.run = b.run;
+			c.prepare = b.prepare != null ? b.prepare : cfg.prepare;
+			c.tests = several ? testsFor(cfg.tests, b.name) : cfg.tests;
+			out.push({name: several ? b.name : null, cfg: c});
+		}
+		return out;
+	}
+
+	/** A `tests` pattern split into its parts: `!`, the build it names (if any) and the pattern for the tests. **/
+	public static function splitPattern(p:String):{not:Bool, build:Null<String>, rest:String} {
+		var not = p.charAt(0) == "!";
+		var body = not ? p.substr(1) : p;
+		var colon = body.indexOf(":");
+		return colon < 0 ? {not: not, build: null, rest: body} : {not: not, build: body.substr(0, colon), rest: body.substr(colon + 1)};
+	}
+
+	/** The patterns of `tests` that apply to the build `name`, as the tests' own names: those with no build and those that name it. **/
+	public static function testsFor(tests:Array<String>, name:String):Array<String> {
+		var out = [];
+		for (p in tests) {
+			var s = splitPattern(p);
+			if (s.build == null)
+				out.push(p);
+			else if (s.build == name)
+				out.push((s.not ? "!" : "") + s.rest);
+		}
+		return out;
+	}
+
+	/** A pattern that names a build must name one of `builds`, and say which tests of it. Used for `tests` and `--tests`. **/
+	public static function checkTests(tests:Array<String>, builds:Null<Array<BuildSettings>>):Void {
+		if (builds == null || builds.length < 2)
+			return;
+		for (p in tests) {
+			var s = splitPattern(p);
+			if (s.build == null)
+				continue;
+			if (!Lambda.exists(builds, b -> b.name == s.build))
+				throw new Failure('$FILE: field "tests" names the build "${s.build}" in "$p", which isn\'t in builds: they are ${[for (b in builds) b.name].join(", ")}');
+			if (s.rest == "")
+				throw new Failure('$FILE: field "tests" has "$p": after the build\'s name and a colon it needs a test pattern, such as ${s.build}:*');
+		}
+	}
+
 	/** The Lime targets hxmutate can build and run. **/
 	public static final limeTargets = ["neko", "windows", "linux", "mac"];
 
-	static function parseLime(l:Dynamic):LimeSettings {
+	static function parseLime(l:Dynamic, at = "lime"):LimeSettings {
 		if (!isObject(l))
-			throw new Failure('$FILE: field "lime" must be an object with a "target"');
+			throw new Failure('$FILE: field "$at" must be an object with a "target"');
 		for (f in Reflect.fields(l))
 			if (f != "target" && f != "args" && f != "project")
-				throw new Failure('$FILE: unknown field "lime.$f"');
+				throw new Failure('$FILE: unknown field "$at.$f"');
 		var target:Dynamic = Reflect.field(l, "target");
 		if (target == null)
-			throw new Failure('$FILE: field "lime.target" is required');
+			throw new Failure('$FILE: field "$at.target" is required');
 		if (!(target is String) || target == "")
-			throw new Failure('$FILE: field "lime.target" must be a Lime target: ${limeTargets.join(", ")}');
+			throw new Failure('$FILE: field "$at.target" must be a Lime target: ${limeTargets.join(", ")}');
 		if (limeTargets.indexOf(target) < 0)
-			throw new Failure('$FILE: field "lime.target" is "$target", which hxmutate doesn\'t support: it supports ${limeTargets.join(", ")}');
+			throw new Failure('$FILE: field "$at.target" is "$target", which hxmutate doesn\'t support: it supports ${limeTargets.join(", ")}');
 		var args:Array<String> = [];
 		if (Reflect.hasField(l, "args")) {
 			var a:Dynamic = Reflect.field(l, "args");
 			if (!(a is Array))
-				throw new Failure('$FILE: field "lime.args" must be a list of strings');
+				throw new Failure('$FILE: field "$at.args" must be a list of strings');
 			for (s in (a : Array<Dynamic>))
 				if (!(s is String))
-					throw new Failure('$FILE: field "lime.args" must be a list of strings');
+					throw new Failure('$FILE: field "$at.args" must be a list of strings');
 			args = a;
 		}
 		var project:Null<String> = null;
 		if (Reflect.hasField(l, "project")) {
 			var p:Dynamic = Reflect.field(l, "project");
 			if (!(p is String) || p == "")
-				throw new Failure('$FILE: field "lime.project" must be the path of a project file');
+				throw new Failure('$FILE: field "$at.project" must be the path of a project file');
 			project = p;
 		}
 		return {target: target, args: args, project: project};

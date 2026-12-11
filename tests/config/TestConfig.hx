@@ -91,7 +91,7 @@ class TestConfig extends utest.Test {
 	}
 
 	function testErrorsNameTheFileAndField() {
-		Assert.equals('hxmutate.json: one of the fields "hxml" and "lime" is required', fails('{}'));
+		Assert.equals('hxmutate.json: one of the fields "hxml", "lime" and "builds" is required', fails('{}'));
 		Assert.equals('hxmutate.json: unknown field "timeout"', fails('{"hxml": "t.hxml", "timeout": 1}'));
 		Assert.equals('hxmutate.json: unknown field "thresholds.high"', fails('{"hxml": "t.hxml", "thresholds": {"high": 80}}'));
 		Assert.equals('hxmutate.json: field "thresholds.break" must be a number from 0 to 100', fails('{"hxml": "t.hxml", "thresholds": {"break": 101}}'));

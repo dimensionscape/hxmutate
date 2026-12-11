@@ -12,15 +12,25 @@ using StringTools;
 	`NoCoverage`, under a line for each file and each function. A `Survived` line ends with the
 	test classes that reach the mutant, when the coverage has per-test data.
 **/
+/** What one build of several saw: its mutants and what its baseline reached, for the test classes of a survivor (`builds.md`). **/
+typedef SurvivorBuild = {
+	name:Null<String>,
+	mutants:Array<ManifestEntry>,
+	coverage:Null<CoverageData>
+}
+
 class Survivors {
 	public static function write(path:String, results:Array<MutantResult>, mutants:Array<ManifestEntry>, sources:Map<String, String>,
-			?coverage:CoverageData):Void {
-		File.saveContent(path, text(results, mutants, sources, coverage));
+			?coverage:CoverageData, ?builds:Array<SurvivorBuild>):Void {
+		File.saveContent(path, text(results, mutants, sources, coverage, builds));
 	}
 
 	/** The file's text: one line per mutant, a line for each file and function, and the count. **/
 	public static function text(results:Array<MutantResult>, mutants:Array<ManifestEntry>, sources:Map<String, String>,
-			coverage:Null<CoverageData>):String {
+			coverage:Null<CoverageData>, ?builds:Array<SurvivorBuild>):String {
+		var perBuild:Null<Array<Map<String, ManifestEntry>>> = null;
+		if (builds != null)
+			perBuild = [for (b in builds) [for (m in b.mutants) m.id => m]];
 		var entries = new Map<String, ManifestEntry>();
 		for (m in mutants)
 			entries.set(m.id, m);
@@ -48,7 +58,7 @@ class Survivors {
 			}
 			if (!texts.exists(file))
 				texts.set(file, (sources.exists(file) ? sources.get(file) : "").replace("\r", "").split("\n"));
-			lines.push("    " + row(r, texts.get(file), m, coverage));
+			lines.push("    " + row(r, texts.get(file), m, coverage, builds, perBuild));
 			shown++;
 		}
 		if (shown == 0)
@@ -58,10 +68,21 @@ class Survivors {
 	}
 
 	/** `Survived   ID LINE:COLUMN MUTATOR ORIGINAL -> REPLACEMENT`, and the test classes for a `Survived` one. **/
-	static function row(r:MutantResult, source:Array<String>, m:Null<ManifestEntry>, coverage:Null<CoverageData>):String {
+	static function row(r:MutantResult, source:Array<String>, m:Null<ManifestEntry>, coverage:Null<CoverageData>, builds:Null<Array<SurvivorBuild>>,
+			perBuild:Null<Array<Map<String, ManifestEntry>>>):String {
 		var text = r.status.rpad(" ", 10) + ' ${r.id} ${r.location.start.line}:${r.location.start.column} ${r.mutatorName} '
 			+ '${Runner.code(source, r.location)} -> ${Runner.spaced(r.replacement)}';
-		var tests = r.status == "Survived" && m != null ? testClasses(coverage, m.index) : [];
+		var tests:Array<String> = [];
+		if (r.status == "Survived" && builds != null) {
+			// Several builds: each one's classes, with its name when there are several.
+			for (i in 0...builds.length) {
+				var e = perBuild[i].get(r.id);
+				if (e != null)
+					for (c in testClasses(builds[i].coverage, e.index))
+						tests.push(Builds.named(builds[i].name, c));
+			}
+		} else if (r.status == "Survived" && m != null)
+			tests = testClasses(coverage, m.index);
 		return tests.length == 0 ? text : text + "   tests: " + tests.join(", ");
 	}
 

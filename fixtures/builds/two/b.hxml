@@ -1,0 +1,6 @@
+-cp src
+-cp test/b
+-lib utest
+-D only_b
+-main MainB
+--interp

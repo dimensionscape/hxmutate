@@ -28,13 +28,14 @@ src/hxmutate/
     Cli.hx                the command line's options: `--mutate`, `--list`, and the errors for the rest
     Config.hx             hxmutate.json
     Plan.hx               the folders and the two commands (type-check, test run)
+    Setup.hx              a project's own setup: the `prepare` command and the `env` variables (`projects.md`)
+    Builds.hx             several builds in one report: the mutants of every build as one list, one status from many, a test's build in its name
     Hxml.hx               reads the hxml: the target, the --cmd lines, the copy that builds once
     Js.hx                 JS on Node: `node FILE` runs the build, and it must be on the PATH
     Lime.hx               the Lime route: `lime build` with hxmutate's flags into .hxmutate/build, the program `lime display --output-file` names
     Build.hx              builds with every mutant; leaves out those that don't type-check
     CompilerErrors.hx     finds mutants in the compiler's errors
     Baseline.hx           the run with no mutant; its time; records coverage
-    Setup.hx              a project's own setup: the `prepare` command and the `env` variables (`projects.md`)
     CoverageFile.hx       reads the coverage file
     Reach.hx              which mutants the baseline reached, through the manifest
     Mutants.hx            one test run per mutant: outcome, timeout, progress lines in the report's order
@@ -90,7 +91,6 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `rt` | `haxe tests/rt.hxml` | `rt/` | 1 s |
 | `build` | `haxe tests/build.hxml` | `Build.hx`, `CompilerErrors.hx`, `fixtures/build/` | 4 s |
 | `baseline` | `haxe tests/baseline.hxml` | `Baseline.hx`, `fixtures/baseline/` | 3 s |
-| `setup` | `haxe tests/setup.hxml` | `runner/Setup.hx`, `Baseline.hx`, `Cli.hx`, `Run.hx`, `Runner.hx`, `fixtures/setup/`: `prepare`, `env`, the no-test warning, `--help` | 25 s |
 | `runner` | `haxe tests/runner.hxml` | `Run.hx`, `Runner.hx`, `Plan.hx`, `Cli.hx`, `Mutants.hx`, `fixtures/runner/` | 8 s |
 | `places` | `haxe tests/places.hxml` | `Mutator.hx`, `Guard.hx`, `Manifest.hx`, `MutatorSettings.hx`, `fixtures/places/` | 19 s |
 | `mutators` | `haxe tests/mutators.hxml` | `mutators/`, `fixtures/mutators/` | 19 s |
@@ -98,6 +98,8 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `selection` | `haxe tests/selection.hxml` | `Selection.hx`, `UtestHook.hx`, `rt/`, `fixtures/selection/`: the utest adapter, test selection, and every fixture run both ways | 3 min |
 | `coverage` | `haxe tests/coverage.hxml` | `rt/Coverage.hx`, `CoverageFile.hx`, `Reach.hx`, `Baseline.hx`, `fixtures/coverage/` | 33 s |
 | `jsnode` | `haxe tests/jsnode.hxml` | `runner/Js.hx`, `Hxml.hx`, `rt/`, `fixtures/jsnode/`: a JS build run on Node (needs `node` on the PATH) with utest and without, the exit status, a hang stopped with what it started | 35 s |
+| `setup` | `haxe tests/setup.hxml` | `runner/Setup.hx`, `Baseline.hx`, `Cli.hx`, `Run.hx`, `Runner.hx`, `fixtures/setup/`: `prepare`, `env`, the no-test warning, `--help` | 25 s |
+| `builds` | `haxe tests/builds.hxml` | `runner/Builds.hx`, `Config.hx`, `Plan.hx`, `Runner.hx`, `Saved.hx`, `Survivors.hx`, `TestFiles.hx`, `fixtures/builds/`: `builds` in `hxmutate.json`: two hxml builds over one source tree (a `#if` and a file only one build compiles), the report, `--list`, `--only`, `--tests` with a build's name, a stopped run continued, 4 workers | 2 min |
 | `pack` | `haxe tools/pack.hxml dist/check.zip` | `tools/`, `src/`, `run.hxml`, the package files | 1 s |
 | `tests` | `haxe test.hxml` | everything | 35 s |
 

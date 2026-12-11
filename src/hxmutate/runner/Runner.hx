@@ -8,6 +8,7 @@ import hxmutate.Manifest.ManifestEntry;
 import hxmutate.Paths;
 import hxmutate.UtestHook;
 import hxmutate.rt.Env;
+import hxmutate.runner.Builds.Session;
 import hxmutate.runner.Cli.Options;
 import hxmutate.runner.Config.Settings;
 import sys.FileSystem;
@@ -72,88 +73,195 @@ class Runner {
 		var cfg = Config.load(dir);
 		if (options != null && options.mutate != null)
 			cfg.mutate = options.mutate;
-		if (options != null && options.tests != null)
+		if (options != null && options.tests != null) {
 			cfg.tests = options.tests;
+			Config.checkTests(cfg.tests, cfg.builds);
+		}
 		if (options != null && options.concurrency != null)
 			cfg.concurrency = options.concurrency;
 		var workers = cfg.concurrency != null ? cfg.concurrency : Cpu.defaultWorkers();
 
-		// Once, in `dir`, before the build: it may write the files the build reads (`projects.md`).
-		Setup.prepare(Paths.normalize(Path.isAbsolute(cfg.dir) ? cfg.dir : Path.normalize(dir + "/" + cfg.dir)), cfg.prepare, Setup.environment(cfg.env));
-		var plan = Plan.make(dir, cfg, libDir);
-		Sys.setCwd(plan.runDir);
+		// Each build of `builds` is a session of its own: one build of its own folder, tests and baseline, in the order the file gives (`builds.md`).
+		var all:Array<Session> = [];
+		for (b in Config.expand(cfg)) {
+			var name = b.name, bcfg = b.cfg;
+			// Once, in the build's `dir`, before it is built: it may write the files the build reads (`projects.md`).
+			inBuild(name, () -> Setup.prepare(Paths.normalize(Path.isAbsolute(bcfg.dir) ? bcfg.dir : Path.normalize(dir + "/" + bcfg.dir)), bcfg.prepare, Setup.environment(bcfg.env)));
+			var plan = inBuild(name, () -> Plan.make(dir, bcfg, libDir, name));
+			all.push({name: name, cfg: bcfg, plan: plan, built: null, compiled: null});
+		}
+		var several = all.length > 1;
+		var root = all[0].plan.workRoot;
 		try {
-			mkdirs(plan.workDir);
-			if (plan.buildHxml != null)
-				File.saveContent(plan.buildHxml.path, plan.buildHxml.text);
+			for (s in all) {
+				Sys.setCwd(s.plan.runDir);
+				mkdirs(s.plan.workRoot);
+				mkdirs(s.plan.workDir);
+				if (s.plan.buildHxml != null)
+					File.saveContent(s.plan.buildHxml.path, s.plan.buildHxml.text);
+			}
 		} catch (e:Dynamic) {
-			throw new Failure('can\'t create ${plan.reportDir}: $e');
+			throw new Failure('can\'t create ${all[0].plan.reportDir}: $e');
 		}
 
 		Sys.putEnv(Env.ACTIVE, "");
 		// A test program that is left running is stopped with the run: the compiled one is in the build folder.
-		Watchdog.start(plan.cppDir == null ? [plan.workDir] : [plan.workDir, plan.cppDir]);
-		var built = Build.run(plan, cfg);
+		var sweep:Array<String> = [];
+		for (s in all) {
+			sweep.push(s.plan.workDir);
+			if (s.plan.cppDir != null)
+				sweep.push(s.plan.cppDir);
+		}
+		Watchdog.start(sweep);
+		for (s in all) {
+			Sys.setCwd(s.plan.runDir);
+			s.built = inBuild(s.name, () -> Build.run(s.plan, s.cfg));
+			s.compiled = Manifest.readData(s.plan.manifestPath);
+		}
+		var compiledFiles = Builds.files(all);
+		var hasFiles = Lambda.exists(all, s -> s.compiled != null && s.compiled.files != null);
+		// A build that compiles none of the mutants has nothing to test.
+		var sessions = all;
+		if (several) {
+			sessions = [for (s in all) if (s.built.mutants.length > 0) s];
+			for (s in all)
+				if (s.built.mutants.length == 0)
+					print('hxmutate: ${s.name}: no mutant is in this build');
+		}
+		var built = sessions.length == 0 ? {mutants: [], reasons: new Map()} : Builds.union(sessions);
 		if (built.mutants.length == 0)
-			throw new Failure(nothingToMutate(dir, cfg));
-		if (plan.program != null && plan.test.length == 1 && plan.test[0].program == plan.program && !FileSystem.exists(plan.program))
-			throw new Failure('the build made no program at ${plan.program}: hxmutate runs it when nothing else says what to run');
+			throw new Failure(nothingToMutate(dir, cfg, several));
+		for (s in sessions) {
+			var plan = s.plan;
+			if (plan.program != null && plan.test.length == 1 && plan.test[0].program == plan.program && !FileSystem.exists(plan.program))
+				throw new Failure((s.name == null ? "" : 'build ${s.name}: ') + 'the build made no program at ${plan.program}: hxmutate runs it when nothing else says what to run');
+		}
 		if (options != null && options.list) {
 			for (line in listLines(dir, built.mutants))
 				print(line);
-			Saved.clean(plan.workDir);
+			Saved.clean(root);
 			return 0;
 		}
 		var ignores = Ignore.reasons(cfg);
 		var unnamed = Ignore.unnamed(cfg, built);
 		var only = options == null || options.only == null ? null : Only.select(built, options.only);
-		var compiled = Manifest.readData(plan.manifestPath);
-		if (compiled != null && compiled.files != null) {
-			var outside = Manifest.notInBuild(dir, cfg.mutate, compiled.files);
+		var onlyIds:Null<Map<String, Bool>> = only == null ? null : [for (m in only.mutants) m.id => true];
+		if (hasFiles) {
+			var outside = Manifest.notInBuild(dir, cfg.mutate, compiledFiles);
 			if (outside > 0)
-				print('hxmutate: $outside files match mutate but are not in the test build');
+				print('hxmutate: $outside files match mutate but are not in ' + (several ? "any test build" : "the test build"));
 		}
-		var coverage = cfg.coverageAnalysis == "off" ? null : plan.workDir + "/coverage.txt";
-		if (cfg.tests.length > 0 && !FileSystem.exists(plan.workDir + "/" + UtestHook.FRAMEWORK))
-			throw new Failure('tests (or --tests) needs a test framework hxmutate knows, and the build has none');
-		Selection.beforeBaseline(plan, cfg.tests);
-		var baselineSeconds = Baseline.run(plan, cfg.dryRunTimeoutMinutes, coverage);
-		Baseline.warnIfNoTest(plan, print);
-		var depends = Selection.afterBaseline(plan);
-		var reached = coverage == null ? null : reachedBy(coverage, built.mutants);
-		var selected = coverage == null ? null : Selection.prepare(plan, cfg, built, CoverageFile.read(coverage), baselineSeconds, depends, print);
+		// With several builds a line says which build it is of: `hxmutate: NAME: ...` for hxmutate's own lines, else `NAME: [1/5] ...`.
+		function said(s:Session):String->Void
+			return s.name == null ? print : line -> print(line.startsWith("hxmutate: ") ? "hxmutate: " + s.name + ": " + line.substr(10) : s.name + ": " + line);
+
+		// The baseline of each build: its tests run with no mutant, which also says what they reach.
+		for (s in sessions) {
+			var plan = s.plan;
+			Sys.setCwd(plan.runDir);
+			s.coverage = s.cfg.coverageAnalysis == "off" ? null : plan.workDir + "/coverage.txt";
+			if (s.cfg.tests.length > 0 && !FileSystem.exists(plan.workDir + "/" + UtestHook.FRAMEWORK))
+				throw new Failure((s.name == null ? "" : 'build ${s.name}: ') + 'tests (or --tests) needs a test framework hxmutate knows, and the build has none');
+			Selection.beforeBaseline(plan, s.cfg.tests);
+			s.baselineSeconds = inBuild(s.name, () -> Baseline.run(plan, s.cfg.dryRunTimeoutMinutes, s.coverage));
+			Baseline.warnIfNoTest(plan, said(s));
+			var depends = Selection.afterBaseline(plan);
+			s.reached = s.coverage == null ? null : inBuild(s.name, () -> reachedBy(s.coverage, s.built.mutants));
+			s.selected = s.coverage == null ? null : Selection.prepare(plan, s.cfg, s.built, CoverageFile.read(s.coverage), s.baselineSeconds, depends, said(s));
+		}
 		// With several workers: the tests run all at once first, and that sets the timeouts (`Load`).
-		var load = Load.round(plan, cfg, Mutants.runs(only != null ? only : built, reached, selected, ignores), workers, baselineSeconds, selected != null, print);
-		workers = load.workers;
-		var timeout = Mutants.timeout(load.seconds, cfg);
+		for (s in sessions) {
+			Sys.setCwd(s.plan.runDir);
+			Selection.useTests(s.cfg.tests);
+			var mine = onlyIds == null ? s.built : Builds.only(s.built, onlyIds);
+			s.load = Load.round(s.plan, s.cfg, Mutants.runs(mine, s.reached, s.selected, ignores), workers, s.baselineSeconds, s.selected != null, said(s));
+		}
+		var killed = new Map<String, Bool>();
 		if (only != null) {
-			var named = Mutants.run(plan, only, timeout, print, reached, selected, ignores, workers, null, load);
-			Saved.clean(plan.workDir);
+			for (s in sessions) {
+				Sys.setCwd(s.plan.runDir);
+				Selection.useTests(s.cfg.tests);
+				var mine = Builds.notKilled(Builds.only(s.built, onlyIds), killed);
+				s.results = Mutants.run(s.plan, mine, Mutants.timeout(s.load.seconds, s.cfg), said(s), s.reached, s.selected, ignores, s.load.workers, null, s.load);
+				Builds.addKilled(s, killed);
+			}
+			var named = Builds.merge(only, [for (s in sessions) s]);
+			Saved.clean(root);
 			return Only.status(named);
 		}
-		var runs = Mutants.runs(built, reached, selected, ignores);
-		var saved = Saved.open(plan.workDir, dir, options, compiled == null || compiled.files == null ? [] : compiled.files, built.mutants.length - runs, built.mutants.length, print);
-		print(Mutants.announce(runs - Std.int(Math.min(saved.count, runs)), baselineSeconds, workers, plan.cppDir != null));
-		var results = Mutants.run(plan, built, timeout, print, reached, selected, ignores, workers, saved, load);
+		var saved:Saved;
+		var left = 0;
+		var averageSeconds = 0.0;
+		var announceWorkers = 1;
+		if (!several) {
+			var s = sessions[0];
+			var runs = Mutants.runs(built, s.reached, s.selected, ignores);
+			saved = Saved.open(root, dir, options, compiledFiles, built.mutants.length - runs, built.mutants.length, print);
+			left = runs - Std.int(Math.min(saved.count, runs));
+			averageSeconds = s.baselineSeconds;
+			announceWorkers = s.load.workers;
+		} else {
+			// A mutant is done when every build that runs it has its result, or one of them killed it.
+			function jobs(s:Session):Array<ManifestEntry>
+				return [for (m in s.built.mutants) if (Builds.runs(s, m, ignores)) m];
+			var needed = new Map<String, Bool>();
+			for (s in sessions)
+				for (m in jobs(s))
+					needed.set(m.id, true);
+			var total = built.mutants.length;
+			var decided = total - Lambda.count(needed);
+			function finished(saved:Saved, id:String):Bool {
+				for (s in sessions) {
+					var m = Lambda.find(s.built.mutants, m -> m.id == id);
+					if (m == null || !Builds.runs(s, m, ignores))
+						continue;
+					var r = saved.scope(s.name).get(id);
+					if (r == null)
+						return false;
+					if (r.status == "Killed")
+						return true;
+				}
+				return true;
+			}
+			saved = Saved.open(root, dir, options, compiledFiles, decided, total, print, sv -> decided + Lambda.count({iterator: () -> needed.keys()}, id -> finished(sv, id)));
+			var seconds = 0.0;
+			for (s in sessions) {
+				var mine = [for (m in jobs(s)) if (!saved.scope(s.name).has(m.id)) m];
+				left += mine.length;
+				seconds += mine.length * s.baselineSeconds;
+				announceWorkers = Std.int(Math.max(announceWorkers, s.load.workers));
+			}
+			averageSeconds = left == 0 ? 0 : seconds / left;
+		}
+		print(Mutants.announce(left, averageSeconds, announceWorkers, Lambda.exists(sessions, s -> s.plan.cppDir != null)));
+		for (s in sessions) {
+			Sys.setCwd(s.plan.runDir);
+			Selection.useTests(s.cfg.tests);
+			var mine = Builds.notKilled(s.built, killed);
+			s.results = Mutants.run(s.plan, mine, Mutants.timeout(s.load.seconds, s.cfg), said(s), s.reached, s.selected, ignores, s.load.workers, saved.scope(s.name), s.load);
+			Builds.addKilled(s, killed);
+		}
+		var results = Builds.merge(built, sessions);
 
 		var sources = new Map<String, String>();
 		for (r in results)
 			if (!sources.exists(r.file))
 				sources.set(r.file, try File.getContent(dir + "/" + r.file) catch (_:Dynamic) "");
 		var testFiles:Dynamic = null;
-		if (selected != null) {
-			TestFiles.coveredBy(results, selected);
-			testFiles = TestFiles.build(selected);
-		}
+		var sets = [for (s in sessions) if (s.selected != null) {build: s.name, selected: s.selected}];
+		if (sets.length > 0)
+			testFiles = TestFiles.buildAll(sets);
 		var report = Report.build(dir, results, sources, testFiles);
-		mkdirs(plan.reportDir);
-		File.saveContent(plan.reportDir + "/mutation.json", Report.json(report));
-		File.saveContent(plan.reportDir + "/mutation.html", Report.html(report));
-		Survivors.write(plan.reportDir + "/survivors.txt", results, built.mutants, sources, coverage == null ? null : CoverageFile.read(coverage));
-		removeDir(plan.workDir);
+		var reportDir = sessions[0].plan.reportDir;
+		mkdirs(reportDir);
+		File.saveContent(reportDir + "/mutation.json", Report.json(report));
+		File.saveContent(reportDir + "/mutation.html", Report.html(report));
+		var survivorBuilds = [for (s in sessions) {name: s.name, mutants: s.built.mutants, coverage: s.coverage == null ? null : CoverageFile.read(s.coverage)}];
+		Survivors.write(reportDir + "/survivors.txt", results, built.mutants, sources, null, survivorBuilds);
+		removeDir(root);
 
 		var counts = Report.counts(results);
-		for (line in Report.summary(counts, plan.reportDirName + "/mutation.html", coverage != null, Report.timeoutSeconds(results)))
+		for (line in Report.summary(counts, sessions[0].plan.reportDirName + "/mutation.html", Lambda.exists(sessions, s -> s.coverage != null), Report.timeoutSeconds(results)))
 			print(line);
 
 		if (unnamed > 0)
@@ -165,6 +273,17 @@ class Runner {
 			return 1;
 		}
 		return 0;
+	}
+
+	/** Runs `f`, and with several builds says which build a Failure came from. **/
+	static function inBuild<T>(name:Null<String>, f:() -> T):T {
+		if (name == null)
+			return f();
+		try {
+			return f();
+		} catch (e:Failure) {
+			throw new Failure('build $name: ${e.message}');
+		}
 	}
 
 	/** The ids of the mutants the baseline reached, from the coverage file it wrote. **/
@@ -222,10 +341,10 @@ class Runner {
 	}
 
 	/** The message of a run with no mutants: how many files `mutate` matches in the project folder. **/
-	static function nothingToMutate(dir:String, cfg:Settings):String {
+	static function nothingToMutate(dir:String, cfg:Settings, several = false):String {
 		var matched = Manifest.matching(dir, cfg.mutate).length;
 		var msg = "nothing to mutate: mutate matches " + matched + (matched == 1 ? " file" : " files");
-		return matched == 0 ? msg : msg + ", but the test build compiles none of them";
+		return matched == 0 ? msg : msg + (several ? ", but no test build compiles any of them" : ", but the test build compiles none of them");
 	}
 
 	static function mkdirs(path:String):Void {

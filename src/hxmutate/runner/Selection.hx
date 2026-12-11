@@ -232,6 +232,11 @@ class Selection {
 	/** The `tests` patterns of this run: only these tests take part, in every run. **/
 	static var filter:Array<String> = [];
 
+	/** With several builds, each has its own `tests` patterns: makes these the ones of the runs that follow (`beforeBaseline` wrote their file). **/
+	public static function useTests(tests:Array<String>):Void {
+		filter = tests == null ? [] : tests;
+	}
+
 	/** The file of the `tests` patterns, written once and only read after. **/
 	static function filterFile(plan:PlanData):String
 		return plan.workDir + "/filter.txt";

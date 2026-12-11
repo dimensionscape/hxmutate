@@ -18,6 +18,18 @@ The parts of hxmutate meet in files, environment variables and one compiler flag
 
 The fields, their defaults and their errors are in `hxmutate.md`, "Configuration". `runner/Config.hx` reads them into `Config.Settings`; the module's fields are in groups (build and run, mutate, timing, result), so an item adds a field inside its group. A field not in `known` is an error naming it.
 
+### `builds` (built)
+
+`builds` takes the place of `hxml`, `lime`, `dir` and `run`: a list of `{"name", "dir", "hxml" or "lime", "run"}` (`builds.md`; `Config.BuildSettings`). `Config.expand` turns the settings into one `Settings` per build (its own `dir`, `hxml`, `lime`, `run`, the other fields shared, `tests` the patterns that apply to it: `Config.testsFor`). A project with no `builds`, or one entry in it, is one build with no name; with more, a name is a letter, digit, `_`, `.` or `-`, and a `tests` pattern `NAME:PATTERN` is for that build. `runner/Runner.hx` makes a `Builds.Session` of each build: its plan, its mutants, its baseline and what it reached.
+
+- **`prepare`** (`projects.md`): a build's own `prepare` runs once in the build's `dir` before it is built (`Runner`, with `Setup.prepare`); a build with none runs the top-level one, in its own `dir`. `env` is shared.
+- **Folders:** with several builds each has its own working folder, `.hxmutate/NAME/` (`Plan.workDir`; `Plan.workRoot` is `.hxmutate`), with the settings file, the manifest, `coverage.txt`, the tests and results files, and a kept build. `saved.jsonl` is in `.hxmutate/`.
+- **The mutants** are the union of the builds' manifests, by id (the id is made from the source, so a place has one id in every build): `Builds.union`, in the order of one manifest (file, then position). A mutant is `CompileError` only if every build that has it left it out.
+- **The runs:** the builds are run one after the other, in the file's order. A build runs each of its mutants that it compiles, wasn't left out of, and its baseline reached (with `coverageAnalysis` `off`, all), except one an earlier build killed. Progress lines start with the build's name and a colon.
+- **One status** (`Builds.merge`): the first of `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError` that any build gave; its reason, `duration` and `killedBy` come with it. `coveredBy` is the tests of every build that reach the mutant, `killedBy` the one that failed.
+- **Test names** with several builds are `NAME:pack.Class.method` in `coveredBy`, `killedBy`, `testFiles` (under the class's file, both builds' tests) and the `tests:` column of `survivors.txt`. Inside a build they are unchanged: the adapter, the coverage file and the results files never see the prefix.
+- **Saved results:** a line has a `build` field (none in a project of one build), and the first line's `files` are those of every build.
+
 ## The settings file (built)
 
 Written by `Build.hx` into the working folder as `settings.json` before each compiler run; read by `Mutator.apply()`. Its path reaches the compiler as `-D hxmutate_settings=FILE`, and the mutator is started by `--macro hxmutate.Mutator.apply()` (`Plan.hx` builds that command line). Typed as `MutatorSettings.MutatorSettingsData`:

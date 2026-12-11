@@ -1,0 +1,1 @@
+{"builds": [{"name": "a", "hxml": "a.hxml"}, {"name": "b", "hxml": "b.hxml"}], "concurrency": 1}

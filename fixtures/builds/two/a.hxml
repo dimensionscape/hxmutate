@@ -1,0 +1,5 @@
+-cp src
+-cp test/a
+-lib utest
+-main MainA
+--interp

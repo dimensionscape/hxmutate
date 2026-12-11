@@ -1,0 +1,5 @@
+-cp ../src
+-cp .
+-lib utest
+-main Main
+-neko bin/test.n

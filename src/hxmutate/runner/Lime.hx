@@ -46,9 +46,18 @@ class Lime {
 
 	/**
 		The C++ folders of native builds under `workDir`, which a run leaves in place: the object files
-		in them are what a second run doesn't compile again.
+		in them are what a second run doesn't compile again. With several builds each has a folder under `workDir`.
 	**/
 	public static function cppFolders(workDir:String):Array<String> {
+		var found = own(workDir);
+		if (FileSystem.exists(workDir) && FileSystem.isDirectory(workDir))
+			for (f in FileSystem.readDirectory(workDir))
+				if (f != BUILD && FileSystem.isDirectory(workDir + "/" + f))
+					found = found.concat(own(workDir + "/" + f));
+		return found;
+	}
+
+	static function own(workDir:String):Array<String> {
 		var found = [];
 		var build = buildDir(workDir);
 		if (!FileSystem.exists(build) || !FileSystem.isDirectory(build))

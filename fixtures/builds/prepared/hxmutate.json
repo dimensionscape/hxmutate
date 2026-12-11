@@ -1,0 +1,8 @@
+{
+  "prepare": ["haxe", "--run", "Make"],
+  "builds": [
+    {"name": "one", "dir": "one", "hxml": "out/test.hxml", "prepare": ["haxe", "--run", "MakeOne"]},
+    {"name": "two", "dir": "two", "hxml": "out/test.hxml"}
+  ],
+  "concurrency": 1
+}

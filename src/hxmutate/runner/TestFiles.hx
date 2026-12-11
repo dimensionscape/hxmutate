@@ -19,15 +19,29 @@ class TestFiles {
 
 	/** The report's `testFiles`: each test the baseline ran, under the file of its class. **/
 	public static function build(selected:Selected):Dynamic {
+		return buildAll([{build: null, selected: selected}]);
+	}
+
+	/**
+		The `testFiles` of several builds (`builds.md`): a test is under the file of its class, and its name starts with
+		its build's name and a colon, so two builds' tests of one class are listed under one file.
+	**/
+	public static function buildAll(sets:Array<{build:Null<String>, selected:Selected}>):Dynamic {
 		var names:Array<String> = [];
-		for (t in selected.observed.tests)
-			if (names.indexOf(t.name) < 0)
-				names.push(t.name);
-		names.sort(compare);
-		var byFile = new Map<String, Array<String>>();
 		var files:Array<String> = [];
+		var fileOfName = new Map<String, String>();
+		var byFile = new Map<String, Array<String>>();
+		for (set in sets)
+			for (t in set.selected.observed.tests) {
+				var n = Builds.named(set.build, t.name);
+				if (names.indexOf(n) < 0) {
+					names.push(n);
+					fileOfName.set(n, fileOf(t.name));
+				}
+			}
+		names.sort(compare);
 		for (n in names) {
-			var f = fileOf(n);
+			var f = fileOfName.get(n);
 			if (!byFile.exists(f)) {
 				byFile.set(f, []);
 				files.push(f);

@@ -1,0 +1,7 @@
+{
+  "builds": [
+    {"name": "one", "dir": "one", "hxml": "test.hxml"},
+    {"name": "two", "dir": "two", "hxml": "test.hxml"}
+  ],
+  "concurrency": 1
+}

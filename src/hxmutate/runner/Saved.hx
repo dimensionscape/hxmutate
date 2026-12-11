@@ -22,14 +22,34 @@ class Saved {
 	public static inline var FILE = "saved.jsonl";
 
 	var path:String;
-	var found:Map<String, Dynamic> = new Map();
+	/** The results by build and id, shared by the views of one run (`scope`). **/
+	var state:{found:Map<String, Dynamic>, count:Int};
+	/** The build a view is of (`builds.md`); empty for a project of one build. **/
+	var build:String;
 
-	/** How many mutants have a saved result. **/
-	public var count(default, null) = 0;
+	/** How many results are saved (with several builds, one per mutant and build). **/
+	public var count(get, never):Int;
 
-	function new(path:String) {
+	function get_count():Int
+		return state.count;
+
+	function new(path:String, ?state:{found:Map<String, Dynamic>, count:Int}, build = "") {
 		this.path = path;
+		this.state = state == null ? {found: new Map(), count: 0} : state;
+		this.build = build;
 	}
+
+	/** The same results, seen as those of the build `name`: its mutants' results are kept apart from the other builds'. **/
+	public function scope(name:Null<String>):Saved {
+		return new Saved(path, state, name == null ? "" : name);
+	}
+
+	function key(id:String):String
+		return build == "" ? id : build + "	" + id;
+
+	/** The saved result of mutant `id` in this build, or null. **/
+	public function get(id:String):Null<Dynamic>
+		return state.found.get(key(id));
 
 	/**
 		The saved results to use for this run. A stopped run's results are kept when everything is as
@@ -37,30 +57,30 @@ class Saved {
 		how many of the `total` mutants have a status with no test run. Says what it does when
 		there was something to continue.
 	**/
-	public static function open(workDir:String, dir:String, options:Null<Options>, files:Array<ManifestFile>, decided:Int, total:Int, print:String->Void):Saved {
+	public static function open(workDir:String, dir:String, options:Null<Options>, files:Array<ManifestFile>, decided:Int, total:Int, print:String->Void, ?already:Saved->Int):Saved {
 		var s = new Saved(workDir + "/" + FILE);
 		var now = first(dir, options, files);
 		var old = options != null && options.fresh ? null : s.read();
 		if (old != null && s.count > 0) {
 			var why = differs(old, now);
 			if (why == null) {
-				print('hxmutate: continuing: ${decided + s.count} of $total mutants already have results');
+				print('hxmutate: continuing: ${already == null ? decided + s.count : already(s)} of $total mutants already have results');
 				return s;
 			}
 			print('hxmutate: starting over: $why');
 		}
-		s.found = new Map();
-		s.count = 0;
+		s.state.found = new Map();
+		s.state.count = 0;
 		File.saveContent(s.path, Json.stringify(now) + "\n");
 		return s;
 	}
 
 	public function has(id:String):Bool
-		return found.exists(id);
+		return state.found.exists(key(id));
 
 	/** Puts the saved result of the mutant into `r`. **/
 	public function apply(r:MutantResult):Void {
-		var o = found.get(r.id);
+		var o = state.found.get(key(r.id));
 		r.status = o.status;
 		if (o.statusReason != null)
 			r.statusReason = o.statusReason;
@@ -73,6 +93,8 @@ class Saved {
 	/** Saves the result of a mutant that has finished. A later one for the same id replaces the earlier. **/
 	public function add(r:MutantResult):Void {
 		var o:Dynamic = {id: r.id, status: r.status};
+		if (build != "")
+			o.build = build;
 		if (r.statusReason != null)
 			o.statusReason = r.statusReason;
 		if (r.duration != null)
@@ -82,9 +104,9 @@ class Saved {
 		var out = File.append(path);
 		out.writeString(Json.stringify(o) + "\n");
 		out.close();
-		if (!found.exists(r.id))
-			count++;
-		found.set(r.id, o);
+		if (!state.found.exists(key(r.id)))
+			state.count++;
+		state.found.set(key(r.id), o);
 	}
 
 	/**
@@ -158,9 +180,10 @@ class Saved {
 		for (i in 1...lines.length) {
 			var o:Dynamic = try Json.parse(lines[i]) catch (_:Dynamic) continue;
 			if (o != null && o.id != null && o.status != null) {
-				if (!found.exists(o.id))
-					count++;
-				found.set(o.id, o);
+				var k = o.build == null ? o.id : o.build + "	" + o.id;
+				if (!state.found.exists(k))
+					state.count++;
+				state.found.set(k, o);
 			}
 		}
 		return head;
