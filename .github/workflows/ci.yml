@@ -17,6 +17,8 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    # A check that hangs (the hxcpp one did, for 2 h 38 min) fails in minutes, not at GitHub's 6 hours.
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: .

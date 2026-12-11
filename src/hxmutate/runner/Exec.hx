@@ -296,8 +296,7 @@ private class Reader {
 				all.addBytes(buf, 0, n);
 				lock.release();
 				watch.printed();
-				var lines = (rest + buf.getString(0, n)).split("
-");
+				var lines = (rest + buf.getString(0, n)).split("\n");
 				rest = lines.pop();
 				for (l in lines)
 					watch.line(l.trim());
