@@ -46,6 +46,13 @@ class Build {
 	/** The longest message kept as a mutant's `statusReason`. **/
 	static inline var MAX_REASON = 300;
 
+	/**
+		Seconds an hxcpp build may print nothing after a C++ error before it is stopped as failed. hxcpp
+		4.3.2's build tool deadlocks on Linux after a C++ error in a parallel cold build, and never
+		exits; the errors it printed are all there is of the build.
+	**/
+	public static var silentAfterCppError = 30.0;
+
 	var plan:PlanData;
 	var cfg:Settings;
 	var exclude:Array<String> = [];
@@ -99,8 +106,14 @@ class Build {
 			includedMutators: cfg.includedMutators
 		});
 		Manifest.delete(plan.manifestPath);
-		var r = Exec.run(plan.typeCheck.program, plan.typeCheck.args);
+		var hung = plan.cppDir == null ? null : {seconds: silentAfterCppError, isError: isCppError};
+		var r = Exec.run(plan.typeCheck.program, plan.typeCheck.args, null, null, null, hung);
 		return {ok: r.code == 0, output: CompilerErrors.plain((r.stderr + "\n" + r.stdout).trim())};
+	}
+
+	/** Whether a line of an hxcpp build's output is its own error or one of the C++ compiler's. **/
+	static function isCppError(line:String):Bool {
+		return line.startsWith("Error:") || CppErrors.lines(line).length > 0;
 	}
 
 	/** Rung 4: the compiler named nothing to leave out. **/

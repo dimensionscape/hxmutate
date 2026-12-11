@@ -10,13 +10,26 @@ import sys.thread.Thread;
 import hxmutate.Failure;
 import hxmutate.runner.Plan.Command;
 
+using StringTools;
+
 typedef ExecResult = {
-	/** Null when the process was stopped for taking too long. **/
+	/** Null when the process was stopped for taking too long, or for hanging after an error (`Hung`). **/
 	code:Null<Int>,
+	/** True when it was stopped at its timeout or as a `Hung` one. **/
 	timedOut:Bool,
 	stdout:String,
 	stderr:String,
 	seconds:Float
+}
+
+/**
+	A process that is stopped when it has printed a line `isError` takes for an error and then printed
+	nothing for `seconds`: a build tool that fails and doesn't exit (hxcpp's deadlocks after a C++
+	error on Linux). A process that exits by itself is never held up by it.
+**/
+typedef Hung = {
+	seconds:Float,
+	isError:String->Bool
 }
 
 /**
@@ -35,7 +48,7 @@ class Exec {
 	static final starting = new Mutex();
 
 	/** `env` sets environment variables for this process only (an empty value unsets one for it). **/
-	public static function run(cmd:String, args:Array<String>, ?timeout:Float, ?cwd:String, ?env:Map<String, String>):ExecResult {
+	public static function run(cmd:String, args:Array<String>, ?timeout:Float, ?cwd:String, ?env:Map<String, String>, ?hung:Hung):ExecResult {
 		var start = Timer.stamp();
 		var c = command(cmd, args);
 		var how = Tree.wrap(c);
@@ -44,14 +57,32 @@ class Exec {
 		Watchdog.add(pid, how.mode);
 		var outputs = new Lock();
 		var out = "", err = "";
-		Thread.create(() -> {
-			try out = p.stdout.readAll().toString() catch (_:Dynamic) {}
-			outputs.release();
-		});
-		Thread.create(() -> {
-			try err = p.stderr.readAll().toString() catch (_:Dynamic) {}
-			outputs.release();
-		});
+		var finish:Null<() -> Void> = null;
+		var watch = hung == null ? null : new Watch(hung.isError);
+		if (watch == null) {
+			Thread.create(() -> {
+				try out = p.stdout.readAll().toString() catch (_:Dynamic) {}
+				outputs.release();
+			});
+			Thread.create(() -> {
+				try err = p.stderr.readAll().toString() catch (_:Dynamic) {}
+				outputs.release();
+			});
+		} else {
+			var o = new Reader(p.stdout, watch), e = new Reader(p.stderr, watch);
+			Thread.create(() -> {
+				o.pump();
+				outputs.release();
+			});
+			Thread.create(() -> {
+				e.pump();
+				outputs.release();
+			});
+			finish = () -> {
+				out = o.text();
+				err = e.text();
+			};
+		}
 		var exited = new Lock();
 		var code:Null<Int> = null;
 		Thread.create(() -> {
@@ -59,19 +90,27 @@ class Exec {
 			exited.release();
 		});
 		var timedOut = false;
-		if (timeout == null) {
+		if (watch != null) {
+			// Looked at four times a second: the process is stopped at its timeout, or when it is hung.
+			while (!exited.wait(0.25)) {
+				var late = timeout != null && Timer.stamp() - start >= timeout;
+				if (late || watch.silentAfterError(hung.seconds)) {
+					timedOut = true;
+					stop(p, pid, how.mode, exited, late);
+					break;
+				}
+			}
+		} else if (timeout == null) {
 			exited.wait();
 		} else if (!exited.wait(timeout)) {
 			timedOut = true;
-			Tree.kill(pid, how.mode);
-			try p.kill() catch (_:Dynamic) {}
-			if (sweepOnTimeout)
-				Tree.sweep(sweepDirs);
-			exited.wait(10);
+			stop(p, pid, how.mode, exited, true);
 		}
 		Watchdog.remove(pid);
 		outputs.wait(10);
 		outputs.wait(10);
+		if (finish != null)
+			finish();
 		var seconds = Timer.stamp() - start;
 		try p.close() catch (_:Dynamic) {}
 		return {
@@ -81,6 +120,15 @@ class Exec {
 			stderr: err,
 			seconds: seconds
 		};
+	}
+
+	/** Stops a process and everything it started; `sweep` also stops what is left in `sweepDirs`. **/
+	static function stop(p:Process, pid:Int, mode:String, exited:Lock, sweep:Bool):Void {
+		Tree.kill(pid, mode);
+		try p.kill() catch (_:Dynamic) {}
+		if (sweep && sweepOnTimeout)
+			Tree.sweep(sweepDirs);
+		exited.wait(10);
 	}
 
 	/**
@@ -186,5 +234,83 @@ class Exec {
 
 	static function notFound(cmd:String, why:String):Failure {
 		return new Failure('can\'t start $cmd: $why');
+	}
+}
+
+/** What a watched process has printed: whether a line was an error, and when it last printed. **/
+private class Watch {
+	var isError:String->Bool;
+	var lock = new Mutex();
+	var errored = false;
+	var last = Timer.stamp();
+
+	public function new(isError:String->Bool) {
+		this.isError = isError;
+	}
+
+	/** A line, as the reader finishes it. **/
+	public function line(l:String):Void {
+		// Under the lock: the check may use regular expressions that are shared.
+		lock.acquire();
+		if (isError(l))
+			errored = true;
+		lock.release();
+	}
+
+	public function printed():Void {
+		lock.acquire();
+		last = Timer.stamp();
+		lock.release();
+	}
+
+	/** Whether an error was printed and then nothing for `seconds`. **/
+	public function silentAfterError(seconds:Float):Bool {
+		lock.acquire();
+		var r = errored && Timer.stamp() - last >= seconds;
+		lock.release();
+		return r;
+	}
+}
+
+/** Reads a pipe in pieces, keeping all of it and telling `Watch` each line and that something came. **/
+private class Reader {
+	var input:haxe.io.Input;
+	var watch:Watch;
+	var all = new haxe.io.BytesBuffer();
+	var lock = new Mutex();
+	var rest = "";
+
+	public function new(input:haxe.io.Input, watch:Watch) {
+		this.input = input;
+		this.watch = watch;
+	}
+
+	public function pump():Void {
+		var buf = haxe.io.Bytes.alloc(4096);
+		try {
+			while (true) {
+				var n = input.readBytes(buf, 0, buf.length);
+				if (n <= 0)
+					continue;
+				lock.acquire();
+				all.addBytes(buf, 0, n);
+				lock.release();
+				watch.printed();
+				var lines = (rest + buf.getString(0, n)).split("
+");
+				rest = lines.pop();
+				for (l in lines)
+					watch.line(l.trim());
+			}
+		} catch (_:Dynamic) {}
+		if (rest != "")
+			watch.line(rest.trim());
+	}
+
+	public function text():String {
+		lock.acquire();
+		var s = all.getBytes().toString();
+		lock.release();
+		return s;
 	}
 }

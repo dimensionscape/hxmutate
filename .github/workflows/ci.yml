@@ -124,12 +124,12 @@ jobs:
 
   # An experiment: the native Lime check on Linux (.checks/limenative.json), with Lime 8.3.0's own Linux64
   # ndll, g++ and a virtual display. A failure here doesn't fail the workflow: it says what Linux lacks.
-  # Its first run (48702612823) hung in the check for 93 minutes with no output, so the job is capped and the
-  # step before the check builds and runs the fixture by hand, with its output, to show where it stops.
+  # Its first run (48702612823) hung for 93 minutes: hxcpp 4.3.2's build tool deadlocks on Linux after a C++
+  # error in a parallel cold build. hxmutate stops such a build (Build.silentAfterCppError); the job is capped.
   lime-linux:
     runs-on: ubuntu-latest
     continue-on-error: true
-    timeout-minutes: 60
+    timeout-minutes: 30
     env:
       HXMUTATE_REQUIRE_LIME: "1"
     steps:
@@ -149,41 +149,6 @@ jobs:
       - name: g++
         run: g++ --version
 
-      - name: Build and run the fixture by hand
-        continue-on-error: true
-        timeout-minutes: 25
-        run: |
-          set +e
-          cp -r fixtures/limenative/cpperror /tmp/cells
-          cd /tmp/cells
-          # Run 48716893387: this build alone took 77 s, but under the check hxcpp's build tool sat 25 minutes with
-          # no compiler running. Under hxmutate its input is an open pipe and the C++ of a mutant doesn't compile:
-          # each is tried here on its own.
-          echo "== lime build, input an open pipe as under hxmutate, $(date +%T)"
-          timeout -k 10 600 haxelib run lime build linux -release < <(exec sleep 1500) > build.log 2>&1
-          echo "== lime build exit $?, $(date +%T)"
-          tail -n 5 build.log
-          exe=$(timeout 120 haxelib run lime display linux -release --output-file)
-          echo "== program: $exe"
-          (cd "$(dirname "$exe")" && timeout -k 5 60 xvfb-run -a "./$(basename "$exe")"; echo "== program exit $? (124: still running after 60 s), $(date +%T)")
-          cd bin/linux/obj
-          ls src | head -n 5
-          echo 'not C++' >> src/Calc.cpp
-          echo "== hxcpp on C++ that doesn't compile, input closed, $(date +%T)"
-          timeout -k 10 300 haxelib run hxcpp Build.xml -options "$PWD/Options.txt" -DHXCPP_M64 < /dev/null > err1.log 2>&1
-          echo "== hxcpp exit $? (124: still running after 300 s), $(date +%T)"
-          tail -n 20 err1.log
-          echo "== the same, input an open pipe, $(date +%T)"
-          timeout -k 10 300 haxelib run hxcpp Build.xml -options "$PWD/Options.txt" -DHXCPP_M64 < <(exec sleep 1500) > err2.log 2>&1
-          echo "== hxcpp exit $? (124: still running after 300 s), $(date +%T)"
-          tail -n 20 err2.log
-          pkill -x sleep
-
       - name: The native Lime check
-        timeout-minutes: 30
-        run: |
-          set +e
-          ( sleep 1500; echo "== still running after 25 minutes:"; ps -eo pid,ppid,etime,args --forest ) & watch=$!
-          xvfb-run -a haxe tests/limenative.hxml; code=$?
-          pkill -P $watch; kill $watch 2>/dev/null
-          exit $code
+        timeout-minutes: 20
+        run: xvfb-run -a haxe tests/limenative.hxml
