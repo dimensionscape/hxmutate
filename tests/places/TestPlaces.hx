@@ -12,6 +12,27 @@ using StringTools;
 
 /** Where mutants go: the walk over the code, how they are numbered and listed, and the report that follows. **/
 class TestPlaces extends FixtureTest {
+	/**
+		precision.md, "Only code the source holds": a build macro wraps every body in code at the body's position.
+		The source text at that position is the body, so the `==` the macro wrote has no mutant; the body's own do.
+	**/
+	function testCodeAMacroWroteAtTheUsersPositionHasNoMutant() {
+		var m = checkBuild("places/wrapped");
+		Assert.equals(0, m.code, m.stderr);
+		var list = Manifest.read("fixtures/places/wrapped/out/mutants.json");
+		Assert.same([
+			"Service.limit:EqualityOperator:n >= 10",
+			"Service.limit:EqualityOperator:n <= 10",
+			"Service.limit:ConditionalExpression:true",
+			"Service.limit:ConditionalExpression:false",
+			"Service.note:EqualityOperator:n >= 0",
+			"Service.note:EqualityOperator:n <= 0",
+			"Service.note:ConditionalExpression:true",
+			"Service.note:ConditionalExpression:false",
+			"Service.note:AssignmentOperator:Probe.entered -= 0"
+		], [for (e in list) '${e.fn.name}:${e.mutatorName}:${e.replacement}']);
+	}
+
 	function testBasic() {
 		Assert.equals(0, run("places/basic"));
 		Assert.same([

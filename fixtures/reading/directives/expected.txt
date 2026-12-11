@@ -1,0 +1,4 @@
+src/Pick.hx
+  Pick.same
+    Survived   3abacbc12a16 7:3 EqualityOperator x + 1 == 3 -> x + 1 != 3
+1 mutant to look at in 1 file

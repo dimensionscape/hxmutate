@@ -1,8 +1,8 @@
 @:nullSafety
 class Name {
-	public static function len(s:Null<String>):Int {
+	public static function len(s:Null<String>, max:Int):Int {
 		if (s != null)
-			return s.length;
+			return s.length > max ? max : s.length;
 		return 0;
 	}
 

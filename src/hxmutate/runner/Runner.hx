@@ -306,7 +306,7 @@ class Runner {
 		for (m in mutants) {
 			if (!sources.exists(m.file))
 				sources.set(m.file, try File.getContent(dir + "/" + m.file).replace("\r", "").split("\n") catch (_:Dynamic) []);
-			var original = code(sources.get(m.file), m.location);
+			var original = shown(sources.get(m.file), m.location, m.original);
 			var text = '${m.id} ${m.file}:${m.location.start.line}:${m.location.start.column} ${m.mutatorName} $original -> ${spaced(m.replacement)}';
 			lines.push(m.excluded ? text + " CompileError" : text);
 			if (files.indexOf(m.file) < 0)
@@ -330,6 +330,16 @@ class Runner {
 		return spaced(parts.join("\n"));
 	}
 
+	static var directive = ~/(^|\s)#(if|elseif|else|end)(\s|\(|$)/;
+
+	/**
+		The code of a mutant as the reports show it: the source between its positions, or, when that holds `#if` lines,
+		`original`, the code of the branch that was compiled (`precision.md`, "The code that was compiled").
+	**/
+	public static function shown(lines:Array<String>, loc:{start:{line:Int, column:Int}, end:{line:Int, column:Int}}, original:Null<String>):String {
+		var text = code(lines, loc);
+		return original != null && directive.match(text) ? spaced(original) : text;
+	}
 	/** The text with each line trimmed and the lines joined by a space, and nothing else. **/
 	public static function spaced(text:String):String {
 		return [for (p in text.replace("\r", "").split("\n")) if (p.trim() != "") p.trim()].join(" ");

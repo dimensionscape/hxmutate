@@ -71,7 +71,7 @@ class Survivors {
 	static function row(r:MutantResult, source:Array<String>, m:Null<ManifestEntry>, coverage:Null<CoverageData>, builds:Null<Array<SurvivorBuild>>,
 			perBuild:Null<Array<Map<String, ManifestEntry>>>):String {
 		var text = r.status.rpad(" ", 10) + ' ${r.id} ${r.location.start.line}:${r.location.start.column} ${r.mutatorName} '
-			+ '${Runner.code(source, r.location)} -> ${Runner.spaced(r.replacement)}';
+			+ '${Runner.shown(source, r.location, m == null ? null : m.original)} -> ${Runner.spaced(r.replacement)}';
 		var tests:Array<String> = [];
 		if (r.status == "Survived" && builds != null) {
 			// Several builds: each one's classes, with its name when there are several.

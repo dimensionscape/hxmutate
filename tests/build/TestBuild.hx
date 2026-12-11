@@ -85,15 +85,36 @@ class TestBuild extends FixtureTest {
 		Assert.stringContains("CompileError this function can't hold a mutant (at src/Guarded.hx:7)", guarded[1]);
 		Assert.same(["Killed"], statusesOf("build/strict", "src/Free.hx"));
 	}
-	/** Thread ecfa5e707497: every mutant of the condition breaks null safety's narrowing. **/
-	function testNullSafetyLeavesOutItsFunction() {
-		Assert.equals(0, run("build/nullsafe"));
+	/**
+		Thread ecfa5e707497, and precision.md, "Narrowing a compile error": the three mutants of `s != null` break null
+		safety's narrowing and are `CompileError`; the four of `s.length > max` were left out with their function and run.
+	**/
+	function testNullSafetyLeavesOutOnlyTheMutantsThatBreakIt() {
+		Assert.equals(0, run("build/nullsafe"), err.join("\n"));
 		var all = mutantsOf("build/nullsafe", "src/Name.hx");
-		var inLen = [for (s in all) if (Std.parseInt(s) <= 7) s];
-		Assert.isTrue(inLen.length >= 3);
-		for (s in inLen)
+		var onCondition = [for (s in all) if (Std.parseInt(s) == 4) s];
+		Assert.equals(3, onCondition.length, all.join(" | "));
+		for (s in onCondition)
 			Assert.stringContains("CompileError Null safety: Cannot access \"length\" of a nullable value. (at src/Name.hx:5)", s);
-		Assert.same(["Killed"], [for (s in all) if (Std.parseInt(s) > 7) s.split(" ")[1]]);
+		var onLength = [for (s in all) if (Std.parseInt(s) == 5) s];
+		Assert.equals(4, onLength.length, all.join(" | "));
+		for (s in onLength)
+			Assert.notEquals("CompileError", s.split(" ")[1], s);
+		Assert.same(["Killed"], [for (s in all) if (Std.parseInt(s) > 8) s.split(" ")[1]]);
+	}
+
+	/**
+		precision.md, "Finding the file": a macro fails after typing, at a position of its own, whenever Config has a
+		guard in it. No error names a file with mutants, the build with no mutant compiles, and the mutants of Config
+		are found by building half the files at a time. They are `CompileError`; the other file's mutants run.
+	**/
+	function testTheFileWhoseMutantsBreakTheBuildIsFound() {
+		Assert.equals(0, run("build/findfile"), err.join("\n"));
+		var config = mutantsOf("build/findfile", "src/Config.hx");
+		Assert.equals(4, config.length, config.join(" | "));
+		for (s in config)
+			Assert.stringContains("CompileError Config can't be read with a guard in it", s);
+		Assert.same(["Killed"], statusesOf("build/findfile", "src/Other.hx"));
 	}
 
 	/** Thread 09d985508bd4: the macro fails inside the standard library; the call trace names the file. **/
@@ -116,7 +137,7 @@ class TestBuild extends FixtureTest {
 		Assert.stringContains("Unknown identifier : missing", message);
 	}
 
-	/** An error that no function or file explains, with a mutant in the build: it stops the run and says so. **/
+	/** An error that no function or file explains, and no one file's mutants cause (it takes those of two): it stops the run and says so. **/
 	function testAMutantThatTheCompilerDoesntNameStopsTheRun() {
 		Assert.equals(2, run("build/silent"));
 		var message = err.join("\n");

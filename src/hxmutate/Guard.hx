@@ -152,6 +152,52 @@ class Guard {
 		return info.file == field.rawFile && info.min >= field.min && info.max <= field.max;
 	}
 
+	static var sourceLines = new Map<String, Array<String>>();
+	static var holds = new Map<String, Bool>();
+
+	static function squash(text:String):String {
+		return ~/\s+/g.replace(text, "");
+	}
+
+	/**
+		Whether the source text at `orig`'s position is `orig` (`precision.md`, "Only code the source holds"). Code that a
+		macro wrote and gave a position of the user's has a position that is in the field and holds other code: the text
+		there, parsed, is not the same expression. When the text can't be read, or has a character the columns may be
+		counted differently for, the code is taken to be the source's (and so is a text with `#if` lines in it).
+	**/
+	static function holdsSource(orig:Expr):Bool {
+		var info = Context.getPosInfos(orig.pos);
+		var shown = Mutators.print(orig.expr, orig.pos);
+		// The code too: a macro's block and the body it wraps have one position.
+		var place = info.file + "|" + info.min + "|" + info.max + "|" + shown;
+		var known = holds.get(place);
+		if (known != null)
+			return known;
+		var result = true;
+		try {
+			var lines = sourceLines.get(info.file);
+			if (lines == null) {
+				lines = File.getContent(info.file).split("\r").join("").split("\n");
+				sourceLines.set(info.file, lines);
+			}
+			var loc = PositionTools.toLocation(orig.pos);
+			var s = loc.range.start, e = loc.range.end;
+			var parts:Array<String> = [];
+			for (n in s.line...e.line + 1) {
+				var line = lines[n - 1];
+				parts.push(line.substring(n == s.line ? s.character - 1 : 0, n == e.line ? e.character - 1 : line.length));
+			}
+			var text = parts.join("\n");
+			// A text with `#if` lines in it holds both branches and doesn't parse as one expression: it can't be told.
+			if (squash(text) != squash(shown) && !~/[^\x00-\x7f]/.match(lines[s.line - 1] + lines[e.line - 1]) && !~/(^|\s)#(if|elseif|else|end)(\s|\(|$)/m.match(text)) {
+				var parsed = try Context.parse(text, orig.pos) catch (_:Dynamic) null;
+				result = parsed != null && squash(Mutators.print(parsed.expr, orig.pos)) == squash(shown);
+			}
+		} catch (_:Dynamic) {}
+		holds.set(place, result);
+		return result;
+	}
+
 	/** The project-relative files that have mutants. **/
 	public static function filesWithMutants():Array<String> {
 		var seen = new Map<String, Bool>();
@@ -213,6 +259,7 @@ class Guard {
 				file: e.file,
 				mutatorName: e.mutatorName,
 				replacement: e.replacement,
+				original: e.original,
 				location: e.location,
 				excluded: e.excluded,
 				fn: {name: e.field, first: e.fieldFirst, last: e.fieldLast}
@@ -258,7 +305,7 @@ class Guard {
 		own place is returned as it is.
 	**/
 	public static function make(orig:Expr, base:Expr, mutatorName:String, variants:Array<Variant>, file:String, form:Form = Chain):Expr {
-		if (!inField(orig.pos))
+		if (!inField(orig.pos) || !holdsSource(orig))
 			return base;
 		var info = Context.getPosInfos(orig.pos);
 		var loc = PositionTools.toLocation(orig.pos);

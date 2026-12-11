@@ -25,6 +25,12 @@ private typedef Range = {
 	last:Int
 }
 
+/** The mutants a wide rung left out at once, and why. **/
+private typedef Group = {
+	keys:Array<String>,
+	why:String
+}
+
 /**
 	Builds the tests with every mutant in them and leaves out the mutants that don't type-check:
 	write the settings, run the compiler, read its errors, leave out what they point to, and try
@@ -37,10 +43,16 @@ private typedef Range = {
 	   mutants that its lines name (a macro that fails on a mutated argument says where it was called from);
 	3b. an hxcpp build compiles the C++ too: a C++ error in a generated file leaves out the mutants of
 	   the Haxe file it was made from (`CppErrors`);
-	4. anything else: build once with no mutant. If that fails the project's own code is wrong; if it
-	   passes a mutant did it and the compiler doesn't say which. Both stop the run.
+	4. anything else: build once with no mutant. If that fails the project's own code is wrong and the
+	   run stops; if it passes a mutant did it, and the file whose mutants break the build is found by
+	   building with half the files at a time (`findFile`): all its mutants are left out. The run stops
+	   only when no one file does it.
 
-	Every pass leaves out at least one mutant or stops, so the loop ends.
+	After rungs 2 and 3, once the build type-checks, the mutants they left out are put back in halves to find
+	which cause the error (`narrowGroups`); only those stay out, and the build is tried again.
+
+	Every pass leaves out at least one mutant or puts back some that were looked at once, and a mutant
+	left out again after that stays out, so the loop ends.
 **/
 class Build {
 	/** The longest message kept as a mutant's `statusReason`. **/
@@ -59,6 +71,13 @@ class Build {
 	var reasons = new Map<String, String>();
 	var left = new Map<String, Bool>();
 	var ranges = new Map<String, Array<Range>>();
+	/** Mutants left out together by a wide rung, not yet looked at one by one (`narrowGroups`). **/
+	var groups:Array<Group> = [];
+	/** Mutants that were looked at one by one: left out again, they stay out. **/
+	var settled = new Map<String, Bool>();
+
+	/** The most type-checks spent on one group of mutants to find the ones that cause an error; what is left stays out. **/
+	public static var narrowLimit = 60;
 
 	public static function run(plan:PlanData, cfg:Settings):Built {
 		return new Build(plan, cfg).build();
@@ -72,8 +91,12 @@ class Build {
 	function build():Built {
 		while (true) {
 			var check = typeCheck(cfg.mutate);
-			if (check.ok)
+			if (check.ok) {
+				// Mutants left out with their function or file may not all cause the error: put the others back.
+				if (narrowGroups())
+					continue;
 				break;
+			}
 			var entries = Manifest.read(plan.manifestPath);
 			var errors = CompilerErrors.parse(check.output);
 			var before = exclude.length;
@@ -82,13 +105,16 @@ class Build {
 			// narrow answers had nothing to leave out.
 			for (e in errors)
 				narrow(e, entries);
-			if (exclude.length == before)
+			if (exclude.length == before) {
+				// The mutants alive when the pass began: one error leaving out a function must not send the next one to the file.
+				var alive = entries == null ? null : live(entries);
 				for (e in errors)
-					wide(e, entries);
+					wide(e, alive);
+			}
 			if (exclude.length == before)
 				cpp(check.output, entries);
 			if (exclude.length == before)
-				giveUp(check.output);
+				findFile(check.output, errors, entries);
 		}
 		var mutants = Manifest.read(plan.manifestPath);
 		if (mutants == null)
@@ -116,12 +142,111 @@ class Build {
 		return line.startsWith("Error:") || CppErrors.lines(line).length > 0;
 	}
 
-	/** Rung 4: the compiler named nothing to leave out. **/
-	function giveUp(output:String):Void {
+	/**
+		Rung 4: the compiler named nothing to leave out. Build once with no mutant: if that fails the project's own code
+		is wrong and the run stops. If it passes, a mutant broke the build: find the file whose mutants do (`precision.md`,
+		"Finding the file") and leave out all its mutants; the run stops only when no one file does it.
+	**/
+	function findFile(output:String, errors:Array<CompilerError>, entries:Null<Array<ManifestEntry>>):Void {
 		var bare = typeCheck([]);
 		if (!bare.ok)
 			throw new Failure('the test build doesn\'t compile:\n${shown(bare.output)}');
-		throw new Failure('a mutant breaks the test build and the compiler doesn\'t say which:\n${shown(output)}');
+		var files:Array<String> = [];
+		if (entries != null)
+			for (m in live(entries))
+				if (files.indexOf(m.file) < 0)
+					files.push(m.file);
+		var found = files.length == 0 ? null : breaking(files);
+		if (found == null)
+			throw new Failure('a mutant breaks the test build and the compiler doesn\'t say which:\n${shown(output)}');
+		var first = errors.length > 0 ? errors[0] : null;
+		var why = first == null ? "the build fails with this file's mutants in it" : first.at == null ? first.message : reason(first.message, project(first.at.file), first.at.line);
+		leaveOut([for (m in live(entries)) if (m.file == found) m.key], why);
+	}
+
+	/** The one file of `files`, whose mutants alone break the build, found by halving; null when there isn't one (it takes mutants of several). **/
+	function breaking(files:Array<String>):Null<String> {
+		if (files.length == 1)
+			return files[0];
+		var half = files.length >> 1;
+		var first = files.slice(0, half), second = files.slice(half);
+		if (!typeCheck(first).ok)
+			return breaking(first);
+		if (!typeCheck(second).ok)
+			return breaking(second);
+		return null;
+	}
+
+	/**
+		For each group of mutants a wide rung left out (a function's, a file's): puts them back, in halves, to find which
+		cause the error, and leaves only those out (`precision.md`, "Narrowing a compile error"). Returns whether it
+		type-checked anything, so the build is tried again with the mutants that are left out now: the settings the last
+		probe wrote are not the build's.
+	**/
+	function narrowGroups():Bool {
+		var pending = groups;
+		groups = [];
+		var probed = false;
+		for (g in pending) {
+			var keys = [for (k in g.keys) if (left.exists(k) && !settled.exists(k)) k];
+			for (k in keys)
+				settled.set(k, true);
+			if (keys.length < 2)
+				continue;
+			probed = true;
+			var bad = culprits(keys);
+			for (k in keys)
+				if (bad.indexOf(k) < 0) {
+					left.remove(k);
+					reasons.remove(k);
+					exclude.remove(k);
+				}
+		}
+		return probed;
+	}
+
+	/**
+		The mutants of `keys` that break the build (all of them were left out, and the build type-checks): none when it
+		type-checks with all of them back; else each half is put back alone, and a half that still type-checks has none. When no one mutant breaks it alone, or when the budget
+		of type-checks (`narrowLimit`) is spent, the mutants stay out: all of `keys`, or what was not looked at.
+	**/
+	function culprits(keys:Array<String>):Array<String> {
+		var budget = narrowLimit - 1;
+		if (typeChecksWith(keys))
+			return [];
+		var bad:Array<String> = [];
+		function find(part:Array<String>):Void {
+			if (part.length == 0)
+				return;
+			if (budget <= 0) {
+				for (k in part)
+					bad.push(k);
+				return;
+			}
+			budget--;
+			if (typeChecksWith(part))
+				return;
+			if (part.length == 1) {
+				bad.push(part[0]);
+				return;
+			}
+			var half = part.length >> 1;
+			find(part.slice(0, half));
+			find(part.slice(half));
+		}
+		var half = keys.length >> 1;
+		find(keys.slice(0, half));
+		find(keys.slice(half));
+		return bad.length == 0 ? keys : bad;
+	}
+
+	/** Whether the build type-checks with the mutants `back` put back, and the other left-out ones still out. **/
+	function typeChecksWith(back:Array<String>):Bool {
+		var all = exclude;
+		exclude = [for (k in all) if (back.indexOf(k) < 0) k];
+		var ok = typeCheck(cfg.mutate).ok;
+		exclude = all;
+		return ok;
 	}
 
 	/** What to show of a failed build: for hxcpp the compiler's errors, not the list of every file it compiled. **/
@@ -185,7 +310,7 @@ class Build {
 		if (around.length == 0)
 			return;
 		var least = Lambda.fold(around, (m, best) -> Std.int(Math.min(best, m.location.end.line - m.location.start.line)), 1 << 30);
-		leaveOut([for (m in around) if (m.location.end.line - m.location.start.line == least) m.key], reason(e.message, f, e.at.line));
+		leaveOut([for (m in around) if (m.location.end.line - m.location.start.line == least) m.key], reason(e.message, f, e.at.line), true);
 	}
 
 	function live(entries:Array<ManifestEntry>):Array<ManifestEntry> {
@@ -193,15 +318,14 @@ class Build {
 	}
 
 	/** The wide rungs, when no narrow one applied: the function the error is in, else the first file with mutants it names. **/
-	function wide(e:CompilerError, entries:Null<Array<ManifestEntry>>):Void {
-		if (entries == null)
+	function wide(e:CompilerError, live:Null<Array<ManifestEntry>>):Void {
+		if (live == null)
 			return;
-		var live = live(entries);
 		if (e.at != null) {
 			var f = project(e.at.file);
 			var inFunction = [for (m in live) if (m.file == f && contains(m, e.at.line)) m.key];
 			if (inFunction.length > 0) {
-				leaveOut(inFunction, reason(e.message, f, e.at.line));
+				leaveOut(inFunction, reason(e.message, f, e.at.line), true);
 				return;
 			}
 		}
@@ -210,20 +334,26 @@ class Build {
 			var f = project(p.file);
 			var inFile = [for (m in live) if (m.file == f) m.key];
 			if (inFile.length > 0) {
-				leaveOut(inFile, reason(e.message, f, p.line));
+				leaveOut(inFile, reason(e.message, f, p.line), true);
 				return;
 			}
 		}
 	}
 
-	function leaveOut(keys:Array<String>, why:String):Void {
+	/** `wide`: these mutants went out with their function or file, so which of them cause the error is looked for next. **/
+	function leaveOut(keys:Array<String>, why:String, wide = false):Void {
+		var added:Array<String> = [];
 		for (k in keys) {
 			if (left.exists(k))
 				continue;
 			left.set(k, true);
 			exclude.push(k);
 			reasons.set(k, why);
+			if (wide && !settled.exists(k))
+				added.push(k);
 		}
+		if (added.length > 1)
+			groups.push({keys: added, why: why});
 	}
 
 	static function reason(message:String, file:String, line:Int):String {

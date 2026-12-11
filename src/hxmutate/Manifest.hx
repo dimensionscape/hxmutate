@@ -25,6 +25,8 @@ typedef ManifestEntry = {
 	file:String,
 	mutatorName:String,
 	replacement:String,
+	/** The code the mutant replaces, as the compiler had it (the #if branch that was compiled): what the report shows when the source text at the location holds #if lines. **/
+	?original:String,
 	location:{start:{line:Int, column:Int}, end:{line:Int, column:Int}},
 	/** True when the settings left it out: it is reported as `CompileError`. **/
 	excluded:Bool,

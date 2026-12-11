@@ -1,0 +1,5 @@
+-cp src
+-cp macros
+-cp test
+-main TestMain
+--interp

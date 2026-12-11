@@ -88,6 +88,26 @@ class TestSurvivors extends FixtureTest {
 		Assert.equals(readText("fixtures/reading/survivors/expected.txt"), readText("fixtures/reading/survivors/reports/survivors.txt"));
 	}
 
+	/** precision.md, "The code that was compiled": the mutant's text is the branch of `#if` that was compiled, not the directive lines. **/
+	function testTheCompiledBranchIsShownNotTheDirectives() {
+		Assert.equals(0, run("reading/directives"), err.join("\n"));
+		Assert.equals(readText("fixtures/reading/directives/expected.txt"), readText("fixtures/reading/directives/reports/survivors.txt"));
+		for (line in out)
+			Assert.isFalse(line.indexOf("#") >= 0, line);
+	}
+
+	function testTheTextOfASourceWithDirectives() {
+		var source = ["#if flash", "Std.isOfType", "#else", "Std.is", "#end", "(object, ByteArrayData)"].join("\n");
+		var e = entry("6f1d09c2a4be", 0, 2, 1, 24, "EqualityOperator", "Std.is(object, ByteArrayData) != x", "Calc.sign");
+		e.location.end = {line: 6, column: 24};
+		e.original = "Std.is(object, ByteArrayData)";
+		Assert.equals("src/Calc.hx\n"
+			+ "  Calc.sign\n"
+			+ "    Survived   6f1d09c2a4be 2:1 EqualityOperator Std.is(object, ByteArrayData) -> Std.is(object, ByteArrayData) != x\n"
+			+ "1 mutant to look at in 1 file\n",
+			Survivors.text([result(e, "Survived")], [e], ["src/Calc.hx" => source], null));
+	}
+
 	function testTheFixtureWhereEverythingIsKilled() {
 		Assert.equals(0, run("reading/killed"));
 		Assert.equals(readText("fixtures/reading/killed/expected.txt"), readText("fixtures/reading/killed/reports/survivors.txt"));
