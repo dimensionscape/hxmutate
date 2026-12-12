@@ -4,7 +4,8 @@ import sys.FileSystem;
 
 /**
 	Deletes that wait out a Windows lock: a file a program has just closed can stay locked for a moment
-	(a virus scanner reading it). Each delete is tried for up to 2 s, then fails as a `Failure` that names
+	(a virus scanner reading it), or while a test program that was just stopped is still going down and holds its
+	results file. Each delete is tried for up to `WAIT` seconds, then fails as a `Failure` that names
 	the path, so the run ends with a message instead of a crash.
 **/
 class Files {
@@ -44,15 +45,21 @@ class Files {
 			deleteExcept(path + "/" + f, keep);
 	}
 
+	/** How long a delete is tried, in seconds. **/
+	public static inline var WAIT = 30.0;
+
 	static function retry(path:String, remove:() -> Void):Void {
-		for (i in 0...40) {
+		var until = Sys.time() + WAIT;
+		var pause = 0.05;
+		while (Sys.time() < until) {
 			if (!FileSystem.exists(path))
 				return;
 			try {
 				remove();
 				return;
 			} catch (_:Dynamic) {
-				Sys.sleep(0.05);
+				Sys.sleep(pause);
+				pause = Math.min(0.5, pause * 1.5);
 			}
 		}
 		if (FileSystem.exists(path))
