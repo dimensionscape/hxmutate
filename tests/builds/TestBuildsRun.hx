@@ -87,6 +87,20 @@ class TestBuildsRun extends FixtureTest {
 		Assert.isFalse(FileSystem.exists(DIR + "/.hxmutate"));
 	}
 
+	/** The estimate counts mutants, as the summary does, and says how many runs they may take. **/
+	function testTheEstimateAgreesWithTheRun() {
+		Assert.equals(0, runWith({}));
+		var estimate = out.filter(l -> l.startsWith("hxmutate: ") && l.indexOf(" to run, ") > 0)[0];
+		var summary = out.filter(l -> l.startsWith("hxmutate: ") && l.indexOf(" killed, ") > 0)[0];
+		var counted = ~/^hxmutate: (\d+) mutants to run, up to (\d+) runs, /;
+		Assert.isTrue(counted.match(estimate), estimate);
+		Assert.isTrue(Std.parseInt(counted.matched(2)) > Std.parseInt(counted.matched(1)), estimate);
+		// Mutants that are not run (no coverage, compile errors) are in the summary and not in the estimate: never more to run than there are.
+		var total = ~/^hxmutate: (\d+) mutants, /;
+		Assert.isTrue(total.match(summary), summary);
+		Assert.isTrue(Std.parseInt(counted.matched(1)) <= Std.parseInt(total.matched(1)), estimate + " / " + summary);
+	}
+
 	// ---- helpers
 
 	function unbroken():{statuses:Array<String>, lines:Array<String>} {

@@ -5,6 +5,7 @@
 - The README says that a `tests` pattern with a build name (`unit:math.*`) leaves the other builds' tests whole, so they all still run.
 - The README says that `(timeouts took N)` is the sum over the workers, so it can be longer than the run.
 - A baseline that passes with no test reported now goes on after its warning, as `projects.md` says, with the default `perTest` too. Each mutant is `NoCoverage`, since no test reaches it. Before, the warning was followed by `error: the baseline recorded no coverage` and exit status 2.
+- With `builds`, the line before the first mutant counts mutants, as the run does: `hxmutate: 5 mutants to run, up to 10 runs, about 5 s, not counting the build or timeouts`. Before, it said `10 mutants to run`.
 
 ### Added
 

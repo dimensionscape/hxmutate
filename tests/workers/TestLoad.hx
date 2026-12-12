@@ -35,6 +35,10 @@ class TestLoad extends FixtureTest {
 	function testTheEstimateSaysWhatItLeavesOut() {
 		Assert.equals("hxmutate: 1053 mutants to run, about 18 s, not counting the C++ build or timeouts", Mutants.announce(1053, 1.0, 58, true));
 		Assert.equals("hxmutate: 1 mutant to run, about 2 s, not counting the build or timeouts", Mutants.announce(1, 2.0));
+		// Several builds: 5 mutants run in 2 builds are 5 mutants, and up to 10 runs (the run's summary says 5 mutants).
+		Assert.equals("hxmutate: 5 mutants to run, up to 10 runs, about 5 s, not counting the build or timeouts", Mutants.announce(10, 1.0, 2, false, 5));
+		Assert.equals("hxmutate: 1 mutant to run, up to 2 runs, about 1 s, not counting the build or timeouts", Mutants.announce(2, 1.0, 2, false, 1));
+		Assert.equals("hxmutate: 5 mutants to run, about 5 s, not counting the build or timeouts", Mutants.announce(5, 1.0, 1, false, 5));
 	}
 
 	function testWhatLoadCouldHaveCaused() {

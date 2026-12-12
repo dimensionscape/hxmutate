@@ -200,6 +200,7 @@ class Runner {
 		}
 		var saved:Saved;
 		var left = 0;
+		var leftMutants = -1;
 		var averageSeconds = 0.0;
 		var announceWorkers = 1;
 		if (!several) {
@@ -234,15 +235,19 @@ class Runner {
 			}
 			saved = Saved.open(root, dir, options, compiledFiles, decided, total, print, sv -> decided + Lambda.count({iterator: () -> needed.keys()}, id -> finished(sv, id)));
 			var seconds = 0.0;
+			var distinct = new Map<String, Bool>();
 			for (s in sessions) {
 				var mine = [for (m in jobs(s)) if (!saved.scope(s.name).has(m.id)) m];
+				for (m in mine)
+					distinct.set(m.id, true);
 				left += mine.length;
 				seconds += mine.length * s.baselineSeconds;
 				announceWorkers = Std.int(Math.max(announceWorkers, s.load.workers));
 			}
 			averageSeconds = left == 0 ? 0 : seconds / left;
+			leftMutants = Lambda.count(distinct);
 		}
-		print(Mutants.announce(left, averageSeconds, announceWorkers, Lambda.exists(sessions, s -> s.plan.cppDir != null)));
+		print(Mutants.announce(left, averageSeconds, announceWorkers, Lambda.exists(sessions, s -> s.plan.cppDir != null), leftMutants));
 		for (s in sessions) {
 			Sys.setCwd(s.plan.runDir);
 			Selection.useTests(s.cfg.tests);
