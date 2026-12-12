@@ -164,10 +164,10 @@ class Runner {
 				throw new Failure((s.name == null ? "" : 'build ${s.name}: ') + 'tests (or --tests) needs a test framework hxmutate knows, and the build has none');
 			Selection.beforeBaseline(plan, s.cfg.tests);
 			s.baselineSeconds = inBuild(s.name, () -> Baseline.run(plan, s.cfg.dryRunTimeoutMinutes, s.coverage));
-			Baseline.warnIfNoTest(plan, said(s));
+			var noTest = Baseline.warnIfNoTest(plan, said(s));
 			var depends = Selection.afterBaseline(plan);
-			s.reached = s.coverage == null ? null : inBuild(s.name, () -> reachedBy(s.coverage, s.built.mutants));
-			s.selected = s.coverage == null ? null : Selection.prepare(plan, s.cfg, s.built, CoverageFile.read(s.coverage), s.baselineSeconds, depends, said(s));
+			s.reached = s.coverage == null ? null : inBuild(s.name, () -> reachedBy(s.coverage, s.built.mutants, noTest));
+			s.selected = s.coverage == null || noTest ? null : Selection.prepare(plan, s.cfg, s.built, CoverageFile.read(s.coverage), s.baselineSeconds, depends, said(s));
 		}
 		// With several workers: the tests run all at once first, and that sets the timeouts (`Load`).
 		for (s in sessions) {
@@ -287,8 +287,11 @@ class Runner {
 	}
 
 	/** The ids of the mutants the baseline reached, from the coverage file it wrote. **/
-	static function reachedBy(coverage:String, mutants:Array<ManifestEntry>):Map<String, Bool> {
+	static function reachedBy(coverage:String, mutants:Array<ManifestEntry>, noTest:Bool):Map<String, Bool> {
 		var data = CoverageFile.read(coverage);
+		// The program ran and its framework reported no test (already warned of): no test reached any mutant, so each is NoCoverage.
+		if (data == null && noTest)
+			return new Map();
 		if (data == null)
 			throw new Failure('the baseline recorded no coverage: the tests ran no code of the mutated build (coverageAnalysis "off" runs every mutant anyway)');
 		return Reach.reached(mutants, data);

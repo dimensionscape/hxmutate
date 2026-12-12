@@ -4,6 +4,7 @@
 
 - The README says that a `tests` pattern with a build name (`unit:math.*`) leaves the other builds' tests whole, so they all still run.
 - The README says that `(timeouts took N)` is the sum over the workers, so it can be longer than the run.
+- A baseline that passes with no test reported now goes on after its warning, as `projects.md` says, with the default `perTest` too. Each mutant is `NoCoverage`, since no test reaches it. Before, the warning was followed by `error: the baseline recorded no coverage` and exit status 2.
 
 ## 0.7.0 - 2026-12-12
 

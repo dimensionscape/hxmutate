@@ -86,6 +86,21 @@ class TestSetup extends FixtureTest {
 		Assert.equals(0, out.filter(l -> l.indexOf("warning") >= 0).length);
 	}
 
+	/**
+		A baseline that ran no test: the warning, and the run goes on with the default `perTest`. No test reached any mutant, so each is
+		`NoCoverage` and none is run. The program started and the framework reported nothing, which is not a build that never ran.
+	**/
+	function testARunGoesOnWhenTheBaselineRanNoTest() {
+		Assert.equals(0, run("setup/notest"), err.join("\n"));
+		Assert.equals(0, err.length, err.join("\n"));
+		Assert.contains(Baseline.NO_TEST, out);
+		var summary = out.filter(l -> l.startsWith("hxmutate: ") && l.indexOf(" mutant") > 0 && l.indexOf(" killed, ") > 0)[0];
+		Assert.notNull(summary, out.join("
+"));
+		Assert.stringContains(" 0 killed, 0 timeout, 0 survived, ", summary);
+		Assert.equals(-1, summary.indexOf(", 0 no coverage"), summary);
+	}
+
 	function testHelpNamesEachOption() {
 		var help = Cli.help();
 		for (o in ["--mutate", "--tests", "--list", "--only", "--concurrency", "--fresh", "--version", "--help", "-h"])
