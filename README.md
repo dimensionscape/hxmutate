@@ -356,7 +356,7 @@ hxmutate: alone: Survived (was Timeout) EqualityOperator src/Calc.hx:3 age > 18
 
 Each test run gets an environment variable, `HXMUTATE_WORKER`, set to its worker's number, from 1 up to `concurrency`. The first run, with no mutant, is worker 1, so a test that needs its own file or port can build the name from it.
 
-If there were timeouts, the summary says how long they took, such as `(timeouts took 9 min 20 s)`.
+If there were timeouts, the summary says how long they took, such as `(timeouts took 9 min 20 s)`. That is the sum over the workers, so it can be longer than the run.
 
 A test run that times out is stopped along with everything it started. Ctrl-C does the same, and prints how far it got:
 

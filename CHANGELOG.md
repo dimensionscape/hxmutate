@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The README says that a `tests` pattern with a build name (`unit:math.*`) leaves the other builds' tests whole, so they all still run.
+- The README says that `(timeouts took N)` is the sum over the workers, so it can be longer than the run.
 
 ## 0.7.0 - 2026-12-12
 
