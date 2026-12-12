@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main browser.Main
+-neko bin/browser.n
+--cmd neko bin/browser.n

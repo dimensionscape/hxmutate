@@ -2,6 +2,7 @@ package hxmutate.runner;
 
 import haxe.io.Path;
 import hxmutate.Failure;
+import hxmutate.runner.BrowserRun.Page;
 import hxmutate.runner.Exec.ExecResult;
 import hxmutate.runner.Hxml.Analysis;
 import hxmutate.Paths;
@@ -13,7 +14,9 @@ typedef Command = {
 	program:String,
 	args:Array<String>,
 	/** The folder to start in; none means the folder the run is in. **/
-	?cwd:String
+	?cwd:String,
+	/** A test run in a browser (`BrowserRun`): the page it opens. `program` is then the browser's, and `args` aren't used. **/
+	?page:Page
 }
 
 /**
@@ -95,12 +98,16 @@ class Plan {
 		var kept = analysis.kind != null;
 		if (cfg.run != null && !kept)
 			throw new Failure('${Config.FILE}: field "run" needs a build that is kept between runs, and ${cfg.hxml} has no -neko, -cpp or -js line');
-		if (analysis.kind == "js")
+		// How an hxml asks for a browser is open (`targets.md` says it for Lime's html5 only): until it is decided, only the
+		// tests of hxmutate itself ask, with HXMUTATE_PAGE, the page to open (relative to `dir`) for a `-js` build.
+		var pageFile = Sys.getEnv("HXMUTATE_PAGE");
+		var inBrowser = analysis.kind == "js" && cfg.run == null && pageFile != null && pageFile != "";
+		if (analysis.kind == "js" && !inBrowser)
 			Js.needNode(analysis.out, cfg.hxml);
 		var cppDir = analysis.kind == "cpp" ? Paths.normalize(Path.isAbsolute(analysis.out) ? analysis.out : Path.normalize(runDir + "/" + analysis.out)) : null;
 		var program = kept ? builtProgram(analysis, cppDir) : null;
 		var copy = workDir + "/build.hxml";
-		var test:Array<Command> = if (cfg.run != null) [{program: cfg.run[0], args: cfg.run.slice(1)}] else if (!kept) [{program: "haxe", args: haxeArgs([], cfg.hxml)}] else if (analysis.cmds.length > 0) [for (c in analysis.cmds) command(c)] else if (analysis.kind == "neko") [{program: "neko", args: [analysis.out]}] else if (analysis.kind == "js") [Js.test(analysis.out)] else [{program: program, args: []}];
+		var test:Array<Command> = if (cfg.run != null) [{program: cfg.run[0], args: cfg.run.slice(1)}] else if (!kept) [{program: "haxe", args: haxeArgs([], cfg.hxml)}] else if (inBrowser) [Browser.command(cfg.browser, Path.directory(runDir + "/" + pageFile), workDir + "/browser", Path.withoutDirectory(pageFile))] else if (analysis.cmds.length > 0) [for (c in analysis.cmds) command(c)] else if (analysis.kind == "neko") [{program: "neko", args: [analysis.out]}] else if (analysis.kind == "js") [Js.test(analysis.out)] else [{program: program, args: []}];
 
 		return {
 			dir: dir,
@@ -143,6 +150,14 @@ class Plan {
 		return {program: parts[0], args: parts.slice(1)};
 	}
 
+	/** The page the plan's tests open in a browser, or null when they run a program. **/
+	public static function page(plan:PlanData):Null<Page> {
+		for (c in plan.test)
+			if (c.page != null)
+				return c.page;
+		return null;
+	}
+
 	/**
 		One test run: starts the plan's commands in order, giving them `timeout` seconds in all. Stops at the first that fails or times out.
 		`env` is the run's own environment variables (a mutant's id, its worker, its files): see `Exec.run`.
@@ -152,7 +167,7 @@ class Plan {
 		env = Setup.environment(plan.env, env);
 		for (c in plan.test) {
 			var left = timeout == null ? null : Math.max(0.001, timeout - total.seconds);
-			var r = Exec.run(c.program, c.args, left, c.cwd, env);
+			var r = c.page != null ? BrowserRun.run(c.page, left, env) : Exec.run(c.program, c.args, left, c.cwd, env);
 			total = {code: r.code, timedOut: r.timedOut, stdout: total.stdout + r.stdout, stderr: total.stderr + r.stderr, seconds: total.seconds + r.seconds};
 			if (r.code != 0)
 				break;

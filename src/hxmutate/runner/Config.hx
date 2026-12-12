@@ -21,6 +21,8 @@ typedef Settings = {
 	run:Null<Array<String>>,
 	// Several test builds in one run (`builds.md`): in place of hxml, lime, dir and run, each build has its own
 	builds:Null<Array<BuildSettings>>,
+	// The browser program for a build that runs in one (`targets.md`); null: Chrome or Edge, whichever is found
+	browser:Null<String>,
 	// A command run once in `dir` before the build (`projects.md`); null for none. With `builds`, the default of a build with none of its own
 	prepare:Null<Array<String>>,
 	// Environment variables for the build and every test run, on top of hxmutate's own
@@ -92,6 +94,7 @@ class Config {
 		"builds",
 		"prepare",
 		"env",
+		"browser",
 		// mutate
 		"mutate",
 		"ignore",
@@ -201,6 +204,14 @@ class Config {
 					throw new Failure('$FILE: field "env" must be an object of environment variables: names and string values (see "$k")');
 				env.set(k, v);
 			}
+		}
+
+		var browser:Null<String> = null;
+		if (Reflect.hasField(data, "browser")) {
+			var b:Dynamic = Reflect.field(data, "browser");
+			if (!(b is String) || StringTools.trim(b) == "")
+				throw new Failure('$FILE: field "browser" must be the name or path of a browser program');
+			browser = b;
 		}
 
 		// --- mutate
@@ -335,6 +346,7 @@ class Config {
 			dir: dir,
 			run: run,
 			builds: builds,
+			browser: browser,
 			prepare: prepare,
 			env: env,
 			// mutate
@@ -482,7 +494,7 @@ class Config {
 	}
 
 	/** The Lime targets hxmutate can build and run. **/
-	public static final limeTargets = ["neko", "windows", "linux", "mac"];
+	public static final limeTargets = ["neko", "windows", "linux", "mac", "html5"];
 
 	static function parseLime(l:Dynamic, at = "lime"):LimeSettings {
 		if (!isObject(l))

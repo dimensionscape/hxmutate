@@ -12,7 +12,7 @@ using StringTools;
 /**
 	A project built from a Lime project file (`lime.md`). One `lime build` makes the build with every
 	mutant in it, in `.hxmutate/build/`; each test run starts the program that `lime display
-	--output-file` names. hxmutate's macros and class path go in on Lime's command line, so the project
+	--output-file` names, or for `html5` opens the page in that file's folder in a browser (`Browser`). hxmutate's macros and class path go in on Lime's command line, so the project
 	file stays as it is.
 **/
 class Lime {
@@ -87,7 +87,13 @@ class Lime {
 		`run` of the configuration (also started there). Asks Lime now, so a project it can't read stops the run early.
 	**/
 	public static function test(cfg:Settings, runDir:String, workDir:String):Array<Command> {
-		return testRun(cfg, outputFile(cfg, runDir, workDir));
+		var file = outputFile(cfg, runDir, workDir);
+		if (cfg.lime.target == "html5") {
+			if (cfg.run != null)
+				throw new Failure('${Config.FILE}: field "run" does not go with "lime.target" "html5": the tests run in a browser, which opens the page of the build');
+			return [Browser.command(cfg.browser, Path.directory(file), workDir + "/browser")];
+		}
+		return testRun(cfg, file);
 	}
 
 	/** The test run for the program at `file`. **/

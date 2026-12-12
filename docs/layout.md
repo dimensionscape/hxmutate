@@ -32,6 +32,8 @@ src/hxmutate/
     Builds.hx             several builds in one report: the mutants of every build as one list, one status from many, a test's build in its name
     Hxml.hx               reads the hxml: the target, the --cmd lines, the copy that builds once
     Js.hx                 JS on Node: `node FILE` runs the build, and it must be on the PATH
+    Browser.hx            JS in a browser: which browser (the `browser` setting, else Chrome or Edge), and the test run that opens a page in it
+    BrowserRun.hx         one test run in a browser: a server on a free port of 127.0.0.1, the browser headless on a profile folder of its own, how the page said the run ended, the browser stopped with all it started
     Lime.hx               the Lime route: `lime build` with hxmutate's flags into .hxmutate/build, the program `lime display --output-file` names
     Build.hx              builds with every mutant; leaves out those that don't type-check
     CompilerErrors.hx     finds mutants in the compiler's errors
@@ -98,6 +100,7 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `selection` | `haxe tests/selection.hxml` | `Selection.hx`, `UtestHook.hx`, `rt/`, `fixtures/selection/`: the utest adapter, test selection, and every fixture run both ways | 3 min |
 | `coverage` | `haxe tests/coverage.hxml` | `rt/Coverage.hx`, `CoverageFile.hx`, `Reach.hx`, `Baseline.hx`, `fixtures/coverage/` | 33 s |
 | `jsnode` | `haxe tests/jsnode.hxml` | `runner/Js.hx`, `Hxml.hx`, `rt/`, `fixtures/jsnode/`: a JS build run on Node (needs `node` on the PATH) with utest and without, the exit status, a hang stopped with what it started | 35 s |
+| `browser` | `haxe tests/browser.hxml` | `runner/Browser.hx`, `BrowserRun.hx`, `rt/`, `fixtures/browser/`: `BrowserRun` on small pages (how a run ends, what the server answers, what is left behind), and `-js` builds with utest, an uncaught page error, a failing baseline and no framework, run in headless Chrome or Edge. Skips loudly where none is installed; `HXMUTATE_REQUIRE_BROWSER=1` makes that a failure | 75 s |
 | `setup` | `haxe tests/setup.hxml` | `runner/Setup.hx`, `Baseline.hx`, `Cli.hx`, `Run.hx`, `Runner.hx`, `fixtures/setup/`: `prepare`, `env`, the no-test warning, `--help` | 25 s |
 | `builds` | `haxe tests/builds.hxml` | `runner/Builds.hx`, `Config.hx`, `Plan.hx`, `Runner.hx`, `Saved.hx`, `Survivors.hx`, `TestFiles.hx`, `fixtures/builds/`: `builds` in `hxmutate.json`: two hxml builds over one source tree (a `#if` and a file only one build compiles), the report, `--list`, `--only`, `--tests` with a build's name, a stopped run continued, 4 workers | 2 min |
 | `pack` | `haxe tools/pack.hxml dist/check.zip` | `tools/`, `src/`, `run.hxml`, the package files | 1 s |

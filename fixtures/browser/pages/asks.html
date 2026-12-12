@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>p</title></head><body><script>
+function call(method, url, body) {
+	var x = new XMLHttpRequest();
+	x.open(method, url, false);
+	x.send(body);
+	return x.status + ":" + x.responseText;
+}
+var q = location.search;
+var lines = [];
+lines.push("search=" + q);
+lines.push("env=" + call("GET", "/hxmutate/env?name=HXMUTATE_WORKER"));
+lines.push("secret=" + call("GET", "/hxmutate/env?name=PATH"));
+lines.push("unset=" + call("GET", "/hxmutate/env?name=HXMUTATE_COVERAGE"));
+var results = call("GET", "/hxmutate/env?name=HXMUTATE_RESULTS").substr(4);
+lines.push("append=" + call("POST", "/hxmutate/append?path=" + encodeURIComponent(results), "from the page\n"));
+lines.push("other=" + call("POST", "/hxmutate/append?path=" + encodeURIComponent(results + ".other"), "no"));
+lines.push("escape=" + call("GET", "/x%2f..%2fpass.html"));
+lines.push("file=" + call("GET", "/data.txt"));
+call("POST", "/hxmutate/append?path=" + encodeURIComponent(results), lines.join("\n") + "\n");
+call("POST", "/hxmutate/end?code=0", "");
+</script></body></html>

@@ -26,6 +26,11 @@ jobs:
       # The Lime check (.checks/lime.json) fails when Lime is missing where this is 1, and says
       # it was skipped where it isn't. Linux has no display for a Lime program yet (it needs xvfb-run).
       HXMUTATE_REQUIRE_LIME: ${{ matrix.os == 'windows-latest' && '1' || '0' }}
+      # The browser check (.checks/browser.json) runs JS builds in headless Chrome or Edge, which both runners have
+      # (windows-latest: Chrome and Edge; ubuntu-latest: Chrome). Where this is 1 a missing browser fails the check, and
+      # where it isn't the check says it was skipped. Ubuntu's runner can't make Chrome's sandbox, so it is asked to go without.
+      HXMUTATE_REQUIRE_BROWSER: '1'
+      HXMUTATE_BROWSER_FLAGS: ${{ matrix.os == 'ubuntu-latest' && '--no-sandbox' || '' }}
 
     steps:
       - uses: actions/checkout@v4

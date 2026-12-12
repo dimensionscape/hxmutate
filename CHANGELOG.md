@@ -6,6 +6,16 @@
 - The README says that `(timeouts took N)` is the sum over the workers, so it can be longer than the run.
 - A baseline that passes with no test reported now goes on after its warning, as `projects.md` says, with the default `perTest` too. Each mutant is `NoCoverage`, since no test reaches it. Before, the warning was followed by `error: the baseline recorded no coverage` and exit status 2.
 
+### Added
+
+- JS in a browser: a Lime project with `lime.target` `html5` is built once with `lime build html5`, and its output folder is served on a free port of `127.0.0.1`. The baseline and each mutant open `index.html?hxmutate=ID` in headless Chrome or Edge, on a profile folder of its own. The mutant's id is read from the address, and utest's adapter sends each test's result, the coverage and the end of the run back to hxmutate. A failed test, an uncaught page error or an unhandled promise rejection fails the run; a run that hasn't ended by its time limit is `Timeout`. Each run's browser is stopped with everything it started, and none is left when hxmutate exits. A browser build needs utest, and says so when it has none.
+- `browser` in `hxmutate.json`: the browser program, a name on the `PATH` or a path. Without it hxmutate uses Chrome, else Edge, from their usual folders or the `PATH`.
+- `lime.target` `html5`, also in `builds`: `neko` and `html5` builds of the same Lime project give one report.
+
+### Not yet
+
+- A plain `-js` hxml in a browser: it still runs on Node.
+
 ## 0.7.0 - 2026-12-12
 
 hxmutate now tests several test programs in one run, handles projects with their own setup, and is more exact about what it mutates.

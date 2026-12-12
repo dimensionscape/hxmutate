@@ -23,7 +23,7 @@ class UtestHook {
 	}
 
 	/** What the adapter touches in `Runner`: if one is missing, utest is not known and the build is left as it is. **/
-	static final needed = ["iTestFixtures", "fixtures", "onStart", "onTestStart", "onTestComplete", "length"];
+	static final needed = ["iTestFixtures", "fixtures", "onStart", "onTestStart", "onTestComplete", "onComplete", "length"];
 
 	public static function build():Null<Array<Field>> {
 		var fields = Context.getBuildFields();

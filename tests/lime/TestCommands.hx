@@ -58,6 +58,17 @@ class TestCommands extends utest.Test {
 		}
 	}
 
+	function testHtml5BuildsWithTheSameCommandAndHasNoCppFolder() {
+		var cfg = settings('{"lime": {"target": "html5", "args": ["-release"]}}');
+		var c = Lime.build(cfg, "/p/.hxmutate", "/p/.hxmutate/settings.json", "/h/src");
+		Assert.same(["run", "lime", "build", "html5", "-release"], c.args.slice(0, 5));
+		Assert.equals("--app-path=/p/.hxmutate/build", c.args[5]);
+		Assert.isNull(Lime.cppDir(cfg, "/p/.hxmutate"));
+		// A target of no machine in particular: it builds anywhere.
+		Lime.needThisMachine(cfg, "linux");
+		Assert.pass();
+	}
+
 	function testNekoHasNoCppFolder() {
 		Assert.isNull(Lime.cppDir(settings('{"lime": {"target": "neko"}}'), "/p/.hxmutate"));
 	}

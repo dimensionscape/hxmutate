@@ -16,7 +16,8 @@ import utest.TestFixture;
 	  (`test<TAB>NAME<TAB>pass` or `fail`) and, when the run starts, one for each class with
 	  dependencies (`depends<TAB>CLASS<TAB>DEPENDENCY...`).
 	- On JS a failing test also sets the exit status to 1 (`Host.failed`): utest's report ends the
-	  program with its own status, and a run with no report would end with 0.
+	  program with its own status, and a run with no report would end with 0. In a browser, which has no
+	  exit status, the end of the run is told to hxmutate's server (`Host.finish`).
 	- With a mutant active (`HXMUTATE_ACTIVE`, other than `Env.NO_MUTANT`), the run ends with status 1 after the first test
 	  that fails, once its `fail` line is written. The baseline never stops early.
 
@@ -44,6 +45,8 @@ class UtestAdapter {
 		var active = Host.getEnv(Env.ACTIVE);
 		var mutantActive = active != null && active != "" && active != Env.NO_MUTANT;
 		r.onStart.add(_ -> start(r, patterns));
+		// A page has no exit status: in a browser the end of the run is told to hxmutate's server (elsewhere this does nothing).
+		r.onComplete.add(_ -> Host.finish());
 		r.onTestStart.add(h -> Coverage.testStart(nameOf(h.fixture)));
 		r.onTestComplete.add(h -> {
 			Coverage.testEnd();

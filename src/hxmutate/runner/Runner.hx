@@ -42,10 +42,12 @@ class Runner {
 		var cwd = Sys.getCwd();
 		try {
 			var status = runIn(projectDir, libDir, print, printError, options);
+			BrowserRun.sweep();
 			Watchdog.stop();
 			Sys.setCwd(cwd);
 			return status;
 		} catch (f:Failure) {
+			BrowserRun.sweep();
 			Watchdog.stop();
 			Sys.setCwd(cwd);
 			leaveNothing(projectDir);
@@ -58,6 +60,7 @@ class Runner {
 			return 2;
 		} catch (e:Dynamic) {
 			// Not one of ours: still give back the folder and environment the caller had.
+			BrowserRun.sweep();
 			Watchdog.stop();
 			Sys.setCwd(cwd);
 			Sys.putEnv(Env.ACTIVE, "");
@@ -135,6 +138,9 @@ class Runner {
 			var plan = s.plan;
 			if (plan.program != null && plan.test.length == 1 && plan.test[0].program == plan.program && !FileSystem.exists(plan.program))
 				throw new Failure((s.name == null ? "" : 'build ${s.name}: ') + 'the build made no program at ${plan.program}: hxmutate runs it when nothing else says what to run');
+			var page = Plan.page(plan);
+			if (page != null && !FileSystem.exists(page.folder + "/" + page.file))
+				throw new Failure((s.name == null ? "" : 'build ${s.name}: ') + 'the build made no page at ${page.folder}/${page.file}: a browser opens it to run the tests');
 		}
 		if (options != null && options.list) {
 			for (line in listLines(dir, built.mutants))
@@ -162,6 +168,9 @@ class Runner {
 			s.coverage = s.cfg.coverageAnalysis == "off" ? null : plan.workDir + "/coverage.txt";
 			if (s.cfg.tests.length > 0 && !FileSystem.exists(plan.workDir + "/" + UtestHook.FRAMEWORK))
 				throw new Failure((s.name == null ? "" : 'build ${s.name}: ') + 'tests (or --tests) needs a test framework hxmutate knows, and the build has none');
+			// A page has no exit status, so a browser build is judged by what the test framework's adapter sends back.
+			if (Plan.page(plan) != null && !FileSystem.exists(plan.workDir + "/" + UtestHook.FRAMEWORK))
+				throw new Failure((s.name == null ? "" : 'build ${s.name}: ') + 'a build that runs in a browser needs a test framework hxmutate knows, and the build has none: a page has no exit status, so the adapter of the test framework tells hxmutate how each test went');
 			Selection.beforeBaseline(plan, s.cfg.tests);
 			s.baselineSeconds = inBuild(s.name, () -> Baseline.run(plan, s.cfg.dryRunTimeoutMinutes, s.coverage));
 			var noTest = Baseline.warnIfNoTest(plan, said(s));
@@ -368,4 +377,4 @@ class Runner {
 	static function removeDir(path:String):Void {
 		hxmutate.Files.deleteExcept(path, Lime.cppFolders(path));
 	}
-}
+}

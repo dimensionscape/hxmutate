@@ -25,9 +25,9 @@ report: reports/mutation.html
 haxelib install hxmutate
 ```
 
-You need Haxe 4.3 and Neko on your `PATH`, and tests that exit with a non-zero status when they fail (utest does). The tests can run on `--interp`, Neko, hxcpp or JS on Node. See Targets.
+You need Haxe 4.3 and Neko on your `PATH`, and tests that exit with a non-zero status when they fail (utest does). The tests can run on `--interp`, Neko, hxcpp, JS on Node or JS in a browser. See Targets.
 
-Tested with Haxe 4.3.7, Neko 2.4.1 and utest 1.13.2, on Windows and Linux. For hxcpp, CI builds with libhxcpp 6.0.4 (the maintained hxcpp: `haxelib install libhxcpp`, then `haxelib run libhxcpp setup`), MSVC on Windows and g++ on Linux. For JS, it runs the tests on Node.
+Tested with Haxe 4.3.7, Neko 2.4.1 and utest 1.13.2, on Windows and Linux. For hxcpp, CI builds with libhxcpp 6.0.4 (the maintained hxcpp: `haxelib install libhxcpp`, then `haxelib run libhxcpp setup`), MSVC on Windows and g++ on Linux. For JS, it runs the tests on Node, or in headless Chrome or Edge (tried with Chrome on Windows).
 
 ## Getting started
 
@@ -181,7 +181,7 @@ hxmutate reads the target from your hxml. With `-neko`, `-cpp` or `-js`, Haxe co
 | `-cpp DIR` | the hxml's `--cmd` lines, or the program hxcpp built in `DIR` |
 | `-js FILE` | the hxml's `--cmd` lines, or `node FILE` |
 
-Use one target per hxml. `-js` with another target is an error. So are `-hl`, `-java`, `-python` and the other targets.
+Lime's `html5` target runs in a browser (see JS in a browser). Use one target per hxml. `-js` with another target is an error. So are `-hl`, `-java`, `-python` and the other targets.
 
 ### hxcpp
 
@@ -229,11 +229,37 @@ hxmutate runs `haxe` once, then `node bin/test.js` for the baseline and for each
 
 `node` must be on your `PATH`. Without it, hxmutate stops with `test.hxml builds JS (bin/test.js) and the tests run on Node, and node is not on the PATH`. This holds even when your `--cmd` lines start something else.
 
+### JS in a browser
+
+Code that only runs in a browser, such as Lime's HTML5 back end, is tested in a headless browser. For now this is for a Lime project with `lime.target` `html5`; a plain `-js` hxml runs on Node. See Lime below.
+
+hxmutate runs `lime build html5` once, serves the output folder on a free port of `127.0.0.1`, and for the baseline and each mutant starts Chrome or Edge headless on a profile folder of its own, opening `index.html?hxmutate=ID`. The id of the mutant is read from the address. A page has no exit status and no files, so the test framework's adapter sends hxmutate each test's result, the coverage and the end of the run, with requests to that server. This needs **utest**: a browser build with no test framework hxmutate knows is an error.
+
+- A run fails when a test fails, or when the page has an uncaught error or an unhandled promise rejection (hxmutate puts a small script at the top of the page it serves to hear of them).
+- A run that hasn't said it ended by its time limit is `Timeout`, and its browser is stopped with everything it started. No browser is left running when a run ends, and each run's profile folder is taken away.
+- The browser is Chrome, else Edge, whichever is found in its usual place or on the `PATH`. `browser` in `hxmutate.json` names another program, or a path.
+- Each run starts a browser, so a run takes a second or more longer than the same tests on Node; with many workers there are as many browsers.
+
 ## Lime
 
 If you build with Lime, use `lime` in place of `hxml` (see Configuration). hxmutate runs `lime build` once, into `.hxmutate/build/`, so your own build is untouched, and starts each test run there.
 
-`lime.target` can be `neko`, or `windows`, `linux` or `mac`, which Lime builds with hxcpp. A native target only works on the machine of that name: `windows` on Windows, and so on. Asked for another machine's target, or any other target (`html5`, `hl`, `android`), hxmutate says so and exits with 2.
+`lime.target` can be `neko`, `html5`, or `windows`, `linux` or `mac`, which Lime builds with hxcpp. A native target only works on the machine of that name: `windows` on Windows, and so on. Asked for another machine's target, or any other target (`hl`, `android`), hxmutate says so and exits with 2.
+
+With `html5`, the tests run in a browser (see JS in a browser above). For example, the HTML5 back end of Lime, which a Neko build never compiles:
+
+```json
+{"dir": "tests/unit", "lime": {"target": "html5", "args": ["-release"]}, "mutate": ["src/lime/_internal/backend/html5/**/*.hx"]}
+```
+
+With `builds`, the same tests on two targets are one report: a mutant in code only one target compiles (`#if js`) has that build's status.
+
+```json
+{"mutate": ["src/lime/**/*.hx"], "builds": [
+  {"name": "unit-neko", "dir": "tests/unit", "lime": {"target": "neko", "args": ["-release"]}},
+  {"name": "unit-html5", "dir": "tests/unit", "lime": {"target": "html5", "args": ["-release"]}}
+]}
+```
 
 Windows is tested. On Linux, CI tries a native Lime run, which needs a virtual display, and it isn't a required check yet. Mac has not been tried at all.
 
@@ -292,7 +318,8 @@ Only `hxml`, `lime` or `builds` is required.
 | Field | Default | |
 | --- | --- | --- |
 | `hxml` | | The hxml that builds and runs your tests, relative to `dir` |
-| `lime` | | Build with Lime instead: `target` (`neko`, or `windows`, `linux`, `mac`), `args` for `lime build`, and `project` |
+| `lime` | | Build with Lime instead: `target` (`neko`, `html5`, or `windows`, `linux`, `mac`), `args` for `lime build`, and `project` |
+| `browser` | Chrome, else Edge | The browser program for a build that runs in one (`html5`): a name on the `PATH` or a path |
 | `builds` | | Several test builds in one run, in place of `hxml` and `lime`: each has a `name`, `dir`, `hxml` or `lime`, `run` and `prepare` |
 | `dir` | `.` | Folder the build and tests run in |
 | `prepare` | none | Command that runs once in `dir` before the build, as a list: `["haxe", "--run", "MakeHxml"]` |
@@ -429,9 +456,9 @@ Exit codes: `0` when the run finished (and the score met `thresholds.break`, if 
 
 ## Not there yet
 
-- JS in a browser, such as Lime's `html5` target. JS runs on Node only
+- JS in a browser for a plain `-js` hxml (Lime's `html5` runs in one)
 - HashLink, and the other Haxe targets
-- Lime targets other than `neko`, `windows`, `linux` and `mac`
+- Lime targets other than `neko`, `html5`, `windows`, `linux` and `mac`
 - Building from OpenFL `project.xml` files
 - More mutators (strings)
 
