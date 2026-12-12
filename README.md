@@ -431,7 +431,6 @@ Exit codes: `0` when the run finished (and the score met `thresholds.break`, if 
 
 - JS in a browser, such as Lime's `html5` target. JS runs on Node only
 - HashLink, and the other Haxe targets
-- One report across several targets
 - Lime targets other than `neko`, `windows`, `linux` and `mac`
 - Building from OpenFL `project.xml` files
 - More mutators (strings)

@@ -1,4 +1,4 @@
-﻿# Changelog
+# Changelog
 
 ## 0.7.0 - 2026-12-12
 
@@ -28,7 +28,6 @@ hxmutate now tests several test programs in one run, handles projects with their
 
 - JS in a browser (Lime's `html5`).
 - HashLink.
-- One report across several targets.
 
 ## 0.6.0 - 2026-12-10
 
