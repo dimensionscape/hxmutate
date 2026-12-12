@@ -1,5 +1,35 @@
 ﻿# Changelog
 
+## 0.7.0 - 2026-12-12
+
+hxmutate now tests several test programs in one run, handles projects with their own setup, and is more exact about what it mutates.
+
+### Changes you will see
+
+- The line before the first mutant says what its time estimate leaves out: `hxmutate: 1053 mutants to run, about 18 s, not counting the C++ build or timeouts`. When there were timeouts, the summary ends with how long they took: `(timeouts took 9 min 20 s)`.
+- Mutants that are checked alone at the end (timeouts, and mutants killed by a test that fails under load) go a quarter of the workers at a time, at least one, instead of one at a time. A run with many timeouts finishes much sooner.
+- Some mutants that were `CompileError` are no longer made: a block that ends in `return` with a value or in `throw`, when that is how its function ends, is not emptied, and `*=` and `/=` are not swapped when the right side is `1` or `-1`. You get fewer mutants.
+- Code that a macro wrote with a position of yours has no mutant. Before, such a mutant could be `CompileError` or could never be killed.
+- A mutant's text in the report, in `survivors.txt` and in the progress lines is the code of the branch that was compiled, without the `#if`, `#else` and `#end` lines.
+- A compile error that is away from any mutant no longer leaves out a whole function or file. hxmutate finds which of its mutants cause it, and only they are `CompileError`.
+- When a macro fails on a mutated file and the compiler doesn't name a mutant, hxmutate finds the file, makes its mutants `CompileError`, and goes on. Before, the run stopped.
+- A baseline that passes with no test reported gets a warning before the first mutant, with a test framework hxmutate knows.
+- A run stopped under 0.6.0 starts over, as it does for any new version.
+
+### Added
+
+- `builds` in `hxmutate.json`: several test builds in one run and one report, each with its own `name`, `dir`, `hxml` or `lime`, and `run`. A mutant runs against the tests of every build that reaches it, and has the first status any build gives it. Test names start with the build's name and a colon (`unit:math.Vector2Test.testAdd`), in the report and in `tests` patterns.
+- `prepare` in `hxmutate.json`: a command that runs once in `dir` before the build. With `builds`, each build can have its own.
+- `env` in `hxmutate.json`: environment variables for the build and for every test run, such as `{"SDL_VIDEODRIVER": "dummy"}` to run a Lime test program with no window.
+- `--help` and `-h` print each option with one line about it.
+- hxcpp is tested with libhxcpp 6.0.4, the maintained hxcpp (`haxelib install libhxcpp`, then `haxelib run libhxcpp setup`). CI builds with it on Windows and Linux.
+
+### Not yet
+
+- JS in a browser (Lime's `html5`).
+- HashLink.
+- One report across several targets.
+
 ## 0.6.0 - 2026-12-10
 
 hxmutate now tests on hxcpp, on JS with Node, and on Lime's native targets.

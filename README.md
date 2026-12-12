@@ -8,7 +8,7 @@ It was loosely inspired by [Stryker](https://stryker-mutator.io).
 
 ```
 $ haxelib run hxmutate
-hxmutate: 5 mutants to run, about 1 s
+hxmutate: 5 mutants to run, about 1 s, not counting the build or timeouts
 [1/5] Survived EqualityOperator src/Calc.hx:3 age > 18
 [2/5] Killed EqualityOperator src/Calc.hx:3 age < 18
 [3/5] Survived EqualityOperator src/Calc.hx:7 age > 18
@@ -27,7 +27,7 @@ haxelib install hxmutate
 
 You need Haxe 4.3 and Neko on your `PATH`, and tests that exit with a non-zero status when they fail (utest does). The tests can run on `--interp`, Neko, hxcpp or JS on Node. See Targets.
 
-Tested with Haxe 4.3.7, Neko 2.4.1 and utest 1.13.2, on Windows and Linux. For hxcpp, CI builds with hxcpp 4.3.2, MSVC on Windows and g++ on Linux. For JS, it runs the tests on Node.
+Tested with Haxe 4.3.7, Neko 2.4.1 and utest 1.13.2, on Windows and Linux. For hxcpp, CI builds with libhxcpp 6.0.4 (the maintained hxcpp: `haxelib install libhxcpp`, then `haxelib run libhxcpp setup`), MSVC on Windows and g++ on Linux. For JS, it runs the tests on Node.
 
 ## Getting started
 
@@ -132,6 +132,44 @@ If your `test.hxml` only works from inside `test/` (it says `-cp ../src`, say), 
 
 The build and the tests run in `test/`. Paths in `mutate` and in the report stay relative to the project root, so the default `src/**/*.hx` still finds your code.
 
+## Several test programs
+
+If your tests are built as several programs over one source tree, list them in `builds`, in place of `hxml` and `lime`. Each build has a `name` and its own `dir`, `hxml` or `lime`, and `run`; every other setting is shared.
+
+```json
+{
+  "mutate": ["src/lime/**/*.hx"],
+  "builds": [
+    {"name": "tools", "dir": "tests/tools", "hxml": "test.hxml"},
+    {"name": "unit", "dir": "tests/unit", "lime": {"target": "neko", "args": ["-release"]}}
+  ]
+}
+```
+
+Each build is built once and a mutant runs against the tests of every build that reaches it. The report has one line for it, and its status is the first that any build gives it: `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError`.
+
+With several builds, a test's name starts with its build's name and a colon, such as `unit:math.Vector2Test.testAdd`, in the report and in `tests` patterns. A pattern with no build name applies to every build: `"tests": ["tools:*", "unit:math.*"]` keeps `unit` to its `math` tests and leaves `tools` whole.
+
+## Setup before the build
+
+`prepare` is a command that runs once, in `dir`, before the build, for a test build that a script writes or for files the tests need. If it exits with a status other than 0, the run stops and shows its output. With `builds`, each build can have its own `prepare`; a build with none runs the top-level one.
+
+```json
+{"dir": "tests/geom", "prepare": ["haxe", "--run", "MakeHxml"], "hxml": "test.hxml"}
+```
+
+`env` sets environment variables for the build and for every test run, on top of the environment hxmutate started in. For example, this lets a Lime test program run with no window, so 16 workers don't open 16 windows:
+
+```json
+{"dir": "tests/unit", "lime": {"target": "linux"}, "env": {"SDL_VIDEODRIVER": "dummy"}}
+```
+
+If the baseline passes but the test framework reported no test, hxmutate warns before testing any mutant and carries on:
+
+```
+hxmutate: warning: the tests passed with no mutant active, but no test ran: check that the test program starts its tests
+```
+
 ## Targets
 
 hxmutate reads the target from your hxml. With `-neko`, `-cpp` or `-js`, Haxe compiles once with every mutant in the build, and each mutant is one run of the program. That's much faster than `--interp`, which compiles again for every mutant.
@@ -157,7 +195,7 @@ Say `-cpp` in your `test.hxml`:
 -cpp bin/cpp
 ```
 
-You need hxcpp (`haxelib install hxcpp`) and a C++ compiler hxcpp can find: MSVC on Windows, g++ on Linux. On Windows, start from a Visual Studio developer prompt, so hxcpp finds `cl.exe`.
+You need hxcpp (hxmutate is tested with libhxcpp, see Install) and a C++ compiler hxcpp can find: MSVC on Windows, g++ on Linux. On Windows, start from a Visual Studio developer prompt, so hxcpp finds `cl.exe`.
 
 hxmutate runs `haxe` once, then the C++ compiler. Each test run starts `bin/cpp/TestMain.exe` (`bin/cpp/TestMain` outside Windows), or the hxml's `--cmd` lines if it has any. With `-debug` the program is `TestMain-debug`. With no `-main` and no `--cmd`, hxmutate can't tell what to run, and stops.
 
@@ -219,7 +257,7 @@ A bigger file like `ConfigData.hx` takes a few minutes. For a quicker first run,
 
 ```
 $ haxelib run hxmutate --mutate src/lime/tools/Asset.hx
-hxmutate: 34 mutants to run, about 4 min
+hxmutate: 34 mutants to run, about 4 min, not counting the build or timeouts
 ...
 hxmutate: 38 mutants, 26 killed, 0 timeout, 8 survived, 4 no coverage, 0 compile errors
 mutation score: 68.4% (76.5% of covered)
@@ -239,7 +277,7 @@ To test Lime's math classes, put this in the root of the checkout:
 
 ```
 $ haxelib run hxmutate
-hxmutate: 734 mutants to run, about 4 min
+hxmutate: 734 mutants to run, about 4 min, not counting the build or timeouts
 ...
 hxmutate: 772 mutants, 556 killed, 0 timeout, 178 survived, 36 no coverage, 2 compile errors
 mutation score: 72.2% (75.7% of covered)
@@ -249,13 +287,16 @@ That took 73 seconds on 16 workers.
 
 ## Configuration
 
-Only `hxml` or `lime` is required.
+Only `hxml`, `lime` or `builds` is required.
 
 | Field | Default | |
 | --- | --- | --- |
 | `hxml` | | The hxml that builds and runs your tests, relative to `dir` |
 | `lime` | | Build with Lime instead: `target` (`neko`, or `windows`, `linux`, `mac`), `args` for `lime build`, and `project` |
+| `builds` | | Several test builds in one run, in place of `hxml` and `lime`: each has a `name`, `dir`, `hxml` or `lime`, `run` and `prepare` |
 | `dir` | `.` | Folder the build and tests run in |
+| `prepare` | none | Command that runs once in `dir` before the build, as a list: `["haxe", "--run", "MakeHxml"]` |
+| `env` | none | Environment variables for the build and every test run, as an object of strings |
 | `concurrency` | half your logical processors | How many mutants are tested at once |
 | `mutator.excludedMutations` | none | Mutators to turn off, by name |
 | `mutator.includedMutations` | none | Mutators that are off unless asked for, to turn on |
@@ -289,6 +330,7 @@ hxmutate reads the hxml you point it at, as it is. You don't need a second copy 
 | `--concurrency N` | Test N mutants at once, instead of `concurrency` |
 | `--fresh` | Ignore the results a stopped run saved, and start over |
 | `--version` | Print the version |
+| `--help`, `-h` | Print each option with a line about it |
 
 ## Several at once
 
@@ -306,13 +348,15 @@ Unless `coverageAnalysis` is `perTest`, it can't tell which test it was, so it h
 hxmutate: the tests fail when 16 run at once: using 8 workers
 ```
 
-Any `Timeout`, and any mutant killed by an unreliable test, is run again alone at the end, and the new status replaces the old one:
+Any `Timeout`, and any mutant killed by an unreliable test, is run again alone at the end, a few at a time (a quarter of the workers, at least one), and the new status replaces the old one:
 
 ```
 hxmutate: alone: Survived (was Timeout) EqualityOperator src/Calc.hx:3 age > 18
 ```
 
 Each test run gets an environment variable, `HXMUTATE_WORKER`, set to its worker's number, from 1 up to `concurrency`. The first run, with no mutant, is worker 1, so a test that needs its own file or port can build the name from it.
+
+If there were timeouts, the summary says how long they took, such as `(timeouts took 9 min 20 s)`.
 
 A test run that times out is stopped along with everything it started. Ctrl-C does the same, and prints how far it got:
 
@@ -352,11 +396,11 @@ ArithmeticOperator is off unless you ask for it, because before types are known 
 { "hxml": "test.hxml", "mutator": { "includedMutations": ["ArithmeticOperator"], } }
 ```
 
-BlockStatement leaves an empty block, a constructor, a block that sets a variable declared without a value, and a block with a `return` in an `inline` function.
+BlockStatement leaves an empty block, a constructor, a block that sets a variable declared without a value, a block with a `return` in an `inline` function, and a block that ends in `return` with a value or in `throw` when that is how its function ends (emptying it would leave no return). AssignmentOperator doesn't swap `*=` and `/=` when the right side is `1` or `-1`, since both give the same value.
 
-A mutant that doesn't compile (a `-` on two strings, say) is reported as `CompileError` and the rest still run. hxmutate leaves out as little as it can: the mutant's own place first, the whole function last.
+A mutant that doesn't compile (a `-` on two strings, say) is reported as `CompileError` and the rest still run. hxmutate leaves out as little as it can: the mutant's own place first, the whole function last. When it has to leave out a whole function or file, it then finds which of its mutants cause the error, and puts the others back. If a macro fails on a mutated file and the compiler doesn't name it, hxmutate finds that file and makes its mutants `CompileError`.
 
-Macros, code inside `macro` blocks, string interpolation, and code your test build doesn't compile are left alone. An `inline` function or a generic class gets one set of mutants, however many times it's compiled.
+Macros, code inside `macro` blocks, string interpolation, and code your test build doesn't compile are left alone. So is code a macro wrote with a position of yours: a mutant is made only where the source text is the code it replaces. A mutant's text in the report is the branch that was compiled, with the `#if` and `#end` lines left out. An `inline` function or a generic class gets one set of mutants, however many times it's compiled.
 
 To keep hxmutate away from something, mark it `@:noMutate`. That works on a class, a field or an expression. `@:noMutate("LogicalOperator")` turns off just that mutator there.
 
@@ -387,7 +431,7 @@ Exit codes: `0` when the run finished (and the score met `thresholds.break`, if 
 
 - JS in a browser, such as Lime's `html5` target. JS runs on Node only
 - HashLink, and the other Haxe targets
-- One report across several targets. A run has one target
+- One report across several targets
 - Lime targets other than `neko`, `windows`, `linux` and `mac`
 - Building from OpenFL `project.xml` files
 - More mutators (strings)

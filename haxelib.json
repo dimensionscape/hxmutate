@@ -4,9 +4,9 @@
   "license": "MIT",
   "tags": ["test", "testing", "mutation", "cross"],
   "description": "Mutation testing for Haxe. Finds the code your tests don't actually check.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "classPath": "src",
-  "releasenote": "Tests on hxcpp, on JS with Node, and on Lime's windows, linux and mac targets.",
+  "releasenote": "Several test programs in one run (builds), prepare and env, --help, and more exact mutants.",
   "contributors": ["Dimensionscape"],
   "dependencies": {}
 }
