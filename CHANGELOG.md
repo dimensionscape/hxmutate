@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The README says that a `tests` pattern with a build name (`unit:math.*`) leaves the other builds' tests whole, so they all still run.
+
 ## 0.7.0 - 2026-12-12
 
 hxmutate now tests several test programs in one run, handles projects with their own setup, and is more exact about what it mutates.

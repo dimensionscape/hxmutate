@@ -148,7 +148,7 @@ If your tests are built as several programs over one source tree, list them in `
 
 Each build is built once and a mutant runs against the tests of every build that reaches it. The report has one line for it, and its status is the first that any build gives it: `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError`.
 
-With several builds, a test's name starts with its build's name and a colon, such as `unit:math.Vector2Test.testAdd`, in the report and in `tests` patterns. A pattern with no build name applies to every build: `"tests": ["tools:*", "unit:math.*"]` keeps `unit` to its `math` tests and leaves `tools` whole.
+With several builds, a test's name starts with its build's name and a colon, such as `unit:math.Vector2Test.testAdd`, in the report and in `tests` patterns. A pattern with no build name applies to every build: `"tests": ["tools:*", "unit:math.*"]` keeps `unit` to its `math` tests and leaves `tools` whole. A pattern with a build name leaves the other builds' tests whole too, so `"tests": ["unit:math.*"]` alone still runs every test of `tools`.
 
 ## Setup before the build
 
