@@ -98,4 +98,29 @@ class TestPages extends utest.Test {
 		Assert.notNull(message);
 		Assert.stringContains('field "browser" names no-such-browser-for-hxmutate', message);
 	}
+
+	/** Chrome leaves links to nothing in its profile folder on Linux (`SingletonLock`): the folder goes all the same. **/
+	function testAProfileWithLinksToNothingIsTakenAway() {
+		var folder = FileSystem.fullPath(PAGES).replace("\\", "/") + "/out/links/run-1";
+		BrowserRun.removeFolder(folder);
+		FileSystem.createDirectory(FileSystem.fullPath(PAGES).replace("\\", "/") + "/out/links");
+		FileSystem.createDirectory(folder);
+		File.saveContent(folder + "/Local State", "{}");
+		if (!danglingLink(folder + "/SingletonLock", "host-1234")) {
+			Assert.pass("no link to nothing can be made here");
+			return;
+		}
+		BrowserRun.removeFolder(folder);
+		Assert.isFalse(FileSystem.exists(folder));
+		BrowserRun.removeFolder(FileSystem.fullPath(PAGES).replace("\\", "/") + "/out/links");
+	}
+
+	/** Makes a link at `link` to a file that is not there, as a browser leaves in its profile folder on Linux; false where it can't be made. **/
+	static function danglingLink(link:String, missing:String):Bool {
+		var code = Sys.systemName() == "Windows" ? Sys.command("cmd", ["/c", "mklink", link.split("/").join("\\"), missing.split("/").join("\\")]) : Sys.command("ln", ["-s", missing, link]);
+		return code == 0 && !FileSystem.exists(link) && try {
+			FileSystem.isDirectory(link);
+			false;
+		} catch (_:Dynamic) true;
+	}
 }

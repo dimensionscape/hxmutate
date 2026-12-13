@@ -249,7 +249,7 @@ class BrowserRun {
 	}
 
 	/** Takes a folder away; the browser may hold a file a moment after it was stopped, so it is tried again. **/
-	static function removeFolder(path:String):Void {
+	public static function removeFolder(path:String):Void {
 		for (i in 0...10) {
 			if (!FileSystem.exists(path))
 				return;
@@ -263,7 +263,9 @@ class BrowserRun {
 	}
 
 	static function deleteAll(path:String):Void {
-		if (!FileSystem.isDirectory(path)) {
+		// A link to nothing (Chrome leaves SingletonLock and others in its profile, on Linux) can't be asked: it is deleted as a file.
+		var folder = try FileSystem.isDirectory(path) catch (_:Dynamic) false;
+		if (!folder) {
 			FileSystem.deleteFile(path);
 			return;
 		}

@@ -16,7 +16,7 @@ class Files {
 
 	/** Deletes the file, or the folder and everything in it, if it is there. **/
 	public static function deleteAll(path:String):Void {
-		if (!FileSystem.exists(path))
+		if (nothing(path))
 			return;
 		if (!FileSystem.isDirectory(path)) {
 			delete(path);
@@ -32,7 +32,7 @@ class Files {
 		`path` is written) and the folders that hold them.
 	**/
 	public static function deleteExcept(path:String, keep:Array<String>):Void {
-		if (!FileSystem.exists(path))
+		if (nothing(path))
 			return;
 		var inside = [for (k in keep) if (k == path || k.indexOf(path + "/") == 0) k];
 		if (inside.length == 0) {
@@ -43,6 +43,19 @@ class Files {
 			return;
 		for (f in FileSystem.readDirectory(path))
 			deleteExcept(path + "/" + f, keep);
+	}
+
+	/**
+		Whether nothing is at `path`. A link to nothing (a browser leaves some in its profile folder, on Linux) is not
+		`exists` and can't be asked `isDirectory`, but it is there, and its folder can't go while it is: it is deleted.
+	**/
+	static function nothing(path:String):Bool {
+		if (FileSystem.exists(path))
+			return false;
+		try
+			FileSystem.deleteFile(path)
+		catch (_:Dynamic) {}
+		return true;
 	}
 
 	/** How long a delete is tried, in seconds. **/

@@ -91,7 +91,9 @@ class Tree {
 			return false;
 		for (name in FileSystem.readDirectory(folder)) {
 			var path = folder + name;
-			if (FileSystem.isDirectory(path)) {
+			// A link to nothing (a browser's profile has some, on Linux) can't be asked, and is no program.
+			var folder = try FileSystem.isDirectory(path) catch (_:Dynamic) continue;
+			if (folder) {
 				if (hasProgram(path + "/", windows, depth + 1))
 					return true;
 			} else if (windows ? name.toLowerCase().endsWith(".exe") : (FileSystem.stat(path).mode & 73) != 0) {
