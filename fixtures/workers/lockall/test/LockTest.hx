@@ -14,7 +14,8 @@ class LockTest extends utest.Test {
 			return;
 		}
 		File.saveContent(lock, "held");
-		Sys.sleep(0.8);
+		// Held long enough that runs started a second or two apart on a busy machine still overlap.
+		Sys.sleep(3.0);
 		FileSystem.deleteFile(lock);
 		Assert.isTrue(Size.small(1));
 		Assert.isTrue(Size.big(20));
