@@ -1,1 +1,1 @@
-{"hxml": "test.hxml", "timeoutMS": 3000, "timeoutFactor": 3, "concurrency": 2}
+{"hxml": "test.hxml", "page": "page/index.html", "timeoutMS": 3000, "timeoutFactor": 3, "concurrency": 2}

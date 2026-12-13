@@ -1,0 +1,3 @@
+-cp src
+-main A
+-neko out/test.n

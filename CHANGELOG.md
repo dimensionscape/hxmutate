@@ -11,12 +11,10 @@
 ### Added
 
 - JS in a browser: a Lime project with `lime.target` `html5` is built once with `lime build html5`, and its output folder is served on a free port of `127.0.0.1`. The baseline and each mutant open `index.html?hxmutate=ID` in headless Chrome or Edge, on a profile folder of its own. The mutant's id is read from the address, and utest's adapter sends each test's result, the coverage and the end of the run back to hxmutate. A failed test, an uncaught page error or an unhandled promise rejection fails the run; a run that hasn't ended by its time limit is `Timeout`. Each run's browser is stopped with everything it started, and none is left when hxmutate exits. A browser build needs utest, and says so when it has none.
+- A plain `-js` hxml in a browser: `page` in `hxmutate.json` (in each build with `builds`) names the page to open, relative to `dir`, and the build is served from the page's folder as Lime's `html5` is. Without `page`, `-js` still runs on Node. `page` is an error, exit status 2, with `lime` or `run`, with an hxml that has no `-js` line or has `--cmd` lines, and when the `-js` file is outside the page's folder.
 - `browser` in `hxmutate.json`: the browser program, a name on the `PATH` or a path. Without it hxmutate uses Chrome, else Edge, from their usual folders or the `PATH`.
 - `lime.target` `html5`, also in `builds`: `neko` and `html5` builds of the same Lime project give one report.
 
-### Not yet
-
-- A plain `-js` hxml in a browser: it still runs on Node.
 
 ## 0.7.0 - 2026-12-12
 

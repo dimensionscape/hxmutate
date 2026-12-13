@@ -146,6 +146,26 @@ class TestConfig extends utest.Test {
 		Assert.equals('hxmutate.json: field "browser" must be the name or path of a browser program', fails('{"lime": {"target": "html5"}, "browser": ""}'));
 	}
 
+	/** `page`: where a `-js` build's page is, relative to `dir`; for an hxml, in each build with `builds`. **/
+	function testPage() {
+		Assert.isNull(Config.parse('{"hxml": "t.hxml"}').page);
+		Assert.equals("bin/index.html", Config.parse('{"hxml": "t.hxml", "page": "bin/index.html"}').page);
+		var b = Config.parse('{"builds": [{"name": "a", "hxml": "a.hxml", "page": "www/index.html"}, {"name": "b", "hxml": "b.hxml"}]}').builds;
+		Assert.equals("www/index.html", b[0].page);
+		Assert.isNull(b[1].page);
+		var many = Config.expand(Config.parse('{"builds": [{"name": "a", "hxml": "a.hxml", "page": "www/index.html"}, {"name": "b", "hxml": "b.hxml"}]}'));
+		Assert.equals("www/index.html", many[0].cfg.page);
+		Assert.isNull(many[1].cfg.page);
+		for (bad in ['""', '3', '"/abs/index.html"', '"../index.html"', '"a/../../index.html"'])
+			Assert.stringContains('field "page" must be the path of an HTML page inside the build', fails('{"hxml": "t.hxml", "page": $bad}'));
+		Assert.stringContains('field "builds[1].page" must be the path', fails('{"builds": [{"name": "a", "hxml": "a.hxml"}, {"name": "b", "hxml": "b.hxml", "page": ""}]}'));
+		Assert.stringContains('"page" goes in each build', fails('{"page": "x.html", "builds": [{"name": "a", "hxml": "a.hxml"}]}'));
+		Assert.equals('hxmutate.json: field "page" goes with "hxml": a Lime project with target html5 opens its own page', fails('{"lime": {"target": "html5"}, "page": "index.html"}'));
+		Assert.stringContains('field "builds[0].page" goes with "hxml"', fails('{"builds": [{"name": "a", "lime": {"target": "html5"}, "page": "index.html"}]}'));
+		Assert.stringContains('the fields "page" and "run" can\'t both be set', fails('{"hxml": "t.hxml", "page": "x.html", "run": ["node", "t.js"]}'));
+		Assert.stringContains('the fields "builds[0].page" and "builds[0].run" can\'t both be set', fails('{"builds": [{"name": "a", "hxml": "a.hxml", "page": "x.html", "run": ["node", "t.js"]}]}'));
+	}
+
 	function testLimeErrors() {
 		Assert.equals('hxmutate.json: the fields "hxml" and "lime" can\'t both be set: use one', fails('{"hxml": "t.hxml", "lime": {"target": "neko"}}'));
 		Assert.equals('hxmutate.json: field "lime" must be an object with a "target"', fails('{"lime": "neko"}'));

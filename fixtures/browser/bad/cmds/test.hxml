@@ -1,0 +1,4 @@
+-cp src
+-main A
+-js page/test.js
+--cmd echo hello

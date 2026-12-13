@@ -98,10 +98,11 @@ class Plan {
 		var kept = analysis.kind != null;
 		if (cfg.run != null && !kept)
 			throw new Failure('${Config.FILE}: field "run" needs a build that is kept between runs, and ${cfg.hxml} has no -neko, -cpp or -js line');
-		// How an hxml asks for a browser is open (`targets.md` says it for Lime's html5 only): until it is decided, only the
-		// tests of hxmutate itself ask, with HXMUTATE_PAGE, the page to open (relative to `dir`) for a `-js` build.
-		var pageFile = Sys.getEnv("HXMUTATE_PAGE");
-		var inBrowser = analysis.kind == "js" && cfg.run == null && pageFile != null && pageFile != "";
+		// `page` of the configuration asks for a browser: the `-js` build is served from the page's folder and opened there.
+		var pageFile = cfg.page;
+		var inBrowser = pageFile != null;
+		if (inBrowser)
+			checkPage(cfg.hxml, analysis, runDir, pageFile);
 		if (analysis.kind == "js" && !inBrowser)
 			Js.needNode(analysis.out, cfg.hxml);
 		var cppDir = analysis.kind == "cpp" ? Paths.normalize(Path.isAbsolute(analysis.out) ? analysis.out : Path.normalize(runDir + "/" + analysis.out)) : null;
@@ -125,6 +126,21 @@ class Plan {
 			program: program,
 			env: cfg.env
 		};
+	}
+
+	/** What `page` needs of the hxml: a `-js` file inside the page's folder (all hxmutate serves), and no `--cmd` line, as the browser runs the tests. **/
+	static function checkPage(hxml:String, analysis:Analysis, runDir:String, page:String):Void {
+		var field = Config.FILE + ': field "page" (${page})';
+		if (analysis.kind != "js")
+			throw new Failure('$field is for a -js build, and $hxml has ${analysis.kind == null ? "no -js line" : "a -" + analysis.kind + " line instead"}');
+		if (analysis.cmds.length > 0)
+			throw new Failure('$field opens the page in a browser, and $hxml has --cmd lines, which a browser run doesn\'t use: take them out');
+		var folder = Paths.normalize(Path.directory(Path.normalize(runDir + "/" + page)));
+		var js = Paths.normalize(Path.isAbsolute(analysis.out) ? analysis.out : Path.normalize(runDir + "/" + analysis.out));
+		var windows = Sys.systemName() == "Windows";
+		var inside = (windows ? js.toLowerCase() : js).indexOf((windows ? folder.toLowerCase() : folder) + "/") == 0;
+		if (!inside)
+			throw new Failure('$field: the -js file ${analysis.out} of $hxml is outside the page\'s folder, which is all hxmutate serves: put the page and the file in one folder');
 	}
 
 	/**

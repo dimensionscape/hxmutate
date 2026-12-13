@@ -6,15 +6,9 @@ import utest.Assert;
 
 /** Runs over the fixtures in `fixtures/browser/`: a `-js` build opened in a browser, with utest and without. **/
 class TestBrowser extends FixtureTest {
-	/** Runs the fixture with its page named, as an hxml has no way to say it yet (`Plan.make`). **/
+	/** Runs the fixture, whose `hxmutate.json` has `"page": "page/index.html"`. **/
 	function runInBrowser(fixture:String):Int {
-		Sys.putEnv("HXMUTATE_PAGE", "page/index.html");
-		var status = try run(fixture) catch (e:Dynamic) {
-			Sys.putEnv("HXMUTATE_PAGE", "");
-			throw e;
-		}
-		Sys.putEnv("HXMUTATE_PAGE", "");
-		return status;
+		return run(fixture);
 	}
 
 	/** Each mutant of `file` as `LINE STATUS`, in the report's order. **/
@@ -59,6 +53,19 @@ class TestBrowser extends FixtureTest {
 		Assert.equals(2, runInBrowser("browser/failing"));
 		Assert.stringContains("the tests fail with no mutant active", err[0]);
 		assertNothingLeft("browser/failing");
+	}
+
+	/** What `page` can't go with is said, before anything is built or any browser started: exit 2, with the file, the field and what to do. **/
+	function testABadPageIsAnErrorSaidAtOnce() {
+		Assert.equals(2, run("browser/bad/notjs"));
+		Assert.equals(1, err.length);
+		Assert.stringContains('field "page" (page/index.html) is for a -js build, and test.hxml has a -neko line instead', err[0]);
+		Assert.equals(2, run("browser/bad/cmds"));
+		Assert.stringContains("has --cmd lines, which a browser run doesn't use", err[0]);
+		Assert.equals(2, run("browser/bad/outside"));
+		Assert.stringContains("the -js file out/test.js of test.hxml is outside the page's folder", err[0]);
+		for (f in ["notjs", "cmds", "outside"])
+			Assert.isFalse(FileSystem.exists("fixtures/browser/bad/" + f + "/.hxmutate"));
 	}
 
 	/** A page has no exit status: without a framework hxmutate knows, nothing can say how the tests went. **/

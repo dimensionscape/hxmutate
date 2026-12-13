@@ -19,6 +19,8 @@ typedef Settings = {
 	lime:Null<LimeSettings>,
 	dir:String,
 	run:Null<Array<String>>,
+	// The page of a `-js` build to open in a browser, relative to `dir` (`targets.md`); null: the build runs on Node
+	page:Null<String>,
 	// Several test builds in one run (`builds.md`): in place of hxml, lime, dir and run, each build has its own
 	builds:Null<Array<BuildSettings>>,
 	// The browser program for a build that runs in one (`targets.md`); null: Chrome or Edge, whichever is found
@@ -71,6 +73,8 @@ typedef BuildSettings = {
 	hxml:Null<String>,
 	lime:Null<LimeSettings>,
 	run:Null<Array<String>>,
+	/** The page of a `-js` build to open in a browser, relative to `dir`; null: Node. **/
+	page:Null<String>,
 	/** Run once in this build's `dir` before it is built; null: the top-level `prepare`, if any. **/
 	prepare:Null<Array<String>>
 }
@@ -91,6 +95,7 @@ class Config {
 		"lime",
 		"dir",
 		"run",
+		"page",
 		"builds",
 		"prepare",
 		"env",
@@ -166,9 +171,9 @@ class Config {
 		var hasLime = Reflect.hasField(data, "lime");
 		var builds:Null<Array<BuildSettings>> = null;
 		if (Reflect.hasField(data, "builds")) {
-			for (f in ["hxml", "lime", "dir", "run"])
+			for (f in ["hxml", "lime", "dir", "run", "page"])
 				if (Reflect.hasField(data, f))
-					throw new Failure('$FILE: field "builds" takes the place of "hxml", "lime", "dir" and "run": "$f" goes in each build');
+					throw new Failure('$FILE: field "builds" takes the place of "hxml", "lime", "dir", "run" and "page": "$f" goes in each build');
 			builds = parseBuilds(Reflect.field(data, "builds"));
 			hxml = null;
 			hasLime = false;
@@ -192,6 +197,7 @@ class Config {
 		var run:Null<Array<String>> = null;
 		if (builds == null && Reflect.hasField(data, "run"))
 			run = parseRun(Reflect.field(data, "run"), '"run"');
+		var page = builds == null ? parsePage(data, "page", lime != null, run != null) : null;
 		var prepare:Null<Array<String>> = Reflect.hasField(data, "prepare") ? parseRun(Reflect.field(data, "prepare"), '"prepare"') : null;
 		var env = new Map<String, String>();
 		if (Reflect.hasField(data, "env")) {
@@ -345,6 +351,7 @@ class Config {
 			lime: lime,
 			dir: dir,
 			run: run,
+			page: page,
 			builds: builds,
 			browser: browser,
 			prepare: prepare,
@@ -372,6 +379,25 @@ class Config {
 		};
 	}
 
+	/**
+		`page`: the page a `-js` build is opened at in a browser, relative to the build's `dir`. Null when absent.
+		It is for an hxml: a Lime project has its own page, and `run` says what runs, so neither goes with it.
+		That the hxml has a `-js` line, and the page's folder holds its file, is checked when the plan is made.
+	**/
+	static function parsePage(data:Dynamic, at:String, hasLime:Bool, hasRun:Bool):Null<String> {
+		var field = at.indexOf(".") >= 0 ? at.substr(at.lastIndexOf(".") + 1) : at;
+		if (!Reflect.hasField(data, field))
+			return null;
+		var p:Dynamic = Reflect.field(data, field);
+		if (!(p is String) || StringTools.trim(p) == "" || Path.isAbsolute(p) || ~/(^|[\/\\])\.\.([\/\\]|$)/.match(p))
+			throw new Failure('$FILE: field "$at" must be the path of an HTML page inside the build\'s folder, such as "bin/index.html"');
+		if (hasLime)
+			throw new Failure('$FILE: field "$at" goes with "hxml": a Lime project with target html5 opens its own page');
+		if (hasRun)
+			throw new Failure('$FILE: the fields "$at" and "${at.substr(0, at.length - 4)}run" can\'t both be set: "page" opens the build\'s page in a browser, and "run" starts your own command');
+		return Paths.normalize(p);
+	}
+
 	static function parseRun(r:Dynamic, field:String):Array<String> {
 		var message = '$FILE: field $field must be a command: a list of strings, the program first';
 		if (!(r is Array) || (r : Array<Dynamic>).length == 0)
@@ -393,7 +419,7 @@ class Config {
 			if (!isObject(b))
 				throw new Failure('$FILE: field "$at" must be an object with a "name" and an "hxml" or a "lime"');
 			for (f in Reflect.fields(b))
-				if (["name", "dir", "hxml", "lime", "run", "prepare"].indexOf(f) < 0)
+				if (["name", "dir", "hxml", "lime", "run", "page", "prepare"].indexOf(f) < 0)
 					throw new Failure('$FILE: unknown field "$at.$f"');
 			var name:Dynamic = Reflect.field(b, "name");
 			if (name == null)
@@ -418,12 +444,14 @@ class Config {
 					throw new Failure('$FILE: field "$at.dir" must be a folder path');
 				dir = Paths.normalize(d);
 			}
+			var run = Reflect.hasField(b, "run") ? parseRun(Reflect.field(b, "run"), '"$at.run"') : null;
 			builds.push({
 				name: name,
 				dir: dir,
 				hxml: hxml,
 				lime: hasLime ? parseLime(Reflect.field(b, "lime"), '$at.lime') : null,
-				run: Reflect.hasField(b, "run") ? parseRun(Reflect.field(b, "run"), '"$at.run"') : null,
+				run: run,
+				page: parsePage(b, '$at.page', hasLime, run != null),
 				prepare: Reflect.hasField(b, "prepare") ? parseRun(Reflect.field(b, "prepare"), '"$at.prepare"') : null
 			});
 			i++;
@@ -450,6 +478,7 @@ class Config {
 			c.hxml = b.hxml;
 			c.lime = b.lime;
 			c.run = b.run;
+			c.page = b.page;
 			c.prepare = b.prepare != null ? b.prepare : cfg.prepare;
 			c.tests = several ? testsFor(cfg.tests, b.name) : cfg.tests;
 			out.push({name: several ? b.name : null, cfg: c});
