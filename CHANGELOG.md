@@ -1,12 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 - 2026-12-13
+
+hxmutate now tests JS in a browser, and fixes five things found in 0.7.0.
+
+### Changes you will see
 
 - The README says that a `tests` pattern with a build name (`unit:math.*`) leaves the other builds' tests whole, so they all still run.
 - The README says that `(timeouts took N)` is the sum over the workers, so it can be longer than the run.
 - A baseline that passes with no test reported now goes on after its warning, as `projects.md` says, with the default `perTest` too. Each mutant is `NoCoverage`, since no test reaches it. Before, the warning was followed by `error: the baseline recorded no coverage` and exit status 2.
 - With `builds`, the line before the first mutant counts mutants, as the run does: `hxmutate: 5 mutants to run, up to 10 runs, about 5 s, not counting the build or timeouts`. Before, it said `10 mutants to run`.
 - A file that a stopped test program still holds no longer ends the run with `can't remove ...: std@file_delete` on Windows: hxmutate waits for it for up to 30 s, not 2 s.
+- A run stopped under 0.7.0 starts over, as it does for any new version.
 
 ### Added
 
@@ -15,6 +20,9 @@
 - `browser` in `hxmutate.json`: the browser program, a name on the `PATH` or a path. Without it hxmutate uses Chrome, else Edge, from their usual folders or the `PATH`.
 - `lime.target` `html5`, also in `builds`: `neko` and `html5` builds of the same Lime project give one report.
 
+### Not yet
+
+- HashLink.
 
 ## 0.7.0 - 2026-12-12
 
