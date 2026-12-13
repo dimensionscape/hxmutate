@@ -29,9 +29,9 @@ enum Form {
 	Chain;
 	/** `a == b` and `a != b`, one variant: `(base) != is(n)`. **/
 	Flip;
-	/** `!x`, one variant: `x == is(n)`. **/
+	/** `!x`, one variant: `(!x) != is(n)`. **/
 	Not;
-	/** `a && b` and `a || b`, one variant: `{ var t = a; (t != is(n)) ? b : t; }` (`==` for `||`). **/
+	/** `a && b` and `a || b`, one variant: `{ var t = a; (is(n) ? !t : t) ? b : t == true; }` (`t` and `!t` swapped for `||`). **/
 	Short;
 	/** `a < b` and the other three ordering operators: a chain, with the operands in variables when they hold guards. **/
 	Order;
@@ -383,26 +383,34 @@ class Guard {
 		return {expr: EBinop(OpNotEq, {expr: EParenthesis(base), pos: orig.pos}, isOn(orig.pos, index)), pos: orig.pos};
 	}
 
-	/** `x == is(n)` for `!x`. **/
+	/**
+		`(!x) != is(n)` for `!x`: with no mutant active it is `!x` itself, also when `x` is null (`x == false` is not,
+		on the targets that start a Bool at null), and with the mutant active it is `x`.
+	**/
 	static function not(orig:Expr, base:Expr, index:Int):Expr {
 		return switch base.expr {
-			case EUnop(OpNot, false, x):
-				{expr: EBinop(OpEq, x, isOn(orig.pos, index)), pos: orig.pos};
+			case EUnop(OpNot, false, _):
+				{expr: EBinop(OpNotEq, {expr: EParenthesis(base), pos: orig.pos}, isOn(orig.pos, index)), pos: orig.pos};
 			default:
 				{expr: ETernary(isOn(orig.pos, index), base, base), pos: orig.pos};
 		}
 	}
 
-	/** `{ var t = a; (t != is(n)) ? b : t; }` for `&&`, with `==` for `||`: both keep short-circuiting. **/
+	/**
+		`{ var t = a; (is(n) ? !t : t) ? b : t == true; }` for `&&`, with `t` and `!t` swapped for `||`: both keep
+		short-circuiting. With no mutant active the test is `t` (or `!t`) as the source has it, also when `t` is null:
+		comparing `t` with `false` is not the same there, and `t == true` is the false that `null && b` gives.
+	**/
 	static function short(orig:Expr, base:Expr, index:Int):Expr {
 		return switch base.expr {
 			case EBinop(op = OpBoolAnd | OpBoolOr, a, b):
 				var t:Expr = {expr: EConst(CIdent(TEMP)), pos: orig.pos};
-				var test:Expr = {expr: EBinop(op == OpBoolAnd ? OpNotEq : OpEq, t, isOn(orig.pos, index)), pos: orig.pos};
+				var notT:Expr = {expr: EUnop(OpNot, false, t), pos: orig.pos};
+				var test:Expr = {expr: ETernary(isOn(orig.pos, index), op == OpBoolAnd ? notT : t, op == OpBoolAnd ? t : notT), pos: orig.pos};
 				{
 					expr: EBlock([
 						{expr: EVars([{name: TEMP, type: null, expr: a, isFinal: false}]), pos: orig.pos},
-						{expr: ETernary({expr: EParenthesis(test), pos: orig.pos}, b, t), pos: orig.pos}
+						{expr: ETernary({expr: EParenthesis(test), pos: orig.pos}, b, {expr: EBinop(OpEq, t, {expr: EConst(CIdent("true")), pos: orig.pos}), pos: orig.pos}), pos: orig.pos}
 					]),
 					pos: orig.pos
 				};

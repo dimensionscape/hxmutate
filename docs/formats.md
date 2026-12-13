@@ -75,9 +75,9 @@ The mutator embeds the build resource `hxmutate_ids` (`Env.IDS_RESOURCE`): `ID=I
 | Original | Guard |
 | --- | --- |
 | `a == b`, `a != b` | `(a == b) != is(n)` |
-| `!x` | `x == is(n)` |
-| `a && b` | `{ var t = a; (t != is(n)) ? b : t; }` |
-| `a \|\| b` | `{ var t = a; (t == is(n)) ? b : t; }` |
+| `!x` | `(!x) != is(n)` |
+| `a && b` | `{ var t = a; (is(n) ? !t : t) ? b : t == true; }` |
+| `a \|\| b` | `{ var t = a; (is(n) ? t : !t) ? b : t == true; }` |
 | `a < b` and the other three | `is(n) ? a <= b : is(m) ? a >= b : a < b`; when `a` or `b` holds a guard, both go into variables first, except a literal |
 | a condition, `true`, `false` | `is(n) ? true : is(m) ? false : cond` |
 
