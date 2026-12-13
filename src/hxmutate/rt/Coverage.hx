@@ -10,6 +10,13 @@ package hxmutate.rt;
 		test	NAME	SECONDS	MARKS
 		outside	MARKS
 
+	Tests may start threads, and every thread reaches guards: marking never grows an array that
+	threads share (two threads growing one array at once make Neko throw `$ablit`). The build's table
+	of mutants (`hxmutate_ids`) names every index that can be marked, so each gets a fixed slot in
+	arrays made when recording starts, and a mark is a write of the same value to the same place,
+	however many threads make it. An index with no slot (a test of the runtime, with no table) is
+	marked the slow way, which is not for threads.
+
 	Compiled into the user's tests and run before their statics exist: use `Sys`, files, arrays
 	and strings, and nothing else (`Host` and `Appender`: Node's `process` and `fs` on JS). Statics
 	here have no initial value for that reason.
@@ -20,14 +27,26 @@ class Coverage {
 	public static var recording:Bool;
 
 	static var started:Bool;
-	/** Marked in the running test, and again marked outside any test: sets of indices, in `BUCKETS` buckets by `index % BUCKETS`. **/
+	/** Indices with no slot, marked in the running test and again marked outside any test: sets of indices, in `BUCKETS` buckets by `index % BUCKETS`. **/
 	static var inTest:Array<Array<Int>>;
 	static var outside:Array<Array<Int>>;
-	/** The marks of the running test in the order made; null when no test runs. **/
+	/** The running test's marks of indices with no slot, in the order made; null when no test runs. **/
 	static var marks:Null<Array<Int>>;
 	static var name:String;
 	static var began:Float;
 	static var file:Null<Appender>;
+
+	/** The slots: an index is at the slot of this open-addressing table that holds it, and -1 is a free slot. Made when recording starts, only read after. **/
+	static var slots:Null<Array<Int>>;
+	/** Per slot: the number of the test it was last marked in (1, 2, …), the order of that mark, and whether it was marked outside any test. **/
+	static var seenIn:Array<Int>;
+	static var order:Array<Int>;
+	static var seenOut:Array<Bool>;
+	/** Per block of `BLOCK` slots: the number of the last test that marked one in it, so that a test's end looks only at the blocks it marked in. **/
+	static var blocks:Array<Int>;
+	/** The number of the running test, and how many first marks there have been (two threads may take one number, which only ties their marks). **/
+	static var testNo:Int;
+	static var made:Int;
 
 	/** A test begins. One that was still running is ended first. Does nothing when nothing is recorded. **/
 	public static function testStart(name:String):Void {
@@ -37,6 +56,7 @@ class Coverage {
 		if (marks != null)
 			testEnd();
 		Coverage.name = clean(name);
+		testNo++;
 		marks = [];
 		began = time();
 	}
@@ -46,10 +66,11 @@ class Coverage {
 		if (!recording || marks == null)
 			return;
 		var seconds = time() - began;
-		var line = "test\t" + name + "\t" + seconds + "\t" + marks.join(" ") + "\n";
-		for (i in marks)
-			forget(inTest, i);
+		var loose = marks;
 		marks = null;
+		var line = "test\t" + name + "\t" + seconds + "\t" + reached().concat(loose).join(" ") + "\n";
+		for (i in loose)
+			forget(inTest, i);
 		write(line);
 	}
 
@@ -57,10 +78,25 @@ class Coverage {
 	public static function mark(index:Int):Void {
 		if (!recording || index < 0)
 			return;
-		if (marks != null) {
-			if (!first(inTest, index))
-				return;
-			marks.push(index);
+		var p = slot(index);
+		if (p >= 0) {
+			if (marks != null) {
+				var no = testNo;
+				if (seenIn[p] != no) {
+					blocks[Std.int(p / BLOCK)] = no;
+					order[p] = ++made;
+					seenIn[p] = no;
+				}
+			} else if (!seenOut[p]) {
+				seenOut[p] = true;
+				write("outside\t" + index + "\n");
+			}
+			return;
+		}
+		var running = marks;
+		if (running != null) {
+			if (first(inTest, index))
+				running.push(index);
 		} else if (first(outside, index))
 			write("outside\t" + index + "\n");
 	}
@@ -75,8 +111,12 @@ class Coverage {
 			open(path);
 	}
 
-	/** Records to `path` (appended to), from now on. Called by `init`; a test of the runtime calls it too. **/
-	public static function open(path:String):Void {
+	/**
+		Records to `path` (appended to), from now on. Called by `init`; a test of the runtime calls it
+		too. `ids` is the table of mutants (the text of `hxmutate_ids`) that the slots are made from: the
+		build's own when left out.
+	**/
+	public static function open(path:String, ?ids:String):Void {
 		if (!Host.available())
 			return;
 		close();
@@ -84,6 +124,9 @@ class Coverage {
 		inTest = [];
 		outside = [];
 		marks = null;
+		testNo = 0;
+		made = 0;
+		makeSlots(ids != null ? ids : haxe.Resource.getString(Env.IDS_RESOURCE));
 		started = true;
 		recording = true;
 	}
@@ -97,11 +140,77 @@ class Coverage {
 		file = null;
 	}
 
+	/** The indices of the running test that have a slot, in the order they were first marked. **/
+	static function reached():Array<Int> {
+		var table = slots;
+		if (table == null)
+			return [];
+		var no = testNo;
+		var found:Array<Int> = [];
+		for (b in 0...blocks.length)
+			if (blocks[b] == no)
+				for (p in b * BLOCK...((b + 1) * BLOCK < table.length ? (b + 1) * BLOCK : table.length))
+					if (seenIn[p] == no)
+						found.push(p);
+		found.sort((a, b) -> order[a] - order[b]);
+		return [for (p in found) table[p]];
+	}
+
+	/** The slot that holds `index`, or -1 when it has none. **/
+	static function slot(index:Int):Int {
+		var table = slots;
+		if (table == null)
+			return -1;
+		var size = table.length;
+		var s = index % size;
+		for (_ in 0...size) {
+			var held = table[s];
+			if (held == index)
+				return s;
+			if (held < 0)
+				return -1;
+			s = s + 1 == size ? 0 : s + 1;
+		}
+		return -1;
+	}
+
+	/** Makes a slot for each index of `ids` (`ID=INDEX,ID=INDEX`), and the arrays that go with them. **/
+	static function makeSlots(ids:Null<String>):Void {
+		slots = null;
+		if (ids == null || ids == "")
+			return;
+		var found:Array<Int> = [];
+		for (entry in ids.split(",")) {
+			var at = entry.indexOf("=");
+			var index = at > 0 ? Std.parseInt(entry.substr(at + 1)) : null;
+			if (index != null && index >= 0)
+				found.push(index);
+		}
+		if (found.length == 0)
+			return;
+		var size = found.length * 2 + 1;
+		var table = [for (_ in 0...size) -1];
+		for (index in found) {
+			var s = index % size;
+			while (table[s] >= 0 && table[s] != index)
+				s = s + 1 == size ? 0 : s + 1;
+			table[s] = index;
+		}
+		seenIn = [for (_ in 0...size) 0];
+		order = [for (_ in 0...size) 0];
+		seenOut = [for (_ in 0...size) false];
+		blocks = [for (_ in 0...Std.int(size / BLOCK) + 1) 0];
+		slots = table;
+	}
+
 	/**
 		Indices are numbers the mutator makes up from the mutants (up to 28 bits), not 0, 1, 2…: a set
 		is an array of `BUCKETS` buckets, and a bucket holds the indices that end alike.
 	**/
 	static inline var BUCKETS = 512;
+
+	/** How many slots a block holds. **/
+	static inline var BLOCK = 64;
 
 	/** True the first time `index` is seen in `seen`; sets it. **/
 	static function first(seen:Array<Array<Int>>, index:Int):Bool {

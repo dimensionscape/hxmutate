@@ -10,10 +10,10 @@ import utest.Assert;
 class TestCoverage extends utest.Test {
 	static inline var FILE = "bin/rt-coverage.txt";
 
-	function record(use:Void->Void):Array<String> {
+	function record(use:Void->Void, ?ids:String):Array<String> {
 		if (FileSystem.exists(FILE))
 			FileSystem.deleteFile(FILE);
-		Coverage.open(FILE);
+		Coverage.open(FILE, ids);
 		use();
 		Coverage.close();
 		var lines = File.getContent(FILE).split("\n");
@@ -97,6 +97,58 @@ class TestCoverage extends utest.Test {
 		});
 		Assert.equals("9 3", lines[0].split("\t")[3]);
 	}
+
+	/** With the build's table of mutants every index has a slot: same lines as with none. **/
+	function testMarksOfIndicesTheTableKnowsKeepTheirOrder() {
+		var lines = record(() -> {
+			Coverage.mark(70);
+			Coverage.mark(70);
+			Coverage.testStart("T.one");
+			Coverage.mark(900);
+			Coverage.mark(70);
+			Coverage.mark(20);
+			Coverage.mark(900);
+			Coverage.mark(5);
+			Coverage.testEnd();
+			Coverage.testStart("T.two");
+			Coverage.mark(20);
+			Coverage.testEnd();
+			Coverage.mark(20);
+			Coverage.mark(20);
+		}, "a=70,b=20,c=900");
+		Assert.equals("outside	70", lines[0]);
+		Assert.equals("900 70 20 5", lines[1].split("	")[3]);
+		Assert.equals("20", lines[2].split("	")[3]);
+		Assert.equals("outside	20", lines[3]);
+		Assert.equals(4, lines.length);
+	}
+
+	#if neko
+	/** Threads that mark the same indices at once, as the tests of a project that starts threads do (Neko throws `$ablit` when threads grow an array together). **/
+	function testThreadsMarkTogether() {
+		var count = 3000;
+		var ids = [for (i in 0...count) "m" + i + "=" + (i * 7919 + 13)].join(",");
+		var threads = 6;
+		var lines = record(() -> {
+			var done = new sys.thread.Lock();
+			Coverage.testStart("T.threads");
+			for (t in 0...threads)
+				sys.thread.Thread.create(() -> {
+					for (round in 0...2)
+						for (i in 0...count)
+							Active.is(((i + t * 500) % count) * 7919 + 13);
+					done.release();
+				});
+			for (_ in 0...threads)
+				Assert.isTrue(done.wait(60));
+			Coverage.testEnd();
+		}, ids);
+		Assert.equals(1, lines.length);
+		var marks = [for (m in lines[0].split("	")[3].split(" ")) Std.parseInt(m)];
+		marks.sort((a, b) -> a - b);
+		Assert.same([for (i in 0...count) i * 7919 + 13], marks);
+	}
+	#end
 
 	function testNothingIsWrittenWhenNotRecording() {
 		Assert.notEquals(true, Coverage.recording);

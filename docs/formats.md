@@ -148,6 +148,7 @@ With `perTest` and tests recorded (`runner/TestFiles.hx`, `coverage.md`, "Tests 
   - `outside INDEX`: written the first time an index is marked while no test runs (a static initialiser, `setupClass`, between two tests), so that marks after the last test are not lost.
   - `runner/CoverageFile.read(path)` gives `{outside:Array<Int>, tests:Array<{name, seconds, marks:Array<Int>}>}`: indices sorted, each once, tests in the order they ended (a name that ends twice has two entries), and null when there is no file. A last line with no line break (a crash) is left out. `runner/Reach.reached(mutants, data)` turns the indices into the ids of the reached mutants through the manifest's `index`.
   - The runner sets the variable for the baseline only. A baseline with no file is an error: the tests didn't run the mutated build.
+  - Tests that start threads are fine: marking never grows an array the threads share (Neko throws `$ablit` when two threads do). Each index of the build's table (`hxmutate_ids`) has a fixed slot in arrays made when recording starts, and a mark writes the same value to the same slot, from any number of threads. The order of marks in a line is the order of their first marks; for two threads marking at once it is either.
 
 ## The test framework's adapter (built)
 
