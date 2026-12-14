@@ -1,5 +1,7 @@
 package hxmutate.runner;
 
+import hxmutate.runner.Shard.Part;
+
 using StringTools;
 
 /**
@@ -12,7 +14,8 @@ using StringTools;
 	- `--list`: print the mutants and stop, with no test run (see `Runner.run`);
 	- `--only ID`, any number of times: test only these mutants and print their statuses (see `Only`);
 	- `--concurrency N`: for this run, test N mutants at once in place of `concurrency` of the configuration;
-	- `--fresh`: start over, whatever a stopped run saved (see `Saved`).
+	- `--fresh`: start over, whatever a stopped run saved (see `Saved`);
+	- `--shard K/N`: run the Kth of N parts of the mutants and write `mutation-KofN.json` (see `Shard`).
 
 	`error` says what is wrong with the command line (an option hxmutate doesn't know, a missing
 	pattern, a stray word); `Runner.run` stops with it as its message and exit status 2.
@@ -24,6 +27,7 @@ typedef Options = {
 	?tests:Array<String>,
 	?concurrency:Int,
 	?fresh:Bool,
+	?shard:Part,
 	?error:String
 }
 
@@ -42,8 +46,13 @@ class Cli {
 			"  --only ID             test only this mutant and print its status (repeat for more)",
 			"  --concurrency N       test N mutants at once, in place of `concurrency`",
 			"  --fresh               start over, whatever a stopped run saved",
+			"  --shard K/N           run the Kth of N parts of the mutants, and write mutation-KofN.json",
 			"  --version             print the version",
-			"  --help, -h            print this help"
+			"  --help, -h            print this help",
+			"",
+			"merge reports:",
+			"  haxelib run hxmutate merge FILE... --out DIR",
+			"                        merge report files, such as the parts of --shard, into DIR/mutation.json and DIR/mutation.html"
 		].join("\n");
 	}
 
@@ -87,6 +96,14 @@ class Cli {
 				i++;
 			} else if (a == "--fresh") {
 				o.fresh = true;
+			} else if (a == "--shard") {
+				var part = i + 1 < args.length ? Shard.parse(args[i + 1]) : null;
+				if (part == null) {
+					o.error = "--shard needs a part such as 2/8: K of N parts, K from 1 to N";
+					return o;
+				}
+				o.shard = part;
+				i++;
 			} else if (a == "--concurrency") {
 				var n = i + 1 < args.length ? Std.parseInt(args[i + 1]) : null;
 				if (n == null || n < 1 || "" + n != args[i + 1]) {

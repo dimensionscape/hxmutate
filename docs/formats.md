@@ -124,6 +124,10 @@ Rung 2 asks the mutants for their function: **an entry may have `"function": {"n
 
 With `perTest` and tests recorded (`runner/TestFiles.hx`, `coverage.md`, "Tests in the report"): the report has a top-level `testFiles` (each test's class file, `math/Vector2Test.hx`, with `{"tests": [{"id": NAME, "name": NAME}]}`); each mutant has `coveredBy`, the tests that reach it; a Killed mutant has `killedBy`, the test that failed first (from `HXMUTATE_RESULTS`), or else its `statusReason` is `exit status N, no test failed`. Without `perTest` none of these is written.
 
+## A part's report
+
+`--shard K/N` (`runner/Shard.hx`, `incremental.md`) writes `reports/mutation-KofN.json` in the format above, with the part's mutants only, and no `mutation.html`, `survivors.txt` or break check. `Shard.takes` reads the id as a hex number and compares its remainder modulo N with K - 1. The shard is in the options of `saved.jsonl`'s first line, so a part is continued only as the same part.
+
 ## Saved results and coverage
 
 - **Results (0.5.0, built):** `.hxmutate/saved.jsonl` (`runner/Saved.hx`), written as each mutant finishes, so a run that ends any way (Ctrl-C, a closed terminal, a crash, the power) leaves it. It is in the working folder, which a finished run removes whole; a failed run, `--list` and `--only` remove everything else and leave it.

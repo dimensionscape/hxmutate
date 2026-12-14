@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `--shard K/N` runs the Kth of N parts of the mutants: the mutants whose id, read as a number, leaves the remainder K - 1 when divided by N. A part builds, runs the baseline, writes `mutation-KofN.json` and no `mutation.html`, and doesn't check `thresholds.break`. `--list` with `--shard` lists the part.
+
 ## 0.8.0 - 2026-12-13
 
 hxmutate now tests JS in a browser, and fixes five things found in 0.7.0.

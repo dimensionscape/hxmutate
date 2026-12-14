@@ -365,6 +365,7 @@ hxmutate reads the hxml you point it at, as it is. You don't need a second copy 
 | `--tests PATTERN` | Run only matching tests, instead of `tests`. Can be repeated |
 | `--concurrency N` | Test N mutants at once, instead of `concurrency` |
 | `--fresh` | Ignore the results a stopped run saved, and start over |
+| `--shard K/N` | Run the Kth of N parts of the mutants, and write `reports/mutation-KofN.json` |
 | `--version` | Print the version |
 | `--help`, `-h` | Print each option with a line about it |
 
@@ -413,6 +414,14 @@ hxmutate: starting over: src/Calc.hx changed since the stopped run
 ```
 
 `--fresh` starts over whatever is saved. A finished run removes the saved results. On Windows the exit status after Ctrl-C is the system's, not 130.
+
+## In parts
+
+`--shard K/N` runs one part of the mutants, so a big run can go over several machines: each takes the mutants whose id, read as a number, leaves the remainder K - 1 when divided by N. Every machine builds and runs the baseline, then writes `reports/mutation-KofN.json` and no `mutation.html`, and `thresholds.break` isn't checked. The N parts together are every mutant, once.
+
+```
+haxelib run hxmutate --shard 2/8
+```
 
 ## Mutators
 

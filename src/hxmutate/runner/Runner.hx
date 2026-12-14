@@ -134,6 +134,16 @@ class Runner {
 		var built = sessions.length == 0 ? {mutants: [], reasons: new Map()} : Builds.union(sessions);
 		if (built.mutants.length == 0)
 			throw new Failure(nothingToMutate(dir, cfg, several));
+		// A run in parts (`incremental.md`): this part's mutants only; the build and the baseline are whole.
+		var part = options == null ? null : options.shard;
+		var partLine:Null<String> = null;
+		if (part != null) {
+			var mine = Shard.ids(built.mutants, part);
+			partLine = 'hxmutate: part ${part.k} of ${part.n}: ${Lambda.count({iterator: () -> mine.keys()})} of ${built.mutants.length} mutants';
+			built = Builds.only(built, mine);
+			for (s in sessions)
+				s.built = Builds.only(s.built, mine);
+		}
 		for (s in sessions) {
 			var plan = s.plan;
 			if (plan.program != null && plan.test.length == 1 && plan.test[0].program == plan.program && !FileSystem.exists(plan.program))
@@ -148,6 +158,8 @@ class Runner {
 			Saved.clean(root);
 			return 0;
 		}
+		if (partLine != null)
+			print(partLine);
 		var ignores = Ignore.reasons(cfg);
 		var unnamed = Ignore.unnamed(cfg, built);
 		var only = options == null || options.only == null ? null : Only.select(built, options.only);
@@ -268,21 +280,26 @@ class Runner {
 		var report = Report.build(dir, results, sources, testFiles);
 		var reportDir = sessions[0].plan.reportDir;
 		mkdirs(reportDir);
-		File.saveContent(reportDir + "/mutation.json", Report.json(report));
-		File.saveContent(reportDir + "/mutation.html", Report.html(report));
-		var survivorBuilds = [for (s in sessions) {name: s.name, mutants: s.built.mutants, coverage: s.coverage == null ? null : CoverageFile.read(s.coverage)}];
-		Survivors.write(reportDir + "/survivors.txt", results, built.mutants, sources, null, survivorBuilds);
+		// A part writes its own file and no page: `haxelib run hxmutate merge` makes the page from all the parts.
+		var shown = part == null ? "mutation.html" : Shard.fileName(part);
+		File.saveContent(reportDir + "/" + (part == null ? "mutation.json" : shown), Report.json(report));
+		if (part == null) {
+			File.saveContent(reportDir + "/mutation.html", Report.html(report));
+			var survivorBuilds = [for (s in sessions) {name: s.name, mutants: s.built.mutants, coverage: s.coverage == null ? null : CoverageFile.read(s.coverage)}];
+			Survivors.write(reportDir + "/survivors.txt", results, built.mutants, sources, null, survivorBuilds);
+		}
 		removeDir(root);
 
 		var counts = Report.counts(results);
-		for (line in Report.summary(counts, sessions[0].plan.reportDirName + "/mutation.html", Lambda.exists(sessions, s -> s.coverage != null), Report.timeoutSeconds(results)))
+		for (line in Report.summary(counts, sessions[0].plan.reportDirName + "/" + shown, Lambda.exists(sessions, s -> s.coverage != null), Report.timeoutSeconds(results)))
 			print(line);
 
 		if (unnamed > 0)
 			print(Ignore.unnamedLine(unnamed));
 
 		var score = Report.score(counts);
-		if (cfg.breakAt != null && score != null && score < cfg.breakAt) {
+		// A part's score is of part of the mutants: `thresholds.break` is checked when the parts are merged.
+		if (part == null && cfg.breakAt != null && score != null && score < cfg.breakAt) {
 			printError('hxmutate: mutation score ${Report.formatScore(score)} is below thresholds.break, ${cfg.breakAt}');
 			return 1;
 		}

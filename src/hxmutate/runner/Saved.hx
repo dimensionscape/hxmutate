@@ -137,7 +137,7 @@ class Saved {
 			saved: 1,
 			version: Version.VERSION,
 			config: config,
-			options: Json.stringify({mutate: o.mutate, tests: o.tests, only: o.only}),
+			options: Json.stringify({mutate: o.mutate, tests: o.tests, only: o.only, shard: o.shard}),
 			files: [for (f in files) {file: f.file, hash: f.hash}]
 		};
 	}

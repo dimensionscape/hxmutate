@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main shard.Main
+-neko bin/shard.n
+--cmd neko bin/shard.n

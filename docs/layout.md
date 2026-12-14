@@ -50,6 +50,7 @@ src/hxmutate/
     Watchdog.hx           a second process that stops the test runs if hxmutate is stopped (Ctrl-C), and says how far it got
     Selection.hx          which tests each mutant runs, their time limit, the run that tests nothing
     Report.hx             the JSON and HTML report, the summary, the score
+    Shard.hx              --shard K/N: which mutants a part takes
     Survivors.hx          survivors.txt: the mutants to look at, with their test classes
 ```
 
@@ -103,6 +104,7 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `browser` | `haxe tests/browser.hxml` | `runner/Browser.hx`, `BrowserRun.hx`, `rt/`, `fixtures/browser/`: `BrowserRun` on small pages (how a run ends, what the server answers, what is left behind), and `-js` builds with utest, an uncaught page error, a failing baseline and no framework, run in headless Chrome or Edge. Skips loudly where none is installed; `HXMUTATE_REQUIRE_BROWSER=1` makes that a failure | 75 s |
 | `setup` | `haxe tests/setup.hxml` | `runner/Setup.hx`, `Baseline.hx`, `Cli.hx`, `Run.hx`, `Runner.hx`, `fixtures/setup/`: `prepare`, `env`, the no-test warning, `--help` | 25 s |
 | `builds` | `haxe tests/builds.hxml` | `runner/Builds.hx`, `Config.hx`, `Plan.hx`, `Runner.hx`, `Saved.hx`, `Survivors.hx`, `TestFiles.hx`, `fixtures/builds/`: `builds` in `hxmutate.json`: two hxml builds over one source tree (a `#if` and a file only one build compiles), the report, `--list`, `--only`, `--tests` with a build's name, a stopped run continued, 4 workers | 2 min |
+| `shard` | `haxe tests/shard.hxml` | `runner/Shard.hx`, `Cli.hx`, `Runner.hx`, `Saved.hx`, `fixtures/shard/`: `--shard K/N`, the parts together are every mutant once, a part's report | 15 s |
 | `pack` | `haxe tools/pack.hxml dist/check.zip` | `tools/`, `src/`, `run.hxml`, the package files | 1 s |
 | `tests` | `haxe test.hxml` | everything | 35 s |
 
