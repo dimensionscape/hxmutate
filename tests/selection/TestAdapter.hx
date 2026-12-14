@@ -47,7 +47,8 @@ class TestAdapter extends utest.Test {
 		return {
 			code: r.code,
 			out: r.stdout + r.stderr,
-			results: lines(results),
+			results: lines(results).filter(l -> !l.startsWith("start	")),
+			started: [for (l in lines(results)) if (l.startsWith("start	")) l.substr(6)],
 			log: lines(log),
 			framework: FileSystem.exists(work + "/" + UtestHook.FRAMEWORK) ? File.getContent(work + "/" + UtestHook.FRAMEWORK) : null
 		};
@@ -66,6 +67,13 @@ class TestAdapter extends utest.Test {
 			"test\tWordsTest.testLonger\tpass"
 		], sortedWithin(r.results));
 		Assert.same(["WordsTest.setupClass"], r.log);
+	}
+
+	/** The baseline names the last test that started when it runs too long (hxmutate.md, Baseline): each test writes a `start` line as it begins. **/
+	function testEachTestWritesAStartLineBeforeItsResult() {
+		var r = run("classes", ["WordsTest.testBlank"]);
+		Assert.same(["WordsTest.testBlank"], r.started);
+		Assert.equals(7, run("classes").started.length);
 	}
 
 	function testTheHookLeavesTheWordUtest() {

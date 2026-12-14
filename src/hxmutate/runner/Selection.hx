@@ -278,6 +278,17 @@ class Selection {
 		return tests;
 	}
 
+	/** The test the baseline's run began last, or null when none did or the framework tells no names. **/
+	public static function lastStarted(plan:PlanData):Null<String> {
+		var name = null;
+		for (line in resultLines(plan)) {
+			var f = line.split("	");
+			if (f[0] == "start" && f.length > 1)
+				name = f[1];
+		}
+		return name;
+	}
+
 	static function resultLines(plan:PlanData, ?worker:Int):Array<String> {
 		var path = resultsFile(plan, worker);
 		if (!FileSystem.exists(path))

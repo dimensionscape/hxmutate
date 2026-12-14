@@ -47,7 +47,11 @@ class UtestAdapter {
 		r.onStart.add(_ -> start(r, patterns));
 		// A page has no exit status: in a browser the end of the run is told to hxmutate's server (elsewhere this does nothing).
 		r.onComplete.add(_ -> Host.finish());
-		r.onTestStart.add(h -> Coverage.testStart(nameOf(h.fixture)));
+		// `start` names the test that began, so a run stopped for taking too long can say which one it was in.
+		r.onTestStart.add(h -> {
+			write("start	" + nameOf(h.fixture));
+			Coverage.testStart(nameOf(h.fixture));
+		});
 		r.onTestComplete.add(h -> {
 			Coverage.testEnd();
 			var failed = false;

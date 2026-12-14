@@ -4,6 +4,7 @@
 
 ### Added
 
+- A baseline that runs past `dryRunTimeoutMinutes` with utest now names the last test that started: `...(dryRunTimeoutMinutes); the last test to start was app.FutureTest.testWaitForAll`.
 - `--config FILE` reads the configuration from FILE instead of `hxmutate.json`. A missing or unreadable FILE is an error that names it. Each config file keeps its own saved results, so a run with one never continues, or starts over, a stopped run of another.
 - A `mutate` pattern that starts with `!` leaves out the files it matches, in `hxmutate.json` and with `--mutate`. A pattern that matches no file is named in a warning: `hxmutate: warning: "!src/Macro.hx" in mutate matches no file`.
 - `haxelib run hxmutate merge FILE... --out DIR` merges report files, such as the parts of `--shard`, into `mutation.json` and `mutation.html` in `DIR`, prints the summary, and checks `thresholds.break` from `hxmutate.json` in the current folder. A mutant in several files takes the first of `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError` that any of them gives it, with the tests of all of them. Files whose source differs for one file name are an error that names the file.

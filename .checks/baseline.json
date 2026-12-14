@@ -1,1 +1,1 @@
-{"run": ["haxe", "tests/baseline.hxml"], "inputs": ["src/hxmutate/runner/Baseline.hx", "tests/baseline/**", "tests/baseline.hxml", "fixtures/baseline/**"]}
+{"run": ["haxe", "tests/baseline.hxml"], "inputs": ["src/hxmutate/runner/Baseline.hx", "src/hxmutate/runner/Selection.hx", "src/hxmutate/rt/UtestAdapter.hx", "tests/baseline/**", "tests/baseline.hxml", "fixtures/baseline/**"]}

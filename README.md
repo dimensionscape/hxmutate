@@ -342,7 +342,7 @@ Only `hxml`, `lime` or `builds` is required.
 | `mutate` | `["src/**/*.hx"]` | Files to mutate, as glob patterns |
 | `timeoutMS` | `5000` | Added to the time limit for each test run |
 | `timeoutFactor` | `1.5` | Multiplies the baseline time in the time limit |
-| `dryRunTimeoutMinutes` | `5` | Longest the first, unmutated test run may take |
+| `dryRunTimeoutMinutes` | `5` | Longest the first, unmutated test run may take. With utest, the error also names the last test that started |
 | `thresholds.break` | none | Fail with exit code 1 below this score (0 to 100) |
 | `reportDir` | `reports` | Where the reports go |
 | `coverageAnalysis` | `perTest` | `off`, `all` or `perTest`: how much the first run records |

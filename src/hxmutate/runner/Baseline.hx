@@ -27,8 +27,9 @@ class Baseline {
 		Sys.putEnv(Env.COVERAGE, "");
 		Sys.putEnv(Env.WORKER, "");
 		if (baseline.timedOut) {
+			var last = Selection.lastStarted(plan);
 			var unit = dryRunTimeoutMinutes == 1 ? "minute" : "minutes";
-			throw new Failure('the tests ran for more than ${dryRunTimeoutMinutes} $unit with no mutant active (dryRunTimeoutMinutes)');
+			throw new Failure('the tests ran for more than ${dryRunTimeoutMinutes} $unit with no mutant active (dryRunTimeoutMinutes)' + (last == null ? "" : '; the last test to start was $last'));
 		}
 		if (baseline.code != 0)
 			throw new Failure('the tests fail with no mutant active; they must pass before mutation testing.\n' + tail(baseline.stdout + "\n" + baseline.stderr));
