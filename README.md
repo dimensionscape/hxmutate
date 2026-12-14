@@ -120,6 +120,8 @@ Some survivors can't be killed. In a loop that counts up by one, `i < n` and `i 
 
 To see the mutants without running anything, use `haxelib run hxmutate --list`. On a big project, work through one file at a time with `--mutate src/Calc.hx`.
 
+A `mutate` pattern that starts with `!` leaves out the files it matches, whatever the order: `["src/**/*.hx", "!src/Macro.hx"]`. `--mutate` works the same way. A pattern that matches no file is named in a warning, and the run goes on.
+
 Add `reports/` and `.hxmutate/` to your `.gitignore`.
 
 ## Tests in their own folder

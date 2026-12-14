@@ -35,7 +35,7 @@ using StringTools;
 class Mutator {
 	#if macro
 	static var root:String;
-	static var globs:Array<EReg>;
+	static var globs:Array<String>;
 	static var manifestPath:String;
 	static var fileCache:Map<String, String>;
 	/** The mutators the build uses: `Mutators.all` less the ones `mutator.excludedMutations` names, and less those off unless asked for that `mutator.includedMutations` doesn't name. **/
@@ -47,7 +47,7 @@ class Mutator {
 			Context.fatalError("hxmutate: -D hxmutate_settings=<file> is missing", Context.currentPos());
 		var s = MutatorSettings.read(settingsPath);
 		root = Paths.normalize(FileSystem.fullPath(s.root));
-		globs = [for (g in s.mutate) Glob.toEReg(g)];
+		globs = s.mutate;
 		manifestPath = s.manifest;
 		Guard.start(s.exclude);
 		var off = s.excludedMutators == null ? [] : s.excludedMutators;
@@ -192,12 +192,8 @@ class Mutator {
 		if (!file.startsWith(Guard.MUTANT_FILE)) {
 			var full = try FileSystem.fullPath(file) catch (_:Dynamic) null;
 			var rel = full == null ? null : Paths.relative(root, full);
-			if (rel != null)
-				for (g in globs)
-					if (g.match(rel)) {
-						result = rel;
-						break;
-					}
+			if (rel != null && Glob.selected(globs, rel))
+				result = rel;
 		}
 		fileCache.set(file, result);
 		return result;

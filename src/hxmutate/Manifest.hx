@@ -115,7 +115,7 @@ class Manifest {
 				var folder = try FileSystem.isDirectory(root + "/" + r) catch (_:Dynamic) continue;
 				if (folder)
 					walk(r);
-				else if (Lambda.exists(mutate, g -> Glob.matches(g, r)))
+				else if (Glob.selected(mutate, r))
 					found.push(r);
 			}
 		}
@@ -123,6 +123,17 @@ class Manifest {
 			if (start == "" || (try FileSystem.isDirectory(root + "/" + start) catch (_:Dynamic) false))
 				walk(start);
 		return found;
+	}
+
+	/** The patterns of `mutate`, as written, that match no file under `root`: a `!` pattern is asked of the files the patterns reach. **/
+	public static function unmatched(root:String, mutate:Array<String>):Array<String> {
+		var files = matching(root, [for (g in mutate) Glob.bare(g)]);
+		return [for (g in mutate) if (!Lambda.exists(files, f -> Glob.matches(Glob.bare(g), f))) g];
+	}
+
+	/** `hxmutate: warning: "!src/Macro.hx" in mutate matches no file` **/
+	public static function unmatchedWarning(pattern:String):String {
+		return 'hxmutate: warning: "$pattern" in mutate matches no file';
 	}
 
 	/**
@@ -133,6 +144,8 @@ class Manifest {
 	public static function walkRoots(mutate:Array<String>):Array<String> {
 		var roots:Array<String> = [];
 		for (g in mutate) {
+			if (Glob.isExclusion(g))
+				continue;
 			var parts = g.split("\\").join("/").split("/");
 			var fixed:Array<String> = [];
 			for (i in 0...parts.length - 1) {

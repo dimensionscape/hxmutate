@@ -76,6 +76,8 @@ class Runner {
 		var cfg = Config.load(dir);
 		if (options != null && options.mutate != null)
 			cfg.mutate = options.mutate;
+		for (p in Manifest.unmatched(dir, cfg.mutate))
+			print(Manifest.unmatchedWarning(p));
 		if (options != null && options.tests != null) {
 			cfg.tests = options.tests;
 			Config.checkTests(cfg.tests, cfg.builds);

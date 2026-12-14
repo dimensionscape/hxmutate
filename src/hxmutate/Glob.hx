@@ -37,4 +37,30 @@ class Glob {
 	public static function matches(glob:String, path:String):Bool {
 		return toEReg(glob).match(Paths.normalize(path));
 	}
+
+	/** Whether the pattern, as `mutate` has it, starts with `!`: it leaves out the files it matches. **/
+	public static inline function isExclusion(pattern:String):Bool {
+		return pattern.charAt(0) == "!";
+	}
+
+	/** The pattern without its `!`. **/
+	public static function bare(pattern:String):String {
+		return isExclusion(pattern) ? pattern.substr(1) : pattern;
+	}
+
+	/**
+		Whether the path is selected by the patterns: one without `!` matches it and none with `!` does,
+		whatever the order of the patterns.
+	**/
+	public static function selected(patterns:Array<String>, path:String):Bool {
+		var yes = false;
+		for (p in patterns) {
+			if (!matches(bare(p), path))
+				continue;
+			if (isExclusion(p))
+				return false;
+			yes = true;
+		}
+		return yes;
+	}
 }

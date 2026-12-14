@@ -1,0 +1,1 @@
+{"hxml": "test.hxml", "timeoutMS": 2000, "mutate": ["!src/Macro.hx", "src/**/*.hx", "!src/Gone.hx", "lib/*.hx"]}
