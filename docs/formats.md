@@ -128,6 +128,10 @@ With `perTest` and tests recorded (`runner/TestFiles.hx`, `coverage.md`, "Tests 
 
 `--shard K/N` (`runner/Shard.hx`, `incremental.md`) writes `reports/mutation-KofN.json` in the format above, with the part's mutants only, and no `mutation.html`, `survivors.txt` or break check. `Shard.takes` reads the id as a hex number and compares its remainder modulo N with K - 1. The shard is in the options of `saved.jsonl`'s first line, so a part is continued only as the same part.
 
+### Merged reports
+
+`haxelib run hxmutate merge FILE... --out DIR` (`runner/Merge.hx`) reads report files by their `files`, and builds one report with `Report.build`: each file's source once (a different source for one file name is a Failure naming the file and the two reports), each mutant once by its id with the first status of `Builds.rank`'s order that any report gives it (a tie keeps the first report's `statusReason` and `duration`), `coveredBy` and `killedBy` as the union of all, `testFiles` as the union. Mutants are in the order of file, position, then id, whatever the order of the files given. `projectRoot` is the first report's. Relative paths are of the folder `merge` is run in, where `hxmutate.json` is looked for. The summary counts `no coverage` when a mutant is `NoCoverage` or has `coveredBy`.
+
 ## Saved results and coverage
 
 - **Results (0.5.0, built):** `.hxmutate/saved.jsonl` (`runner/Saved.hx`), written as each mutant finishes, so a run that ends any way (Ctrl-C, a closed terminal, a crash, the power) leaves it. It is in the working folder, which a finished run removes whole; a failed run, `--list` and `--only` remove everything else and leave it.

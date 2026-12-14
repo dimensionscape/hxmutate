@@ -38,7 +38,7 @@ class Builds {
 	/** The statuses from the one that wins to the one that loses: a mutant has the first that any build gave it. **/
 	static final order = ["Killed", "Timeout", "Survived", "NoCoverage", "Ignored", "CompileError"];
 
-	static function rank(status:String):Int {
+	public static function rank(status:String):Int {
 		var i = order.indexOf(status);
 		return i < 0 ? order.length : i;
 	}

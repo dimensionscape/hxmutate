@@ -4,6 +4,7 @@
 
 ### Added
 
+- `haxelib run hxmutate merge FILE... --out DIR` merges report files, such as the parts of `--shard`, into `mutation.json` and `mutation.html` in `DIR`, prints the summary, and checks `thresholds.break` from `hxmutate.json` in the current folder. A mutant in several files takes the first of `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError` that any of them gives it, with the tests of all of them. Files whose source differs for one file name are an error that names the file.
 - `--shard K/N` runs the Kth of N parts of the mutants: the mutants whose id, read as a number, leaves the remainder K - 1 when divided by N. A part builds, runs the baseline, writes `mutation-KofN.json` and no `mutation.html`, and doesn't check `thresholds.break`. `--list` with `--shard` lists the part.
 
 ## 0.8.0 - 2026-12-13

@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main merge.Main
+-neko bin/merge.n
+--cmd neko bin/merge.n

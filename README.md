@@ -423,6 +423,14 @@ hxmutate: starting over: src/Calc.hx changed since the stopped run
 haxelib run hxmutate --shard 2/8
 ```
 
+Put the parts' reports in one folder and merge them:
+
+```
+haxelib run hxmutate merge reports/mutation-1of8.json reports/mutation-2of8.json ... --out reports
+```
+
+That writes `mutation.json` and `mutation.html` in `--out`, prints the summary, and checks `thresholds.break` from `hxmutate.json` in the current folder, if there is one. A mutant in several files takes the first of `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError` that any of them gives it, so a `Survived` from a Neko report and a `Killed` from an hxcpp report is `Killed`. Reports whose source differs for the same file name are an error that names the file.
+
 ## Mutators
 
 - EqualityOperator swaps `==` and `!=`, and turns `<` into `<=` and `>=` (and likewise for the others).

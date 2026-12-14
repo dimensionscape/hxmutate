@@ -1,6 +1,7 @@
 package hxmutate;
 
 import hxmutate.runner.Cli;
+import hxmutate.runner.Merge;
 import hxmutate.runner.Runner;
 import hxmutate.runner.Watchdog;
 
@@ -31,6 +32,9 @@ class Run {
 		var projectDir = Sys.getCwd();
 		if (Sys.getEnv("HAXELIB_RUN") == "1" && args.length > 0)
 			projectDir = args.pop();
+		// `merge FILE... --out DIR` reads report files and runs no tests (see `Merge`).
+		if (args.length > 0 && args[0] == "merge")
+			Sys.exit(Merge.run(projectDir, args.slice(1)));
 		Sys.exit(Runner.run(projectDir, libDir, null, null, Cli.parse(args)));
 	}
 }

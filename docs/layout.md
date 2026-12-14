@@ -51,6 +51,7 @@ src/hxmutate/
     Selection.hx          which tests each mutant runs, their time limit, the run that tests nothing
     Report.hx             the JSON and HTML report, the summary, the score
     Shard.hx              --shard K/N: which mutants a part takes
+    Merge.hx              `merge FILE... --out DIR`: report files as one report
     Survivors.hx          survivors.txt: the mutants to look at, with their test classes
 ```
 
@@ -105,6 +106,7 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `setup` | `haxe tests/setup.hxml` | `runner/Setup.hx`, `Baseline.hx`, `Cli.hx`, `Run.hx`, `Runner.hx`, `fixtures/setup/`: `prepare`, `env`, the no-test warning, `--help` | 25 s |
 | `builds` | `haxe tests/builds.hxml` | `runner/Builds.hx`, `Config.hx`, `Plan.hx`, `Runner.hx`, `Saved.hx`, `Survivors.hx`, `TestFiles.hx`, `fixtures/builds/`: `builds` in `hxmutate.json`: two hxml builds over one source tree (a `#if` and a file only one build compiles), the report, `--list`, `--only`, `--tests` with a build's name, a stopped run continued, 4 workers | 2 min |
 | `shard` | `haxe tests/shard.hxml` | `runner/Shard.hx`, `Cli.hx`, `Runner.hx`, `Saved.hx`, `fixtures/shard/`: `--shard K/N`, the parts together are every mutant once, a part's report | 15 s |
+| `merge` | `haxe tests/merge.hxml` | `runner/Merge.hx`, `Report.hx`, `Builds.hx`, `Run.hx`, `fixtures/merge/`: `merge`, the first status that any file gives, the tests of all, sources that differ, `thresholds.break`, the parts of a real run merged to the whole run | 15 s |
 | `pack` | `haxe tools/pack.hxml dist/check.zip` | `tools/`, `src/`, `run.hxml`, the package files | 1 s |
 | `tests` | `haxe test.hxml` | everything | 35 s |
 
