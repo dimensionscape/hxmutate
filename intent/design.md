@@ -115,8 +115,8 @@ It stays a build macro on untyped code, so it still can't know types: thread 97e
 **Guards don't copy code.** v0.1 writes `is(n) ? (a || b) : (a && b)`, with `a` and `b` twice; nested, that is 2ⁿ. Each mutator gets a form with every operand once:
 
 - `a == b` and `a != b`: `(a == b) != is(n)`.
-- `!x`: `x == is(n)`.
-- `a && b`: `{ var t = a; (t != is(n)) ? b : t; }`. `a || b`: the same with `==`. Both keep short-circuiting.
+- `!x`: `(!x) != is(n)`. Not `x == is(n)`: on targets that start a Bool at null, `null == false` is false where `!null` is true.
+- `a && b`: `{ var t = a; (is(n) ? !t : t) ? b : t == true; }`. `a || b`: the same with `t` and `!t` swapped. Both keep short-circuiting, and the source's own test of `t` is kept, so a null `t` behaves as it does without hxmutate.
 - a condition: `is(n) ? true : is(m) ? false : cond`, which already has `cond` once.
 - `a < b` and the other three: `is(n) ? a <= b : is(m) ? a >= b : a < b` copies the operands three times, which is safe while operands of an ordering comparison hold no mutants worth the cost; with ArithmeticOperator they do, and then both operands go into temporaries first (`var l = a; var r = b;`), except literals. The temporaries keep each operand's own type.
 

@@ -61,6 +61,10 @@ Example: with only lix's `haxe.cmd` on the `PATH` and no `haxe.exe`, `haxelib ru
 
 A missing or unreadable `hxmutate.json`, a missing `hxml` field, or an unknown field is an error (see Exit status), and the message names the file and the field.
 
+A pattern in `mutate` that starts with `!` leaves out the files it matches. A file is mutated when it matches a pattern without `!` and none with it, whatever the order of the patterns. The same holds for `--mutate`. A pattern that matches no file, with or without `!`, is named in a warning, and the run goes on.
+
+Example: `"mutate": ["src/**/*.hx", "!src/macros/**/*.hx"]` mutates every file under `src` but those under `src/macros`. With `"!src/Macro.hx"` and no such file, the run prints `hxmutate: warning: "!src/Macro.hx" in mutate matches no file`.
+
 ## Command line
 
 `haxelib run hxmutate` takes these options:
@@ -228,9 +232,9 @@ Example: `f.writeString(self + " " + pid);`, with ArithmeticOperator asked for, 
 
 Before any mutant, the tests run once with no mutant active. If they fail, hxmutate stops with an error (see Exit status) and says that the tests must pass before mutation testing. The time the baseline took is used in the timeout.
 
-A baseline that takes longer than `dryRunTimeoutMinutes` is stopped, and that is an error too: the message names the setting.
+A baseline that takes longer than `dryRunTimeoutMinutes` is stopped, and that is an error too: the message names the setting. With a test framework hxmutate knows (see Tests in `coverage.md`), it also names the last test that started, so the user knows which test hung.
 
-Example: with the default of 5 minutes, a test run that hangs is stopped after 5 minutes with `hxmutate: error: the tests ran for more than 5 minutes with no mutant active (dryRunTimeoutMinutes)`.
+Example: with the default of 5 minutes, a test run that hangs is stopped after 5 minutes with `hxmutate: error: the tests ran for more than 5 minutes with no mutant active (dryRunTimeoutMinutes); the last test to start was app.FutureTest.testWaitForAll`.
 
 ## Outcomes
 
