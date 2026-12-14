@@ -24,6 +24,14 @@ Example: `hxmutate: warning: the tests passed with no mutant active, but no test
 
 `haxelib run hxmutate --help`, or `-h`, prints each option with one line about it, and exits with status 0.
 
+## Another config file
+
+`--config FILE` reads the configuration from FILE instead of `hxmutate.json`. FILE is relative to the folder hxmutate runs in, and the paths inside it stay relative to that folder, as in `hxmutate.json`. A missing or unreadable FILE is an error, as for `hxmutate.json`, and the message names it.
+
+Each config file keeps its own saved results (see Continuing a stopped run in `workers.md`): a run with one config file never continues, or starts over, a stopped run of another.
+
+Example: a repository has two test suites, `tests/unit` and `tests/tools`. `haxelib run hxmutate --config mutation-unit.json`, then `haxelib run hxmutate --config mutation-tools.json`, run them one after the other from the repository's folder, each with its own `reportDir`. Neither file is copied over `hxmutate.json`, and stopping the second run leaves the first run's results alone.
+
 ## Undecided
 
 - A project with many test programs that share one source tree, such as one hxml per program in a folder. It could take one entry in `builds` per program, or a pattern that makes one build per file it matches, such as `"hxml": "tests/*.hxml"`.
