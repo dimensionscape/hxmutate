@@ -15,6 +15,7 @@ using StringTools;
 	- `--only ID`, any number of times: test only these mutants and print their statuses (see `Only`);
 	- `--concurrency N`: for this run, test N mutants at once in place of `concurrency` of the configuration;
 	- `--fresh`: start over, whatever a stopped run saved (see `Saved`);
+	- `--config FILE`: read the configuration from FILE in place of `hxmutate.json`; it keeps its own saved results;
 	- `--shard K/N`: run the Kth of N parts of the mutants and write `mutation-KofN.json` (see `Shard`).
 
 	`error` says what is wrong with the command line (an option hxmutate doesn't know, a missing
@@ -28,6 +29,7 @@ typedef Options = {
 	?concurrency:Int,
 	?fresh:Bool,
 	?shard:Part,
+	?config:String,
 	?error:String
 }
 
@@ -45,6 +47,7 @@ class Cli {
 			"  --list                print the mutants and stop, with no test run",
 			"  --only ID             test only this mutant and print its status (repeat for more)",
 			"  --concurrency N       test N mutants at once, in place of `concurrency`",
+			"  --config FILE         read the configuration from FILE, in place of hxmutate.json",
 			"  --fresh               start over, whatever a stopped run saved",
 			"  --shard K/N           run the Kth of N parts of the mutants, and write mutation-KofN.json",
 			"  --version             print the version",
@@ -93,6 +96,14 @@ class Cli {
 				if (o.only == null)
 					o.only = [];
 				o.only.push(id);
+				i++;
+			} else if (a == "--config") {
+				var file = i + 1 < args.length ? args[i + 1] : "";
+				if (file == "" || file.startsWith("--")) {
+					o.error = "--config needs a file, such as other.json";
+					return o;
+				}
+				o.config = file;
 				i++;
 			} else if (a == "--fresh") {
 				o.fresh = true;

@@ -122,7 +122,7 @@ To see the mutants without running anything, use `haxelib run hxmutate --list`. 
 
 A `mutate` pattern that starts with `!` leaves out the files it matches, whatever the order: `["src/**/*.hx", "!src/Macro.hx"]`. `--mutate` works the same way. A pattern that matches no file is named in a warning, and the run goes on.
 
-Add `reports/` and `.hxmutate/` to your `.gitignore`.
+Add `reports/` and `.hxmutate/` to your `.gitignore` (with `--config`, `.hxmutate-*/` too).
 
 ## Tests in their own folder
 
@@ -366,6 +366,7 @@ hxmutate reads the hxml you point it at, as it is. You don't need a second copy 
 | `--only ID` | Run just this mutant, with no report. Can be repeated |
 | `--tests PATTERN` | Run only matching tests, instead of `tests`. Can be repeated |
 | `--concurrency N` | Test N mutants at once, instead of `concurrency` |
+| `--config FILE` | Read the configuration from FILE instead of `hxmutate.json`. FILE and the paths in it are relative to the folder you run in. Each config file keeps its own saved results, in `.hxmutate-NAME/` |
 | `--fresh` | Ignore the results a stopped run saved, and start over |
 | `--shard K/N` | Run the Kth of N parts of the mutants, and write `reports/mutation-KofN.json` |
 | `--version` | Print the version |

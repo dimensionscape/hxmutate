@@ -131,7 +131,7 @@ class Saved {
 
 	/** What a run has to be the same as, to be continued. **/
 	static function first(dir:String, options:Null<Options>, files:Array<ManifestFile>):Dynamic {
-		var config = try Sha1.encode(File.getContent(dir + "/" + Config.FILE)) catch (_:Dynamic) "";
+		var config = try Sha1.encode(File.getContent(Config.path(dir))) catch (_:Dynamic) "";
 		var o:Options = options == null ? {} : options;
 		return {
 			saved: 1,

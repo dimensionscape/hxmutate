@@ -9,3 +9,5 @@ fixtures/**/.hxmutate/
 fixtures/coverage/copies/
 fixtures/jsnode/**/log.txt
 fixtures/browser/**/page/test.js
+fixtures/**/.hxmutate-*/
+fixtures/configfile/**/reports-*/

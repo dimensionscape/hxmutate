@@ -4,6 +4,7 @@
 
 ### Added
 
+- `--config FILE` reads the configuration from FILE instead of `hxmutate.json`. A missing or unreadable FILE is an error that names it. Each config file keeps its own saved results, so a run with one never continues, or starts over, a stopped run of another.
 - A `mutate` pattern that starts with `!` leaves out the files it matches, in `hxmutate.json` and with `--mutate`. A pattern that matches no file is named in a warning: `hxmutate: warning: "!src/Macro.hx" in mutate matches no file`.
 - `haxelib run hxmutate merge FILE... --out DIR` merges report files, such as the parts of `--shard`, into `mutation.json` and `mutation.html` in `DIR`, prints the summary, and checks `thresholds.break` from `hxmutate.json` in the current folder. A mutant in several files takes the first of `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError` that any of them gives it, with the tests of all of them. Files whose source differs for one file name are an error that names the file.
 - `--shard K/N` runs the Kth of N parts of the mutants: the mutants whose id, read as a number, leaves the remainder K - 1 when divided by N. A part builds, runs the baseline, writes `mutation-KofN.json` and no `mutation.html`, and doesn't check `thresholds.break`. `--list` with `--shard` lists the part.
@@ -23,6 +24,7 @@ hxmutate now tests JS in a browser, and fixes five things found in 0.7.0.
 
 ### Added
 
+- `--config FILE` reads the configuration from FILE instead of `hxmutate.json`. A missing or unreadable FILE is an error that names it. Each config file keeps its own saved results, so a run with one never continues, or starts over, a stopped run of another.
 - JS in a browser: a Lime project with `lime.target` `html5` is built once with `lime build html5`, and its output folder is served on a free port of `127.0.0.1`. The baseline and each mutant open `index.html?hxmutate=ID` in headless Chrome or Edge, on a profile folder of its own. The mutant's id is read from the address, and utest's adapter sends each test's result, the coverage and the end of the run back to hxmutate. A failed test, an uncaught page error or an unhandled promise rejection fails the run; a run that hasn't ended by its time limit is `Timeout`. Each run's browser is stopped with everything it started, and none is left when hxmutate exits. A browser build needs utest, and says so when it has none.
 - A plain `-js` hxml in a browser: `page` in `hxmutate.json` (in each build with `builds`) names the page to open, relative to `dir`, and the build is served from the page's folder as Lime's `html5` is. Without `page`, `-js` still runs on Node. `page` is an error, exit status 2, with `lime` or `run`, with an hxml that has no `-js` line or has `--cmd` lines, and when the `-js` file is outside the page's folder.
 - `browser` in `hxmutate.json`: the browser program, a name on the `PATH` or a path. Without it hxmutate uses Chrome, else Edge, from their usual folders or the `PATH`.
@@ -50,6 +52,7 @@ hxmutate now tests several test programs in one run, handles projects with their
 
 ### Added
 
+- `--config FILE` reads the configuration from FILE instead of `hxmutate.json`. A missing or unreadable FILE is an error that names it. Each config file keeps its own saved results, so a run with one never continues, or starts over, a stopped run of another.
 - `builds` in `hxmutate.json`: several test builds in one run and one report, each with its own `name`, `dir`, `hxml` or `lime`, and `run`. A mutant runs against the tests of every build that reaches it, and has the first status any build gives it. Test names start with the build's name and a colon (`unit:math.Vector2Test.testAdd`), in the report and in `tests` patterns.
 - `prepare` in `hxmutate.json`: a command that runs once in `dir` before the build. With `builds`, each build can have its own.
 - `env` in `hxmutate.json`: environment variables for the build and for every test run, such as `{"SDL_VIDEODRIVER": "dummy"}` to run a Lime test program with no window.
@@ -73,6 +76,7 @@ hxmutate now tests on hxcpp, on JS with Node, and on Lime's native targets.
 
 ### Added
 
+- `--config FILE` reads the configuration from FILE instead of `hxmutate.json`. A missing or unreadable FILE is an error that names it. Each config file keeps its own saved results, so a run with one never continues, or starts over, a stopped run of another.
 - hxcpp: an hxml with `-cpp DIR` is built once, by Haxe and then the C++ compiler. A test run is the hxml's `--cmd` lines, or the program hxcpp built in `DIR`.
 - C++ that doesn't compile: when the C++ compiler rejects a Haxe file's code, every mutant of that file is `CompileError`, with the compiler's first message as the reason, and the build is tried again without them. C++ that fails with no mutant in it stops the run and shows the compiler's errors.
 - Building again: a second run compiles only the C++ that changed. The objects stay in the `-cpp` folder, or in `.hxmutate/build/<target>/obj` for Lime.
@@ -97,6 +101,7 @@ hxmutate now carries on a stopped run, and checks results that load could have c
 
 ### Added
 
+- `--config FILE` reads the configuration from FILE instead of `hxmutate.json`. A missing or unreadable FILE is an error that names it. Each config file keeps its own saved results, so a run with one never continues, or starts over, a stopped run of another.
 - A stopped run is continued by the next run: results are saved in `.hxmutate/saved.jsonl` as each mutant finishes. It carries on only if the version, `hxmutate.json`, `--mutate`, `--tests`, `--only` and the compiled files are the same. Otherwise it says what changed and starts over.
 - `--fresh`: start over, whatever is saved. A finished run removes the saved results.
 
@@ -124,6 +129,7 @@ hxmutate now tests several mutants at once, builds Lime projects, and has more m
 
 ### Added
 
+- `--config FILE` reads the configuration from FILE instead of `hxmutate.json`. A missing or unreadable FILE is an error that names it. Each config file keeps its own saved results, so a run with one never continues, or starts over, a stopped run of another.
 - Lime projects: `lime` in `hxmutate.json` in place of `hxml`. hxmutate builds once with `lime build`, into `.hxmutate/build/`, so your own build is untouched. Only the `neko` target for now.
 - `concurrency` and `--concurrency N`: how many mutants are tested at once. The default is half your logical processors.
 - `HXMUTATE_WORKER`: the number of the worker a test run is on, from 1 to `concurrency`.
@@ -152,6 +158,7 @@ hxmutate now knows which tests reach each mutant, and runs only those.
 
 ### Added
 
+- `--config FILE` reads the configuration from FILE instead of `hxmutate.json`. A missing or unreadable FILE is an error that names it. Each config file keeps its own saved results, so a run with one never continues, or starts over, a stopped run of another.
 - `coverageAnalysis`: `off`, `all` or `perTest` (the default). utest is found with no setup.
 - `testSelection`: run whole test `class`es (the default) or single `method`s.
 - `tests` and `--tests`: run only tests whose names match.
@@ -180,6 +187,7 @@ Only if you used 0.1.0 from source:
 
 ### Added
 
+- `--config FILE` reads the configuration from FILE instead of `hxmutate.json`. A missing or unreadable FILE is an error that names it. Each config file keeps its own saved results, so a run with one never continues, or starts over, a stopped run of another.
 - `--version`, `--list` and `--mutate`.
 - `dir`, `run` and `dryRunTimeoutMinutes` in `hxmutate.json`.
 - Neko test builds. An hxml with `-neko` is compiled once with every mutant in it, which is much faster than `--interp`.

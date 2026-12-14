@@ -20,6 +20,7 @@ class TestAll {
 			.concat(lime.Cases.all())
 			.concat(workers.Cases.all())
 			.concat(saved.Cases.all())
-			.concat(jsnode.Cases.all()));
+			.concat(jsnode.Cases.all())
+			.concat(configfile.Cases.all()));
 	}
 }

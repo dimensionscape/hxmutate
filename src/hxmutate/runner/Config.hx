@@ -87,7 +87,23 @@ typedef IgnoreEntry = {
 
 /** Reads `hxmutate.json`. Every problem is a Failure naming the file and the field. **/
 class Config {
-	public static inline var FILE = "hxmutate.json";
+	public static inline var DEFAULT = "hxmutate.json";
+
+	/** The configuration file of this run, as named: `hxmutate.json`, or what `--config` says. Messages name it. **/
+	public static var FILE = DEFAULT;
+
+	/** The working folder of the run, in the project folder: `.hxmutate`, or with `--config FILE` one of its own, so each config file keeps its own saved results. **/
+	public static function workFolder(dir:String):String {
+		if (FILE == DEFAULT)
+			return ".hxmutate";
+		var stem = ~/[^A-Za-z0-9_.-]+/g.replace(Path.withoutExtension(Path.withoutDirectory(FILE)), "_");
+		var where = Paths.normalize(Path.isAbsolute(FILE) ? FILE : Path.normalize(dir + "/" + FILE));
+		return ".hxmutate-" + stem + "-" + haxe.crypto.Sha1.encode(where).substr(0, 6);
+	}
+
+	/** The path of the configuration file for the project in `dir`. **/
+	public static function path(dir:String):String
+		return Path.isAbsolute(FILE) ? FILE : dir + "/" + FILE;
 
 	static final known = [
 		// build and run
@@ -121,8 +137,10 @@ class Config {
 		"reportDir"
 	];
 
-	public static function load(dir:String):Settings {
-		var path = dir + "/" + FILE;
+	/** Reads `file` (null: `hxmutate.json`) of the project in `dir`; it is also the file the messages name until the run ends. **/
+	public static function load(dir:String, ?file:String):Settings {
+		FILE = file == null ? DEFAULT : file;
+		var path = path(dir);
 		if (!FileSystem.exists(path))
 			throw new Failure('$FILE: not found in ${Paths.normalize(dir)}');
 		var text = try File.getContent(path) catch (e:Dynamic) throw new Failure('$FILE: can\'t be read: $e');

@@ -28,6 +28,18 @@ class Runner {
 		`--list` prints the mutants and returns 0 without a test run, and an error in them is exit 2.
 	**/
 	public static function run(projectDir:String, libDir:String, ?print:String->Void, ?printError:String->Void, ?options:Options):Int {
+		// The configuration file named by `--config` is the one messages name until the run ends.
+		try {
+			var status = runOne(projectDir, libDir, print, printError, options);
+			Config.FILE = Config.DEFAULT;
+			return status;
+		} catch (e:Dynamic) {
+			Config.FILE = Config.DEFAULT;
+			throw e;
+		}
+	}
+
+	static function runOne(projectDir:String, libDir:String, ?print:String->Void, ?printError:String->Void, ?options:Options):Int {
 		if (print == null)
 			print = s -> {
 				Sys.println(s);
@@ -73,7 +85,7 @@ class Runner {
 		if (!FileSystem.exists(projectDir) || !FileSystem.isDirectory(projectDir))
 			throw new Failure('no folder at $projectDir');
 		var dir = Paths.normalize(FileSystem.fullPath(projectDir));
-		var cfg = Config.load(dir);
+		var cfg = Config.load(dir, options == null ? null : options.config);
 		if (options != null && options.mutate != null)
 			cfg.mutate = options.mutate;
 		for (p in Manifest.unmatched(dir, cfg.mutate))
@@ -383,7 +395,7 @@ class Runner {
 
 	/** Takes the working folder away when a run stops before the end, but not the saved results (see `Saved`); the report folder is only made once there is a report. **/
 	static function leaveNothing(projectDir:String):Void {
-		try Saved.clean(Paths.normalize(FileSystem.fullPath(projectDir)) + "/.hxmutate") catch (_:Dynamic) {}
+		try Saved.clean(Paths.normalize(FileSystem.fullPath(projectDir)) + "/" + Config.workFolder(Paths.normalize(FileSystem.fullPath(projectDir)))) catch (_:Dynamic) {}
 	}
 
 	/** The message of a run with no mutants: how many files `mutate` matches in the project folder. **/

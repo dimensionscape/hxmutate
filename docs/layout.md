@@ -92,6 +92,7 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `exec` | `haxe tests/exec.hxml` | `runner/Exec.hx`, `Tree.hx`, `Watchdog.hx`, `Run.hx`, `fixtures/exec/`: also stopping whole process trees, and Ctrl-C (`TestStop`) | 15 s |
 | `workers` | `haxe tests/workers.hxml` | `runner/Pool.hx`, `Load.hx`, `Cpu.hx`, `Mutants.hx`, `Exec.hx`, `Selection.hx`, `fixtures/workers/`: the same run on 1 and 4 workers, `HXMUTATE_WORKER`, tests under load, verdicts checked alone | 75 s |
 | `saved` | `haxe tests/saved.hxml` | `runner/Saved.hx`, `Mutants.hx`, `Runner.hx`, `Cli.hx`, `fixtures/saved/`: a run stopped part-way and run again, a changed source, `--fresh` | 2 min |
+| `configfile` | `haxe tests/configfile.hxml` | `runner/Config.hx`, `Saved.hx`, `Cli.hx`, `Runner.hx`, `Plan.hx`, `fixtures/configfile/`: `--config FILE`, a missing file, saved results kept apart per config file | 1 min |
 | `rt` | `haxe tests/rt.hxml` | `rt/` | 1 s |
 | `build` | `haxe tests/build.hxml` | `Build.hx`, `CompilerErrors.hx`, `fixtures/build/` | 4 s |
 | `baseline` | `haxe tests/baseline.hxml` | `Baseline.hx`, `fixtures/baseline/` | 3 s |

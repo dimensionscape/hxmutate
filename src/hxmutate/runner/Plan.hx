@@ -63,7 +63,7 @@ class Plan {
 	public static function make(dir:String, cfg:Settings, libDir:String, ?name:String):PlanData {
 		var reportDir = Path.isAbsolute(cfg.reportDir) ? cfg.reportDir : dir + "/" + cfg.reportDir;
 		var runDir = Path.isAbsolute(cfg.dir) ? Paths.normalize(cfg.dir) : Paths.normalize(Path.normalize(dir + "/" + cfg.dir));
-		var workRoot = dir + "/.hxmutate";
+		var workRoot = dir + "/" + Config.workFolder(dir);
 		var workDir = name == null ? workRoot : workRoot + "/" + name;
 		var settingsPath = workDir + "/settings.json";
 		var manifestPath = workDir + "/mutants.json";
