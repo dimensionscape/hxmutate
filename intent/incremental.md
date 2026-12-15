@@ -21,7 +21,7 @@ A mutant's earlier result is reused when all of these are as they were:
 - the mutant: same id (see Ids in `hxmutate.md`);
 - the source text of the function it is in;
 - the set of tests that reach it, and the source file of each of those test classes;
-- `hxmutate.json`, apart from `concurrency` and `reportDir`, and hxmutate's version.
+- `hxmutate.json`, apart from `concurrency`, `reportDir` and `incremental`, and hxmutate's version.
 
 A `NoCoverage` result rests on the first two and on no test reaching the mutant now.
 
@@ -39,17 +39,17 @@ Example: `Vector2.add` calls `MathUtil.round`, and `MathUtil.round` is edited. T
 
 ## Runs in parts
 
-`--shard K/N` runs the Kth of N parts of the mutants: the mutants whose id, read as a number, leaves the remainder K − 1 when divided by N. Each part builds, runs the baseline, and writes `mutation-KofN.json` and no `mutation.html`. The parts of one source don't overlap and together are every mutant, on any machines.
+`--shard K/N` runs the Kth of N parts of the mutants: the mutants whose id, read as a number, leaves the remainder K − 1 when divided by N. Each part builds, runs the baseline, and writes `mutation-KofN.json` and `survivors-KofN.txt`, the survivors list of its own mutants (see The survivors list in `reading.md`), and no `mutation.html`. The parts of one source don't overlap and together are every mutant, on any machines.
 
 `thresholds.break` isn't checked for a part.
 
-Example: `--shard 2/8` on each of eight machines, with K from 1 to 8, tests every mutant exactly once, and the second machine writes `reports/mutation-2of8.json`.
+Example: `--shard 2/8` on each of eight machines, with K from 1 to 8, tests every mutant exactly once, and the second machine writes `reports/mutation-2of8.json` and `reports/survivors-2of8.txt`.
 
 ## Merging reports
 
-`haxelib run hxmutate merge FILE… --out DIR` reads report files written by hxmutate and writes `mutation.json` and `mutation.html` in `DIR`, and prints the summary of the merged report. `thresholds.break` from `hxmutate.json` in the current folder, if there is one, is checked against it.
+`haxelib run hxmutate merge FILE… --out DIR` reads report files written by hxmutate and writes `mutation.json`, `mutation.html` and `survivors.txt` in `DIR`, and prints the summary of the merged report. `thresholds.break` from `hxmutate.json` in the current folder, if there is one, is checked against it.
 
-A mutant that is in several files has the first status of these that any of them gives it: `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError`. Its `coveredBy` and `killedBy` are the tests of all of them.
+A mutant that is in several files has the first status of these that any of them gives it: `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError`. Its `coveredBy` and `killedBy` are the tests of all of them. `survivors.txt` is the survivors list of the merged report, with the same lines as a whole run's.
 
 Files whose sources differ for the same file name are an error that names the file.
 
