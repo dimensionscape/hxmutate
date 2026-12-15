@@ -1,0 +1,6 @@
+-cp src
+-cp tests
+-lib utest
+-main incremental.Main
+-neko bin/incremental.n
+--cmd neko bin/incremental.n

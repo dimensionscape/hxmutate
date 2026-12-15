@@ -44,6 +44,7 @@ src/hxmutate/
     Pool.hx               runs jobs on several workers at once (concurrency)
     Load.hx               tests under load (the unmutated tests on every worker at once, before any mutant) and the runs of verdicts that load could have caused, again, a quarter of the workers at a time, at the end
     Saved.hx              saves each result as it finishes, and decides whether a stopped run can be continued
+    Incremental.hx        keeps every result for the next run, and the key a result rests on (`incremental.md`)
     Cpu.hx                the logical processors, for concurrency's default
     Exec.hx               starts a process, with a timeout and its own environment; a stopped run takes its whole process tree
     Tree.hx               stops a process and everything it started (taskkill /T, setsid, ps), and the sweep by path
@@ -106,6 +107,7 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `browser` | `haxe tests/browser.hxml` | `runner/Browser.hx`, `BrowserRun.hx`, `rt/`, `fixtures/browser/`: `BrowserRun` on small pages (how a run ends, what the server answers, what is left behind), and `-js` builds with utest, an uncaught page error, a failing baseline and no framework, run in headless Chrome or Edge. Skips loudly where none is installed; `HXMUTATE_REQUIRE_BROWSER=1` makes that a failure | 75 s |
 | `setup` | `haxe tests/setup.hxml` | `runner/Setup.hx`, `Baseline.hx`, `Cli.hx`, `Run.hx`, `Runner.hx`, `fixtures/setup/`: `prepare`, `env`, the no-test warning, `--help` | 25 s |
 | `builds` | `haxe tests/builds.hxml` | `runner/Builds.hx`, `Config.hx`, `Plan.hx`, `Runner.hx`, `Saved.hx`, `Survivors.hx`, `TestFiles.hx`, `fixtures/builds/`: `builds` in `hxmutate.json`: two hxml builds over one source tree (a `#if` and a file only one build compiles), the report, `--list`, `--only`, `--tests` with a build's name, a stopped run continued, 4 workers | 2 min |
+| `incremental` | `haxe tests/incremental.hxml` | `runner/Incremental.hx`, `Mutants.hx`, `Runner.hx`, `Cli.hx`, `Config.hx`, `Saved.hx`, `fixtures/incremental/`: a second run reuses what an edit left alone (a function, a test class, a callee), `--force`, the setting, a changed `hxmutate.json` | 2 min |
 | `shard` | `haxe tests/shard.hxml` | `runner/Shard.hx`, `Cli.hx`, `Runner.hx`, `Saved.hx`, `fixtures/shard/`: `--shard K/N`, the parts together are every mutant once, a part's report | 15 s |
 | `merge` | `haxe tests/merge.hxml` | `runner/Merge.hx`, `Report.hx`, `Builds.hx`, `Run.hx`, `fixtures/merge/`: `merge`, the first status that any file gives, the tests of all, sources that differ, `thresholds.break`, the parts of a real run merged to the whole run | 15 s |
 | `pack` | `haxe tools/pack.hxml dist/check.zip` | `tools/`, `src/`, `run.hxml`, the package files | 1 s |

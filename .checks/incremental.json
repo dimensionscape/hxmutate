@@ -1,0 +1,1 @@
+{"run": ["haxe", "tests/incremental.hxml"], "inputs": ["src/hxmutate/runner/Incremental.hx", "src/hxmutate/runner/Mutants.hx", "src/hxmutate/runner/Runner.hx", "src/hxmutate/runner/Cli.hx", "src/hxmutate/runner/Config.hx", "src/hxmutate/runner/Saved.hx", "tests/incremental/**", "tests/incremental.hxml", "tests/FixtureTest.hx", "fixtures/incremental/**"]}

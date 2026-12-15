@@ -4,6 +4,7 @@
 
 ### Added
 
+- `--incremental`, or `"incremental": true` in `hxmutate.json`: a finished run keeps every result in `.hxmutate/incremental.json`, and the next run reuses a result when the mutant, the text of its function, the tests that reach it with the file of each test class, `hxmutate.json` and hxmutate's version are as they were. The summary says `hxmutate: 3219 mutants: 3190 results reused, 29 to run`. `--force` with it runs every mutant again. A function that a test only calls can change with the mutants of its caller keeping their results, so take a release score from a run without `--incremental`.
 - A baseline that runs past `dryRunTimeoutMinutes` with utest now names the last test that started: `...(dryRunTimeoutMinutes); the last test to start was app.FutureTest.testWaitForAll`.
 - `--config FILE` reads the configuration from FILE instead of `hxmutate.json`. A missing or unreadable FILE is an error that names it. Each config file keeps its own saved results, so a run with one never continues, or starts over, a stopped run of another.
 - A `mutate` pattern that starts with `!` leaves out the files it matches, in `hxmutate.json` and with `--mutate`. A pattern that matches no file is named in a warning: `hxmutate: warning: "!src/Macro.hx" in mutate matches no file`.

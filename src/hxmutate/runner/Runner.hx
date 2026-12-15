@@ -224,6 +224,38 @@ class Runner {
 			Saved.clean(root);
 			return Only.status(named);
 		}
+		// Incremental: the results of an earlier run whose key still holds are taken, not run (`incremental.md`; `Incremental`).
+		var incremental = (options != null && options.incremental == true) || cfg.incremental;
+		var stored = new Map<String, Dynamic>();
+		var keys:Array<Map<String, String>> = [];
+		var reuse:Array<Map<String, Dynamic>> = [];
+		var reusedLine:Null<String> = null;
+		if (incremental) {
+			stored = Incremental.read(root);
+			var context = Incremental.context(dir);
+			var force = options != null && options.force == true;
+			for (s in sessions) {
+				var k = Incremental.keys(dir, context, s, ignores);
+				keys.push(k);
+				reuse.push(force ? new Map() : Incremental.reusable(stored, s, k));
+			}
+			// A mutant is reused when every build that has it has its result.
+			var present = [for (s in sessions) [for (m in s.built.mutants) m.id => true]];
+			var reused = 0;
+			for (m in built.mutants) {
+				var all = true;
+				for (i in 0...sessions.length)
+					if (present[i].exists(m.id) && !reuse[i].exists(m.id))
+						all = false;
+				if (all)
+					reused++;
+			}
+			reusedLine = 'hxmutate: ${built.mutants.length} mutants: $reused results reused, ${built.mutants.length - reused} to run';
+		}
+		function reusedIn(s:Session, id:String):Bool {
+			var i = sessions.indexOf(s);
+			return incremental && i >= 0 && reuse[i].exists(id);
+		}
 		var saved:Saved;
 		var left = 0;
 		var leftMutants = -1;
@@ -233,7 +265,7 @@ class Runner {
 			var s = sessions[0];
 			var runs = Mutants.runs(built, s.reached, s.selected, ignores);
 			saved = Saved.open(root, dir, options, compiledFiles, built.mutants.length - runs, built.mutants.length, print);
-			left = runs - Std.int(Math.min(saved.count, runs));
+			left = incremental ? Lambda.count(built.mutants, m -> Mutants.runnable(m, s.reached, s.selected, ignores) && !reusedIn(s, m.id) && !saved.has(m.id)) : runs - Std.int(Math.min(saved.count, runs));
 			averageSeconds = s.baselineSeconds;
 			announceWorkers = s.load.workers;
 		} else {
@@ -263,7 +295,7 @@ class Runner {
 			var seconds = 0.0;
 			var distinct = new Map<String, Bool>();
 			for (s in sessions) {
-				var mine = [for (m in jobs(s)) if (!saved.scope(s.name).has(m.id)) m];
+				var mine = [for (m in jobs(s)) if (!saved.scope(s.name).has(m.id) && !reusedIn(s, m.id)) m];
 				for (m in mine)
 					distinct.set(m.id, true);
 				left += mine.length;
@@ -273,12 +305,14 @@ class Runner {
 			averageSeconds = left == 0 ? 0 : seconds / left;
 			leftMutants = Lambda.count(distinct);
 		}
+		if (reusedLine != null)
+			print(reusedLine);
 		print(Mutants.announce(left, averageSeconds, announceWorkers, Lambda.exists(sessions, s -> s.plan.cppDir != null), leftMutants));
 		for (s in sessions) {
 			Sys.setCwd(s.plan.runDir);
 			Selection.useTests(s.cfg.tests);
 			var mine = Builds.notKilled(s.built, killed);
-			s.results = Mutants.run(s.plan, mine, Mutants.timeout(s.load.seconds, s.cfg), said(s), s.reached, s.selected, ignores, s.load.workers, saved.scope(s.name), s.load);
+			s.results = Mutants.run(s.plan, mine, Mutants.timeout(s.load.seconds, s.cfg), said(s), s.reached, s.selected, ignores, s.load.workers, saved.scope(s.name), s.load, incremental ? reuse[sessions.indexOf(s)] : null);
 			Builds.addKilled(s, killed);
 		}
 		var results = Builds.merge(built, sessions);
@@ -302,7 +336,23 @@ class Runner {
 			var survivorBuilds = [for (s in sessions) {name: s.name, mutants: s.built.mutants, coverage: s.coverage == null ? null : CoverageFile.read(s.coverage)}];
 			Survivors.write(reportDir + "/survivors.txt", results, built.mutants, sources, null, survivorBuilds);
 		}
-		removeDir(root);
+		// With `incremental` the results stay in the working folder for the next run; without it a results file that is there is left alone.
+		var entries:Null<Map<String, Dynamic>> = null;
+		if (incremental) {
+			entries = new Map();
+			// A run of some files only (`--mutate`) or of one part (`--shard`) leaves the results of the others as they were.
+			if (part != null || (options != null && options.mutate != null))
+				for (k in stored.keys())
+					entries.set(k, stored.get(k));
+			for (i in 0...sessions.length)
+				if (sessions[i].results != null)
+					for (r in sessions[i].results) {
+						var key = keys[i].get(r.id);
+						if (key != null)
+							entries.set(Incremental.scope(sessions[i].name, r.id), Incremental.entry(r, key));
+					}
+		}
+		Incremental.finish(root, entries, () -> removeDir(root));
 
 		var counts = Report.counts(results);
 		for (line in Report.summary(counts, sessions[0].plan.reportDirName + "/" + shown, Lambda.exists(sessions, s -> s.coverage != null), Report.timeoutSeconds(results)))
@@ -413,4 +463,4 @@ class Runner {
 	static function removeDir(path:String):Void {
 		hxmutate.Files.deleteExcept(path, Lime.cppFolders(path));
 	}
-}
+}

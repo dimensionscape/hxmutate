@@ -53,6 +53,9 @@ typedef Settings = {
 	testSelection:String,
 	ignoreStatic:Bool,
 
+	// Keep every result and reuse those of an earlier run that still hold (`incremental.md`)
+	incremental:Bool,
+
 	// What to do with the result
 	breakAt:Null<Float>,
 	reportDir:String
@@ -132,6 +135,8 @@ class Config {
 		"tests",
 		"testSelection",
 		"ignoreStatic",
+		// incremental
+		"incremental",
 		// result
 		"thresholds",
 		"reportDir"
@@ -342,6 +347,15 @@ class Config {
 					throw new Failure('$FILE: "$n" is in both mutator.includedMutations and mutator.excludedMutations');
 		}
 
+		// --- incremental
+		var incremental = false;
+		if (Reflect.hasField(data, "incremental")) {
+			var i:Dynamic = Reflect.field(data, "incremental");
+			if (!(i is Bool))
+				throw new Failure('$FILE: field "incremental" must be true or false');
+			incremental = i;
+		}
+
 		// --- result
 		var breakAt:Null<Float> = null;
 		if (Reflect.hasField(data, "thresholds")) {
@@ -391,6 +405,8 @@ class Config {
 			tests: tests,
 			testSelection: testSelection,
 			ignoreStatic: ignoreStatic,
+			// incremental
+			incremental: incremental,
 			// result
 			breakAt: breakAt,
 			reportDir: reportDir

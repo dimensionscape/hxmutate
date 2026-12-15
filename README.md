@@ -350,6 +350,7 @@ Only `hxml`, `lime` or `builds` is required.
 | `tests` | all | Test name patterns, `*` for anything and `!` to leave out: `["math.*", "!math.Matrix4Test.*"]` |
 | `ignoreStatic` | `false` | Skip mutants reached only outside tests, like static initialisers |
 | `ignore` | none | Mutants to skip, each with an `id` and a `reason` |
+| `incremental` | `false` | The same as `--incremental`, on every run |
 
 With utest, hxmutate finds which tests reach each mutant with no setup, and runs a mutant against only those, stopping at the first failure. A mutant no test reaches isn't run.
 
@@ -368,6 +369,8 @@ hxmutate reads the hxml you point it at, as it is. You don't need a second copy 
 | `--concurrency N` | Test N mutants at once, instead of `concurrency` |
 | `--config FILE` | Read the configuration from FILE instead of `hxmutate.json`. FILE and the paths in it are relative to the folder you run in. Each config file keeps its own saved results, in `.hxmutate-NAME/` |
 | `--fresh` | Ignore the results a stopped run saved, and start over |
+| `--incremental` | Keep every result, and reuse those of the last run that still hold |
+| `--force` | With `--incremental`, run every mutant again and save fresh results |
 | `--shard K/N` | Run the Kth of N parts of the mutants, and write `reports/mutation-KofN.json` |
 | `--version` | Print the version |
 | `--help`, `-h` | Print each option with a line about it |
@@ -433,6 +436,18 @@ haxelib run hxmutate merge reports/mutation-1of8.json reports/mutation-2of8.json
 ```
 
 That writes `mutation.json` and `mutation.html` in `--out`, prints the summary, and checks `thresholds.break` from `hxmutate.json` in the current folder, if there is one. A mutant in several files takes the first of `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError` that any of them gives it, so a `Survived` from a Neko report and a `Killed` from an hxcpp report is `Killed`. Reports whose source differs for the same file name are an error that names the file.
+
+## Incremental runs
+
+With `--incremental` (or `"incremental": true`), a finished run keeps every mutant's result in `.hxmutate/incremental.json`, and the next run takes a result from there when nothing it rests on has changed:
+
+```
+hxmutate: 3219 mutants: 3190 results reused, 29 to run
+```
+
+A result rests on the mutant, the text of the function it is in, the tests that reach it and the file of each of those test classes, `hxmutate.json` (but not `concurrency` or `reportDir`) and hxmutate's version. Without per-test coverage, a change to any test file runs every mutant again.
+
+It doesn't rest on other code the tests go through. If a function that a test calls changes, and neither the mutant's function nor the test's file does, the earlier result is kept. So take the score for a release from a run without `--incremental`. `--incremental --force` runs every mutant and saves fresh results. A run without `--incremental` leaves the saved results alone.
 
 ## Mutators
 

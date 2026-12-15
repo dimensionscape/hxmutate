@@ -15,6 +15,8 @@ using StringTools;
 	- `--only ID`, any number of times: test only these mutants and print their statuses (see `Only`);
 	- `--concurrency N`: for this run, test N mutants at once in place of `concurrency` of the configuration;
 	- `--fresh`: start over, whatever a stopped run saved (see `Saved`);
+	- `--incremental`: keep every result when the run finishes, and reuse those of an earlier run that still hold (see `Incremental`);
+	- `--force`: with `--incremental`, run every mutant again and save fresh results;
 	- `--config FILE`: read the configuration from FILE in place of `hxmutate.json`; it keeps its own saved results;
 	- `--shard K/N`: run the Kth of N parts of the mutants and write `mutation-KofN.json` (see `Shard`).
 
@@ -28,6 +30,8 @@ typedef Options = {
 	?tests:Array<String>,
 	?concurrency:Int,
 	?fresh:Bool,
+	?incremental:Bool,
+	?force:Bool,
 	?shard:Part,
 	?config:String,
 	?error:String
@@ -49,6 +53,8 @@ class Cli {
 			"  --concurrency N       test N mutants at once, in place of `concurrency`",
 			"  --config FILE         read the configuration from FILE, in place of hxmutate.json",
 			"  --fresh               start over, whatever a stopped run saved",
+			"  --incremental         keep every result, and reuse those of the last run that still hold",
+			"  --force               with --incremental, run every mutant again and save fresh results",
 			"  --shard K/N           run the Kth of N parts of the mutants, and write mutation-KofN.json",
 			"  --version             print the version",
 			"  --help, -h            print this help",
@@ -107,6 +113,10 @@ class Cli {
 				i++;
 			} else if (a == "--fresh") {
 				o.fresh = true;
+			} else if (a == "--incremental") {
+				o.incremental = true;
+			} else if (a == "--force") {
+				o.force = true;
 			} else if (a == "--shard") {
 				var part = i + 1 < args.length ? Shard.parse(args[i + 1]) : null;
 				if (part == null) {

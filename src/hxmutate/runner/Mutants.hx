@@ -38,6 +38,12 @@ class Mutants {
 		return n;
 	}
 
+	/** Whether the run of mutant `m` is to be made: it wasn't left out, and the baseline reached it (when it says). **/
+	public static function runnable(m:hxmutate.Manifest.ManifestEntry, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>):Bool {
+		return !m.excluded && isReached(m.id, reached) && !(ignores != null && ignores.exists(m.id))
+			&& !(selected != null && selected.choices.exists(m.id) && selected.choices.get(m.id).ignored);
+	}
+
 	/** No coverage analysis (`reached` is null): every mutant counts as reached. **/
 	static function isReached(id:String, reached:Null<Map<String, Bool>>):Bool {
 		return reached == null || reached.exists(id);
@@ -61,8 +67,10 @@ class Mutants {
 		are in the manifest's order whatever the number of workers: a line is printed once every
 		mutant before it has its result.
 	**/
-	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>, workers = 1, ?saved:Saved, ?load:Loaded):Array<MutantResult> {
+	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>, workers = 1, ?saved:Saved, ?load:Loaded, ?reuse:Map<String, Dynamic>):Array<MutantResult> {
 		var n = runs(built, reached, selected, ignores);
+		// The runs `reuse` makes unnecessary: their lines are printed with no count (`Incremental`).
+		var reused = [for (_ in built.mutants) false];
 		var total = built.mutants.length;
 		var results:Array<MutantResult> = [];
 		var jobs:Array<Int> = [];
@@ -91,6 +99,10 @@ class Mutants {
 				r.statusReason = "reached only outside tests (ignoreStatic)";
 			} else if (saved != null && saved.has(m.id)) {
 				saved.apply(r);
+			} else if (reuse != null && reuse.exists(m.id)) {
+				Incremental.apply(r, reuse.get(m.id));
+				reused[i] = true;
+				n--;
 			} else {
 				jobs.push(i);
 			}
@@ -104,7 +116,7 @@ class Mutants {
 		function flush() {
 			while (printed < total && finished[printed]) {
 				var m = built.mutants[printed], r = results[printed];
-				var ran = !(m.excluded || r.status == "NoCoverage" || r.status == "Ignored");
+				var ran = !(m.excluded || r.status == "NoCoverage" || r.status == "Ignored" || reused[printed]);
 				if (ran)
 					done++;
 				print((ran ? '[$done/$n] ' : "") + '${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');

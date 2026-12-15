@@ -120,7 +120,7 @@ class Saved {
 		var cpp = Lime.cppFolders(workDir);
 		for (f in FileSystem.readDirectory(workDir)) {
 			var p = workDir + "/" + f;
-			if (f == FILE)
+			if (f == FILE || f == Incremental.FILE)
 				kept = true;
 			else
 				hxmutate.Files.deleteExcept(p, cpp);
