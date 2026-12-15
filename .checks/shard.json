@@ -1,1 +1,1 @@
-{"run": ["haxe", "tests/shard.hxml"], "inputs": ["src/hxmutate/runner/Shard.hx", "src/hxmutate/runner/Cli.hx", "src/hxmutate/runner/Runner.hx", "src/hxmutate/runner/Saved.hx", "tests/shard/**", "tests/shard.hxml", "tests/FixtureTest.hx", "fixtures/shard/**"]}
+{"run": ["haxe", "tests/shard.hxml"], "inputs": ["src/hxmutate/runner/Shard.hx", "src/hxmutate/runner/Survivors.hx", "src/hxmutate/runner/Cli.hx", "src/hxmutate/runner/Runner.hx", "src/hxmutate/runner/Saved.hx", "tests/shard/**", "tests/shard.hxml", "tests/FixtureTest.hx", "fixtures/shard/**"]}

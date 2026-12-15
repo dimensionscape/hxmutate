@@ -26,7 +26,7 @@ class TestShard extends FixtureTest {
 	}
 
 	function clean():Void {
-		for (f in ["mutation.json", "mutation.html", "mutation-1of2.json", "mutation-2of2.json", "mutation-3of3.json", "survivors.txt"])
+		for (f in ["mutation.json", "mutation.html", "mutation-1of2.json", "mutation-2of2.json", "mutation-3of3.json", "survivors.txt", "survivors-1of2.txt", "survivors-2of2.txt"])
 			if (FileSystem.exists("fixtures/" + FIXTURE + "/reports/" + f))
 				FileSystem.deleteFile("fixtures/" + FIXTURE + "/reports/" + f);
 	}
@@ -118,6 +118,11 @@ class TestShard extends FixtureTest {
 			Assert.isFalse(FileSystem.exists(dir + "mutation.html"));
 			Assert.isFalse(FileSystem.exists(dir + "mutation.json"));
 			Assert.isFalse(FileSystem.exists(dir + "survivors.txt"));
+			// The survivors list of this part's mutants only.
+			var list = sys.io.File.getContent(dir + 'survivors-${k}of2.txt');
+			for (id in wanted.get((3 - k) + "/2"))
+				Assert.equals(-1, list.indexOf(" " + id + " "), 'part $k lists $id of the other part');
+			Assert.isTrue(list.indexOf("to look at") > 0);
 			Assert.equals("report: reports/mutation-" + k + "of2.json", out[out.length - 1]);
 			Assert.equals("hxmutate: part " + k + " of 2: " + wanted.get(k + "/2").length + " of 8 mutants", out.filter(l -> l.startsWith("hxmutate: part "))[0]);
 			var r = haxe.Json.parse(sys.io.File.getContent(dir + "mutation-" + k + "of2.json"));

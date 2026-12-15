@@ -19,7 +19,9 @@ typedef MutantResult = {
 	/** With `perTest`: the tests that reach the mutant, by name. **/
 	?coveredBy:Array<String>,
 	/** With `perTest`, a Killed mutant: the test that failed. **/
-	?killedBy:Array<String>
+	?killedBy:Array<String>,
+	/** The function the mutant is in, when it is in one: kept in the report so `merge` can write `survivors.txt` from report files alone. **/
+	?functionName:String
 }
 
 typedef Counts = {
@@ -141,6 +143,8 @@ class Report {
 				m.coveredBy = r.coveredBy;
 			if (r.killedBy != null)
 				m.killedBy = r.killedBy;
+			if (r.functionName != null)
+				m.functionName = r.functionName;
 			byFile.get(r.file).push(m);
 		}
 		for (f in order)

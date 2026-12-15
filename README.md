@@ -423,7 +423,7 @@ hxmutate: starting over: src/Calc.hx changed since the stopped run
 
 ## In parts
 
-`--shard K/N` runs one part of the mutants, so a big run can go over several machines: each takes the mutants whose id, read as a number, leaves the remainder K - 1 when divided by N. Every machine builds and runs the baseline, then writes `reports/mutation-KofN.json` and no `mutation.html`, and `thresholds.break` isn't checked. The N parts together are every mutant, once.
+`--shard K/N` runs one part of the mutants, so a big run can go over several machines: each takes the mutants whose id, read as a number, leaves the remainder K - 1 when divided by N. Every machine builds and runs the baseline, then writes `reports/mutation-KofN.json` and `reports/survivors-KofN.txt` (the survivors list of its own mutants) and no `mutation.html`, and `thresholds.break` isn't checked. The N parts together are every mutant, once.
 
 ```
 haxelib run hxmutate --shard 2/8
@@ -435,7 +435,7 @@ Put the parts' reports in one folder and merge them:
 haxelib run hxmutate merge reports/mutation-1of8.json reports/mutation-2of8.json ... --out reports
 ```
 
-That writes `mutation.json` and `mutation.html` in `--out`, prints the summary, and checks `thresholds.break` from `hxmutate.json` in the current folder, if there is one. A mutant in several files takes the first of `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError` that any of them gives it, so a `Survived` from a Neko report and a `Killed` from an hxcpp report is `Killed`. Reports whose source differs for the same file name are an error that names the file.
+That writes `mutation.json`, `mutation.html` and `survivors.txt` in `--out` (the survivors list of the merged report, with the lines of a whole run's), prints the summary, and checks `thresholds.break` from `hxmutate.json` in the current folder, if there is one. A mutant in several files takes the first of `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError` that any of them gives it, so a `Survived` from a Neko report and a `Killed` from an hxcpp report is `Killed`. Reports whose source differs for the same file name are an error that names the file.
 
 ## Incremental runs
 

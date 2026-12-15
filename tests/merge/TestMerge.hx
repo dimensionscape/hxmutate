@@ -173,6 +173,36 @@ class TestMerge extends FixtureTest {
 		Assert.equals("report: merged/mutation.html", out[2]);
 	}
 
+	/** `survivors.txt` of the merged report: a line for each file and function, `Survived` with its test classes, `NoCoverage` without. **/
+	function testSurvivorsOfTheMergedReport() {
+		var src = "line1\n  return a == b;\n  return c != d;\nline4\n";
+		var f1:Dynamic = {};
+		Reflect.setField(f1, "src/A.hx", {language: "haxe", source: src, mutants: [
+			mutant("aaaaaaaaaaa2", 3, "Survived", {functionName: "second", coveredBy: ["t.CTest.testA", "t.BTest.testB"]}),
+			mutant("aaaaaaaaaaa1", 2, "Killed", {functionName: "first", coveredBy: ["t.ATest.testA"]})]});
+		var f2:Dynamic = {};
+		Reflect.setField(f2, "src/A.hx", {language: "haxe", source: src, mutants: [
+			mutant("aaaaaaaaaaa2", 3, "Survived", {functionName: "second", coveredBy: ["t.BTest.testB2"]}),
+			mutant("aaaaaaaaaaa3", 4, "NoCoverage", {functionName: "third", coveredBy: []}),
+			mutant("aaaaaaaaaaa1", 2, "Survived", {functionName: "first", coveredBy: ["t.ATest.testA"]})]});
+		write("1of2.json", rep(f1));
+		write("2of2.json", rep(f2));
+		merge(WORK, ["1of2.json", "2of2.json"]);
+		var lines = File.getContent(WORK + "/merged/survivors.txt").split("\n");
+		Assert.equals("src/A.hx", lines[0]);
+		Assert.equals("  second", lines[1]);
+		Assert.isTrue(lines[2].startsWith("    Survived   aaaaaaaaaaa2 3:3 EqualityOperator "), lines[2]);
+		Assert.isTrue(lines[2].endsWith("   tests: t.BTest, t.CTest"), lines[2]);
+		Assert.equals("  third", lines[3]);
+		Assert.isTrue(lines[4].startsWith("    NoCoverage aaaaaaaaaaa3 4:3 "), lines[4]);
+		Assert.isFalse(lines[4].indexOf("tests:") >= 0);
+		Assert.equals("2 mutants to look at in 1 file", lines[5]);
+		// A report with nothing to look at.
+		write("ok.json", one("src/A.hx", src, [mutant("aaaaaaaaaaa1", 2, "Killed")]));
+		merge(WORK, ["ok.json"], "ok");
+		Assert.equals("0 mutants to look at\n", File.getContent(WORK + "/ok/survivors.txt"));
+	}
+
 	function testTheOrderOfTheFilesDoesNotMatter() {
 		twoParts();
 		Assert.equals(0, merge(WORK, ["1of2.json", "2of2.json"], "x"));
@@ -284,6 +314,7 @@ class TestMerge extends FixtureTest {
 		Assert.equals(1, runner([]));
 		var whole = Json.parse(File.getContent(PROJECT + "/reports/mutation.json"));
 		var wholeSummary = out.filter(l -> l.startsWith("hxmutate: 8 mutants") || l.startsWith("mutation score"));
+		var wholeSurvivors = File.getContent(PROJECT + "/reports/survivors.txt");
 		FileSystem.deleteFile(PROJECT + "/reports/mutation.json");
 		for (k in 1...4) {
 			Assert.equals(0, runner(["--shard", '$k/3']));
@@ -302,5 +333,12 @@ class TestMerge extends FixtureTest {
 		Assert.same(x, y);
 		Assert.same([for (m in b) m.location.start.line], [for (m in a) m.location.start.line]);
 		Assert.same(wholeSummary, out.filter(l -> l.startsWith("hxmutate: 8 mutants") || l.startsWith("mutation score")));
+		// The survivors list of the merged report has the lines of the whole run's (mutants at one place may be in another order).
+		Assert.isTrue(wholeSurvivors.indexOf("to look at in") > 0, wholeSurvivors);
+		var l = File.getContent(WORK + "/merged/survivors.txt").split("\n");
+		l.sort((p, q) -> p < q ? -1 : p > q ? 1 : 0);
+		var w = wholeSurvivors.split("\n");
+		w.sort((p, q) -> p < q ? -1 : p > q ? 1 : 0);
+		Assert.same(w, l);
 	}
 }

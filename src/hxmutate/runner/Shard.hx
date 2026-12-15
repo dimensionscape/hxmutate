@@ -45,6 +45,10 @@ class Shard {
 	}
 
 	/** The name of a part's report: `mutation-2of8.json`. **/
+	public static function survivorsName(part:Part):String {
+		return 'survivors-${part.k}of${part.n}.txt';
+	}
+
 	public static function fileName(part:Part):String {
 		return 'mutation-${part.k}of${part.n}.json';
 	}

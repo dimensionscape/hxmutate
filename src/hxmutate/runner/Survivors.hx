@@ -44,7 +44,7 @@ class Survivors {
 			if (r.status != "Survived" && r.status != "NoCoverage")
 				continue;
 			var m = entries.get(r.id);
-			var name = m == null || m.fn == null ? "(function not named)" : m.fn.name;
+			var name = r.functionName != null ? r.functionName : m == null || m.fn == null ? "(function not named)" : m.fn.name;
 			if (r.file != file) {
 				file = r.file;
 				fn = null;
@@ -83,6 +83,16 @@ class Survivors {
 			}
 		} else if (r.status == "Survived" && m != null)
 			tests = testClasses(coverage, m.index);
+		else if (r.status == "Survived" && r.coveredBy != null) {
+			// From report files alone (`merge`): the classes of the tests the report says reach the mutant, as in the report (`build:` kept).
+			for (t in r.coveredBy) {
+				var dot = t.lastIndexOf(".");
+				var cls = dot < 0 ? t : t.substr(0, dot);
+				if (tests.indexOf(cls) < 0)
+					tests.push(cls);
+			}
+			tests.sort((a, b) -> Reflect.compare(a, b));
+		}
 		return tests.length == 0 ? text : text + "   tests: " + tests.join(", ");
 	}
 

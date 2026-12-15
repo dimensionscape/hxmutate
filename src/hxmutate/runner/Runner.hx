@@ -316,6 +316,13 @@ class Runner {
 			Builds.addKilled(s, killed);
 		}
 		var results = Builds.merge(built, sessions);
+		var fnOf = new Map<String, String>();
+		for (m in built.mutants)
+			if (m.fn != null)
+				fnOf.set(m.id, m.fn.name);
+		for (r in results)
+			if (fnOf.exists(r.id))
+				r.functionName = fnOf.get(r.id);
 
 		var sources = new Map<String, String>();
 		for (r in results)
@@ -331,11 +338,10 @@ class Runner {
 		// A part writes its own file and no page: `haxelib run hxmutate merge` makes the page from all the parts.
 		var shown = part == null ? "mutation.html" : Shard.fileName(part);
 		File.saveContent(reportDir + "/" + (part == null ? "mutation.json" : shown), Report.json(report));
-		if (part == null) {
+		if (part == null)
 			File.saveContent(reportDir + "/mutation.html", Report.html(report));
-			var survivorBuilds = [for (s in sessions) {name: s.name, mutants: s.built.mutants, coverage: s.coverage == null ? null : CoverageFile.read(s.coverage)}];
-			Survivors.write(reportDir + "/survivors.txt", results, built.mutants, sources, null, survivorBuilds);
-		}
+		var survivorBuilds = [for (s in sessions) {name: s.name, mutants: s.built.mutants, coverage: s.coverage == null ? null : CoverageFile.read(s.coverage)}];
+		Survivors.write(reportDir + "/" + (part == null ? "survivors.txt" : Shard.survivorsName(part)), results, built.mutants, sources, null, survivorBuilds);
 		// With `incremental` the results stay in the working folder for the next run; without it a results file that is there is left alone.
 		var entries:Null<Map<String, Dynamic>> = null;
 		if (incremental) {

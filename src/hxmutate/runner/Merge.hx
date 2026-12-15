@@ -83,6 +83,10 @@ class Merge {
 				FileSystem.createDirectory(out);
 			File.saveContent(out + "/mutation.json", Report.json(merged.report));
 			File.saveContent(out + "/mutation.html", Report.html(merged.report));
+			var sources = new Map<String, String>();
+			for (f in Reflect.fields(merged.report.files))
+				sources.set(f, Reflect.field(Reflect.field(merged.report.files, f), "source"));
+			Survivors.write(out + "/survivors.txt", merged.results, [], sources);
 		} catch (e:Dynamic) {
 			throw new Failure('can\'t write the merged report in ${asked.out}: $e');
 		}
@@ -176,6 +180,8 @@ class Merge {
 							copy.coveredBy = (m.coveredBy : Array<String>).copy();
 						if (m.killedBy != null)
 							copy.killedBy = (m.killedBy : Array<String>).copy();
+						if (Std.isOfType(m.functionName, String))
+							copy.functionName = m.functionName;
 						byId.set(id, copy);
 						order.push(copy);
 						continue;
@@ -189,6 +195,8 @@ class Merge {
 						had.coveredBy = union(had.coveredBy, m.coveredBy);
 					if (m.killedBy != null)
 						had.killedBy = union(had.killedBy, m.killedBy);
+					if (had.functionName == null && Std.isOfType(m.functionName, String))
+						had.functionName = m.functionName;
 				}
 			}
 			if (r.data.testFiles != null)

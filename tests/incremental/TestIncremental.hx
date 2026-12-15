@@ -196,6 +196,16 @@ class TestIncremental extends utest.Test {
 		Assert.isTrue(FileSystem.exists(DIR + "/other/mutation.json"));
 	}
 
+	/** `"incremental": true` in hxmutate.json is the same run as `--incremental`: results saved without it are reused with it. **/
+	function testIncrementalInTheConfigIsNotPartOfIt() {
+		var first = start();
+		configure({incremental: true});
+		go({});
+		var s = summary();
+		Assert.equals(first.length, s.reused);
+		Assert.equals(0, s.toRun);
+	}
+
 	function testForceRunsEveryMutantAndSavesFreshResults() {
 		var first = start();
 		var m = Lambda.find(first, m -> m.status == "Killed");

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A run in parts (`--shard K/N`) writes `survivors-KofN.txt` beside `mutation-KofN.json`, and `merge` writes `survivors.txt` in `--out`, so a CI job can show the survivors of each part and of the whole run without splitting the list itself. Each mutant in `mutation.json` now carries `functionName`.
+
 ## 0.9.0 - 2026-12-14
 
 hxmutate now takes a config file by name, leaves files out of `mutate` with `!`, splits a run over several machines and merges the reports, and reuses results for code that hasn't changed. It also fixes two things found on Lime's tests.
