@@ -4,9 +4,9 @@
   "license": "MIT",
   "tags": ["test", "testing", "mutation", "cross"],
   "description": "Mutation testing for Haxe. Finds the code your tests don't actually check.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "classPath": "src",
-  "releasenote": "JS in a browser (Lime html5, or a -js hxml with page), and five fixes from 0.7.0.",
+  "releasenote": "--config, ! patterns in mutate, --shard and merge, --incremental, and two fixes found on Lime.",
   "contributors": ["Dimensionscape"],
   "dependencies": {}
 }
