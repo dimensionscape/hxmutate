@@ -53,7 +53,7 @@ Example: `count++;` gives one mutant, `count--;`.
 
 Example: `total += price;` gives one mutant, `total -= price;`.
 
-A `+=` whose right side is a string literal is left alone.
+A `+=` whose right side is a string literal is left alone, and so is a `*=` or `/=` whose right side is the literal `1` or `-1` (see `precision.md`).
 
 ## BlockStatement
 
@@ -70,7 +70,8 @@ These blocks are left alone:
 - the body of a constructor: it has fields to set and `super` to call;
 - the body of a function with any other return type, or none written;
 - a block that assigns a variable declared outside it without a value: what follows would use the variable without it being assigned;
-- a block that holds a `return`, in an `inline` function: Haxe can't inline a function whose `return` isn't its last step, and the error would fall on every caller.
+- a block that holds a `return`, in an `inline` function: Haxe can't inline a function whose `return` isn't its last step, and the error would fall on every caller;
+- a block that ends in a `return` with a value or a `throw`, when that is how its function ends (see `precision.md`).
 
 Example: `var size:Int; if (big) { size = 64; } else { size = 16; }` gives no BlockStatement mutant.
 

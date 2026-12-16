@@ -4,7 +4,7 @@ hxmutate tests several test builds in one run and gives one report: test program
 
 ## Several builds
 
-`builds` in `hxmutate.json` takes the place of `hxml` and `lime`: a list of test builds, each an object with a `name` and its own `dir`, `hxml` or `lime`, and `run`. Every other setting is shared.
+`builds` in `hxmutate.json` takes the place of `hxml` and `lime`: a list of test builds, each an object with a `name` and its own `dir`, `hxml` or `lime`, `run`, `prepare` (see `projects.md`), and `page` with an `hxml` (see `targets.md`). Every other setting is shared.
 
 hxmutate builds each of them once, with the same mutants and the same ids, and runs each mutant against the tests of every build that reaches it. A place that one build doesn't compile (a `#if`, or a file its tests don't import) has its mutants in the others only.
 

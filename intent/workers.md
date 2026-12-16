@@ -36,7 +36,7 @@ A verdict that load could have caused is checked before it is reported: the muta
 - every `Timeout`;
 - every `Killed` whose failing test is unreliable under load.
 
-These runs come after all the others, one at a time.
+These runs come after all the others, a few at a time (see `time.md`).
 
 Example: with 16 workers, a mutant's run is stopped at its timeout of 5.6 seconds. At the end it runs again alone and passes in 0.4 seconds: the mutant is `Survived`.
 
@@ -48,7 +48,7 @@ Example: a test starts a server as a child process and waits for it; a mutant ma
 
 ## Stopping
 
-On Ctrl-C, hxmutate stops the test runs it has going (see No process left behind), prints how far it got and how to carry on, and exits with status 130. It writes no report.
+On Ctrl-C, hxmutate stops the test runs it has going (see No process left behind), prints how far it got and how to carry on, and exits with status 130 on Linux and macOS; on Windows the exit status is the system's. It writes no report.
 
 ```
 hxmutate: stopped: 1234 of 3219 mutants have results. Run again to continue, or with --fresh to start over.

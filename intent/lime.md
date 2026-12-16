@@ -8,7 +8,7 @@ In `hxmutate.json`, `lime` takes the place of `hxml`: one of the two is required
 
 | Field | Required | Default | Meaning |
 | --- | --- | --- | --- |
-| `lime.target` | yes | | The Lime target to build and run: `neko` |
+| `lime.target` | yes | | The Lime target to build and run: `neko`, `html5`, or `windows`, `mac` or `linux` on the machine of that name (see Lime targets) |
 | `lime.args` | no | `[]` | More arguments for `lime build`, such as `-release` or `-Dname=value` |
 | `lime.project` | no | Lime's own choice | The project file, relative to `dir` |
 
@@ -18,21 +18,19 @@ Example: Lime's own unit tests, from Lime's folder: `{"dir": "tests/unit", "lime
 
 ## Running a Lime build
 
-Each test run starts the application that Lime built, the file `lime display TARGET --output-file` names, in that file's folder, and judges it by its exit status. hxmutate doesn't use `lime run` or `lime test`.
+Each test run starts the application that Lime built, the file `lime display TARGET --output-file` names, in that file's folder, and judges it by its exit status. With `html5`, each test run opens the page in a browser instead (see JS in a browser in `targets.md`). hxmutate doesn't use `lime run` or `lime test`.
 
 `run` in `hxmutate.json` replaces that command, for tests that need a wrapper.
 
 Example: on a Linux machine with no display, `"run": ["xvfb-run", "-a", "bin/neko/bin/TestMain"]` runs each test run under a virtual display.
 
-On Windows and macOS, every test run of a Lime build opens a window, several at a time. Unless `env` sets `SDL_VIDEODRIVER` or `run` is given, hxmutate says so once, before the baseline, with how to run without one.
+On Windows and macOS, every test run of a Lime build opens a window, several at a time. Unless `env` sets `SDL_VIDEODRIVER`, `run` is given or the target is `html5`, hxmutate says so once, before the baseline, with how to run without one.
 
 Example: `hxmutate: each test run opens a window. If your tests don't need one, add "env": {"SDL_VIDEODRIVER": "dummy"} to hxmutate.json`.
 
 ## Lime targets
 
-`neko` is the Lime target hxmutate supports. Any other is an error that names it and the ones supported.
-
-Undecided: which Lime targets come next, and in what order: `hl`, and the hxcpp targets `windows`, `mac` and `linux`. It is the question of thread 1ed2fefc9e02; `targets.md` describes both.
+hxmutate supports the Lime targets `neko`, `html5` (see JS in a browser in `targets.md`), and the hxcpp targets `windows`, `mac` and `linux`, each on the machine of that name (see hxcpp in `targets.md`). Any other, `hl` included, is an error that names it and the ones supported. `hl` comes with HashLink (see `targets.md`).
 
 ## The project's own build
 

@@ -2,11 +2,23 @@
 
 hxmutate is a mutation testing tool for Haxe. It makes small deliberate changes ("mutants") to a project's source, runs the project's own tests against each one, and reports which changes the tests failed to notice. A surviving mutant points at code whose behaviour no test pins down.
 
-This file is the core of hxmutate: how a run goes, the four mutators that are always type-safe, how mutants are compiled, switched and judged, and the report. Anything not described here is out of scope for now (see the last section).
+This file is the core of hxmutate: how a run goes, the four mutators that are always type-safe, how mutants are compiled, switched and judged, and the report. The other intent files add to it:
+
+- `targets.md`: hxcpp, and JS on Node or in a browser;
+- `lime.md` and `builds.md`: Lime projects, and several test builds in one report;
+- `coverage.md`: running only the tests that reach a mutant;
+- `workers.md` and `time.md`: several mutants at once, long runs, stopping and continuing;
+- `mutators.md` and `precision.md`: more mutators, and which mutants are made;
+- `reading.md`: from a report to better tests;
+- `projects.md`: other kinds of projects and config files;
+- `incremental.md`: incremental runs, runs in parts and merging reports;
+- `release.md`: how hxmutate is released.
+
+Anything none of them describes is out of scope (see the last section).
 
 ## Running
 
-hxmutate is a haxelib library. In a project's folder, `haxelib run hxmutate` reads `hxmutate.json` from that folder, builds the tests with every mutant in them, runs them once with no mutant active, then once per mutant, and writes the report.
+hxmutate is a haxelib library. In a project's folder, `haxelib run hxmutate` reads `hxmutate.json` from that folder (or the file `--config` names, see `projects.md`), builds the tests with every mutant in them, runs them once with no mutant active, then once for each mutant a test reaches (see `coverage.md`), and writes the report.
 
 The project's own `.hxml` is used as it is: the user doesn't edit it, add a library to it or keep a second copy of it for mutation testing.
 
@@ -16,7 +28,7 @@ Example: a library with `src/Emitter.hx` and `test/test.hxml`, whose hxml says `
 
 ## Targets
 
-How the hxml runs the tests decides how hxmutate does:
+How the hxml runs the tests decides how hxmutate does. This table has the two targets of the core; `targets.md` adds hxcpp and JS:
 
 | The hxml has | The build | Each test run |
 | --- | --- | --- |
@@ -27,15 +39,15 @@ How the hxml runs the tests decides how hxmutate does:
 
 A compiled build is made once per run of hxmutate, however many mutants there are, and its time is no part of the baseline or of a timeout.
 
-Example: `test.hxml` has `-neko bin/test.n` and `--cmd neko bin/test.n`, and the project has 300 mutants that all type-check. Haxe compiles once, and `neko bin/test.n` runs 301 times.
+Example: `test.hxml` has `-neko bin/test.n` and `--cmd neko bin/test.n`, and the project has 300 mutants that all type-check. Haxe compiles once, and `neko bin/test.n` runs for the baseline, then once for each mutant a test reaches: 300 times at most.
 
 These are errors (see Exit status), and the message names the line of the hxml:
 
-- any other target (`-cpp`, `-hl`, `-js` and the rest);
+- a target that neither this file nor `targets.md` describes (`-hl`, `-java`, `-python` and the rest);
 - `--next` or `--each`: the mutants would be in one section and the tests in another;
 - `--connect`: a compilation server keeps typed code from an earlier build, without the mutants.
 
-Undecided: which targets come after Neko, and in what order (hxcpp, HashLink, JS on Node). Thread 1ed2fefc9e02.
+HashLink is planned and not built yet (see `targets.md`, thread 1ed2fefc9e02).
 
 ## The compiler
 
@@ -45,11 +57,11 @@ Example: with only lix's `haxe.cmd` on the `PATH` and no `haxe.exe`, `haxelib ru
 
 ## Configuration
 
-`hxmutate.json` is a JSON object with these fields:
+`hxmutate.json` is a JSON object. These are the fields of the core:
 
 | Field | Required | Default | Meaning |
 | --- | --- | --- | --- |
-| `hxml` | yes | | The hxml that builds and runs the tests, relative to `dir` |
+| `hxml` | yes, unless `lime` or `builds` is given | | The hxml that builds and runs the tests, relative to `dir` |
 | `dir` | no | `.` | The folder the build and the tests run in, relative to the project folder |
 | `run` | no | from the hxml | The command for one test run, as a list: the program, then its arguments. It runs in `dir` |
 | `mutate` | no | `["src/**/*.hx"]` | Glob patterns for the source files to mutate, relative to the project folder |
@@ -59,7 +71,9 @@ Example: with only lix's `haxe.cmd` on the `PATH` and no `haxe.exe`, `haxelib ru
 | `thresholds.break` | no | none | The lowest acceptable mutation score, 0 to 100 (see Exit status) |
 | `reportDir` | no | `reports` | Where the report files go, relative to the project folder |
 
-A missing or unreadable `hxmutate.json`, a missing `hxml` field, or an unknown field is an error (see Exit status), and the message names the file and the field.
+The other intent files add the rest, each where it belongs: `lime` (`lime.md`), `builds` (`builds.md`), `prepare` and `env` (`projects.md`), `concurrency` (`workers.md`), `coverageAnalysis`, `testSelection`, `tests` and `ignoreStatic` (`coverage.md`), `ignore` (`reading.md`), `incremental` (`incremental.md`), `mutator` (`mutators.md`), and `browser` and `page` (`targets.md`).
+
+A missing or unreadable `hxmutate.json`, a file with none of `hxml`, `lime` and `builds`, or an unknown field is an error (see Exit status), and the message names the file and the field.
 
 An unknown field named `exclude` is most likely meant to leave files out, so its message also says how: with a `!` pattern in `mutate`.
 
@@ -71,7 +85,7 @@ Example: `"mutate": ["src/**/*.hx", "!src/macros/**/*.hx"]` mutates every file u
 
 ## Command line
 
-`haxelib run hxmutate` takes these options:
+`haxelib run hxmutate` takes these options of the core, and the others the other intent files add: `--only` (`reading.md`), `--tests` (`coverage.md`), `--concurrency` and `--fresh` (`workers.md`), `--config` (`projects.md`), `--incremental`, `--force`, `--shard` and the `merge` command (`incremental.md`), `--version` (`release.md`) and `--help` (`projects.md`).
 
 - `--mutate PATTERN`, any number of times: for this run, these patterns replace `mutate` from `hxmutate.json`.
 - `--list`: print one line per mutant, then the count, and exit with status 0. If nothing is left to mutate, it stops with the same error as a run (see Exit status). No test runs and no report is written. A mutant that doesn't type-check has ` CompileError` at the end of its line.
@@ -212,11 +226,11 @@ hxmutate builds with every mutant and reads the compiler's errors (decided in th
 - an error anywhere else leaves out every mutant of the function the error is in;
 - an error in no function that has mutants leaves out every mutant of the first file with mutants that the error's lines name (a macro that fails on a mutated argument says where it was called from).
 
-Then the build is tried again, until it type-checks. A mutant left out with its function or file has the compiler's message and where it was reported as its `statusReason`: `MESSAGE (at FILE:LINE)`.
+Then the build is tried again, until it type-checks. A mutant left out with its function or file has the compiler's message and where it was reported as its `statusReason`: `MESSAGE (at FILE:LINE)`. `precision.md` then finds which of the mutants left out with their function or file cause the error: only those are `CompileError`, and the others run.
 
 The result is the same whatever error format the hxml asks for (`-D message.reporting=pretty`).
 
-An error that names no file with mutants stops the run (see Exit status). hxmutate builds once more with no mutant at all, and the message says which it is: `the test build doesn't compile`, or `a mutant breaks the test build and the compiler doesn't say which`, each followed by the compiler's output.
+For an error that names no file with mutants, hxmutate builds once more with no mutant at all. If that doesn't compile either, the run stops (see Exit status) with `the test build doesn't compile` and the compiler's output. If it does, hxmutate finds the file whose mutants break the build (see Finding the file in `precision.md`).
 
 Example: a class under `@:nullSafety` has
 
@@ -234,7 +248,7 @@ Example: `f.writeString(self + " " + pid);`, with ArithmeticOperator asked for, 
 
 ## Baseline
 
-Before any mutant, the tests run once with no mutant active. If they fail, hxmutate stops with an error (see Exit status) and says that the tests must pass before mutation testing. The time the baseline took is used in the timeout.
+Before any mutant, the tests run once with no mutant active. If they fail, hxmutate stops with an error (see Exit status) and says that the tests must pass before mutation testing. The time the baseline took is used in the timeout. With more than one worker, the tests also run on every worker at once, to find tests that fail under load (see Tests under load in `workers.md`).
 
 A baseline that takes longer than `dryRunTimeoutMinutes` is stopped, and that is an error too: the message names the setting. With a test framework hxmutate knows (see Tests in `coverage.md`), it also names the last test that started, so the user knows which test hung.
 
@@ -246,12 +260,14 @@ Each mutant ends with one status:
 
 - `Killed`: the test run exited with a non-zero status.
 - `Survived`: the test run exited with status 0.
-- `Timeout`: the test run took longer than the limit, `baseline × timeoutFactor + timeoutMS`, and hxmutate stopped it; then hxmutate ran the mutant once more, with three times that limit, and stopped it again. A mutant whose second run ends in time gets `Killed` or `Survived` from that run's exit status, so a slow machine doesn't turn a survivor into a detected mutant.
+- `Timeout`: the test run took longer than the limit, `baseline × timeoutFactor + timeoutMS`, and hxmutate stopped it; then hxmutate ran the mutant once more, with three times that limit, and stopped it again. A mutant whose second run ends in time gets `Killed` or `Survived` from that run's exit status, so a slow machine doesn't turn a survivor into a detected mutant. Every `Timeout` is also checked once more alone at the end (see Verdicts checked alone in `workers.md`). When a run has only the tests that reach its mutant, the baseline in the limit is theirs (see `coverage.md`).
 - `CompileError`: the mutant does not type-check (see Type safety).
+- `NoCoverage`: no test reaches the mutant, and it isn't run (see `coverage.md`).
+- `Ignored`: `ignore` in `hxmutate.json` lists it, and it isn't run (see `reading.md`).
 
 Example: with a baseline of 6 s and the default settings, the limit is 14 s. A mutant stopped at 14 s runs again with a limit of 42 s. If that run ends after 9 s with status 0, the mutant is `Survived`; if it is stopped at 42 s, it is `Timeout`.
 
-The mutation score is the share of mutants detected, `Killed` plus `Timeout`, out of all mutants except `CompileError`, as a percentage with one decimal.
+The mutation score is the share of mutants detected, `Killed` plus `Timeout`, out of all mutants except `CompileError` and `Ignored`, as a percentage with one decimal. `NoCoverage` counts as not detected; the summary also gives the score of the mutants a test reaches.
 
 Example: 42 mutants, of which 35 are killed, 2 time out and 5 survive, score 88.1%.
 
@@ -267,7 +283,7 @@ After the baseline, hxmutate prints how many test runs it will make:
 hxmutate: 3219 mutants to run
 ```
 
-Once twice as many runs as there are workers have finished, it prints how long the rest will take at the pace of those runs. The estimate so counts what a run really does, such as running only the tests that reach its mutant, rather than the whole baseline. A run with fewer mutants than that gets no estimate.
+Once twice as many runs as there are workers have finished, it prints how long the rest will take at the pace of those runs. The estimate counts what a run really does, such as running only the tests that reach its mutant, rather than the whole baseline. A run with fewer mutants than that gets no estimate.
 
 Example: with 16 workers, after the 32nd run has finished, `hxmutate: about 4 min left, not counting timeouts`.
 
@@ -277,16 +293,16 @@ Example: `[17/3219] Killed EqualityOperator src/Calc.hx:5 age > 18`.
 
 ## Report
 
-hxmutate writes `mutation.json` and `mutation.html` into `reportDir`, and prints a summary.
+hxmutate writes `mutation.json`, `mutation.html` and `survivors.txt` (see `reading.md`) into `reportDir`, and prints a summary.
 
-- `mutation.json` is valid against `mutation-testing-report-schema`, with `language` set to `haxe`. Every mutant has its id, its mutator name, its status, the replacement text and its location in the original source: file, line and column of its start and end.
+- `mutation.json` is valid against `mutation-testing-report-schema`, with `language` set to `haxe`. Every mutant has its id, its mutator name, its status, the replacement text and its location in the original source: file, line and column of its start and end. With per-test coverage it also has `coveredBy` and `killedBy` (see `coverage.md`), and the survivors list's `functionName` and `onlyWhen`.
 - `mutation.html` shows the same report with `mutation-testing-elements`, so it opens in a browser with no server. It loads version 3.9.0 of that script from unpkg, so it needs a network connection to draw (decided in thread cfa2cbf6e8b0).
 
 The summary, printed when the run ends:
 
 ```
-hxmutate: 42 mutants, 35 killed, 2 timeout, 5 survived, 0 compile errors
-mutation score: 88.1%
+hxmutate: 42 mutants, 35 killed, 2 timeout, 5 survived, 0 no coverage, 0 compile errors
+mutation score: 88.1% (88.1% of covered)
 report: reports/mutation.html
 ```
 
@@ -304,7 +320,7 @@ Example: with `@:noMutate("ConditionalExpression")` on a function containing `if
 
 ## Working files
 
-hxmutate keeps its working files in `.hxmutate/` in the project folder. It writes nothing else in the project but the report in `reportDir` and the output of the test build.
+hxmutate keeps its working files in `.hxmutate/` in the project folder, or in `.hxmutate-NAME/` for a config file other than `hxmutate.json` (see `projects.md`). It writes nothing else in the project but the report in `reportDir` and the output of the test build.
 
 Whatever hxmutate puts in the system's temporary folder is gone when the run ends: when it finishes, when it stops with an error, and when it is stopped with Ctrl-C.
 
@@ -318,18 +334,14 @@ Example: after a run whose baseline fails, a project that had no `reports/` fold
 - `1`: the run finished, and the score is below `thresholds.break`. The message gives the score and the threshold.
 - `2`: hxmutate could not run: a configuration error, a test build that doesn't compile, a failing baseline, or nothing to mutate. The message goes to stderr as `hxmutate: error: MESSAGE`.
 
+`--only` has its own exit status (see `reading.md`), a `--shard` part checks no threshold (see `incremental.md`), and Ctrl-C ends a run with no report (see `workers.md`).
+
 A run with no mutants is an error, so that nothing tested never passes a threshold. The message says how many files `mutate` matched and how many of them the test build compiles.
 
 Example: `mutate` is `["lib/**/*.hx"]` and the project has no `lib` folder: `hxmutate: error: nothing to mutate: mutate matches 0 files`, exit status 2.
 
 ## Out of scope for now
 
-These are planned and should not be built yet:
+Uploading the report to a dashboard is not built, and not to be built yet.
 
-- mutators that can produce mutants that don't type-check: `ArithmeticOperator`, `StringLiteral`, `BlockStatement`, `UnaryOperator`, `UpdateOperator`;
-- running only the tests that reach each mutant (coverage analysis), and the `NoCoverage` status;
-- testing several mutants at once, and continuing a run that was stopped;
-- Lime and OpenFL project files (`project.xml`);
-- targets other than `--interp` and Neko;
-- incremental runs that re-test only changed code;
-- uploading the report to a dashboard.
+Planned and not built yet: the HashLink target (see `targets.md`).

@@ -37,7 +37,7 @@ Example: `6f1d09c2a4be` survived. A test for `Calc.sign(0)` is added, and `haxel
 
 With `builds` (see `builds.md`), `--only` tests each mutant named in every build that compiles it, and prints its status in each build. Its status, and so the exit status, is the one the builds give together (One status from several builds in `builds.md`). Every build runs its baseline first, so a new test that doesn't build, or fails, on one of the targets stops the run with that build's error.
 
-Example: `builds` has `unit-neko` and `unit-hl`, the same tests built for Neko and HashLink. A test for `Point.equals` is added, and `--only 4b2e90c1d7a3` prints `Killed` for `unit-neko` and for `unit-hl`. Had the test called a function that is only there `#if neko`, the `unit-hl` build would have stopped the run with the compiler's error.
+Example: `builds` has `unit-neko` and `unit-cpp`, the same tests built for Neko and hxcpp. A test for `Point.equals` is added, and `--only 4b2e90c1d7a3` prints `Killed` for `unit-neko` and for `unit-cpp`. Had the test called a function that is only there `#if neko`, the `unit-cpp` build would have stopped the run with the compiler's error.
 
 ## Mutants no test can kill
 
@@ -58,4 +58,4 @@ The source isn't touched: this is for mutants in code the user doesn't want to m
 
 An entry whose id names no mutant is not an error, since code changes. The summary counts them: `hxmutate: 1 entry in ignore names no mutant`.
 
-Example: with the `ignore` above, the summary's first line ends `… 5 survived, 1 ignored, 0 compile errors`, and `survivors.txt` no longer lists `6f1d09c2a4be`.
+Example: with the `ignore` above, the summary's first line ends `… 5 survived, 0 no coverage, 1 ignored, 0 compile errors`, and `survivors.txt` no longer lists `6f1d09c2a4be`.

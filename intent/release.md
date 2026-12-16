@@ -30,7 +30,7 @@ Example: the section for the version that makes ids 12 hex digits says, under `C
 
 ## What it runs on
 
-hxmutate runs on Windows, Linux and macOS, with Haxe 4.3 and the Neko that comes with it. The README names the versions each release was tested with.
+hxmutate runs on Windows, Linux and macOS, with Haxe 4.3 and the Neko that comes with it. hxcpp builds also need a C++ compiler, and JS builds `node` or a browser (see `targets.md`). The README names the versions and the systems each release was tested on.
 
 Example: the README of 0.2.0 says `Tested with Haxe 4.3.7, Neko 2.4.1 and utest 1.13.2, on Windows and Linux`.
 

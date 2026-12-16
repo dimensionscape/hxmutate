@@ -1,8 +1,8 @@
 # More targets
 
-hxmutate builds once and runs the tests on hxcpp and on JS, as it does on Neko, and later on HashLink. This file adds to the Targets section of `hxmutate.md`, to `lime.md` and to `builds.md`.
+hxmutate builds once and runs the tests on hxcpp and on JS, on Node or in a browser, as it does on Neko. HashLink is planned and not built yet. This file adds to the Targets section of `hxmutate.md`, to `lime.md` and to `builds.md`.
 
-hxcpp and JS come before HashLink (the owner, thread 1ed2fefc9e02). Undecided: which of hxcpp and JS comes first, and whether JS on Node comes before JS in a browser. The proposal is JS on Node, then hxcpp, then the browser. The sections below don't depend on the order.
+hxcpp and JS came before HashLink (the owner, thread 1ed2fefc9e02).
 
 ## hxcpp
 
@@ -12,13 +12,15 @@ hxcpp and JS come before HashLink (the owner, thread 1ed2fefc9e02). Undecided: w
 
 For a Lime project, `lime.target` may be `windows`, `mac` or `linux`, on the machine of that name.
 
-Example: `test.hxml` has `-cpp bin/cpp`, `-main TestMain` and no `--cmd`. hxmutate builds once and runs `bin/cpp/TestMain.exe` on Windows, `bin/cpp/TestMain` elsewhere, once for the baseline and once per mutant.
+Example: `test.hxml` has `-cpp bin/cpp`, `-main TestMain` and no `--cmd`. hxmutate builds once and runs `bin/cpp/TestMain.exe` on Windows, `bin/cpp/TestMain` elsewhere, once for the baseline and once for each mutant a test reaches.
 
 ## C++ that doesn't compile
 
 A mutant that Haxe accepts and the C++ compiler rejects must never stop the other mutants from running. Every mutant of the Haxe file whose C++ fails is `CompileError`, with the C++ compiler's first message for that file as its `statusReason`, and the build is tried again without them.
 
 C++ that still fails with no mutant in the build is the project's own error (see Exit status in `hxmutate.md`).
+
+A C++ build that prints nothing for 30 seconds after a compiler error is stopped and counted as failed, with the errors it printed. So a build tool that hangs after an error, as some do on a parallel cold build, doesn't hang the run.
 
 Example: a mutant in `src/Buffer.hx` compares two `cpp.Pointer` values in a way MSVC rejects with `error C2676`. The mutants of `src/Buffer.hx` are `CompileError` with that message, and every other file's mutants run.
 
@@ -38,7 +40,7 @@ The switch (`HXMUTATE_ACTIVE`) and the coverage files reach the test build as th
 
 `node` must be on the `PATH`. Without it, a JS build is an error that says so.
 
-Example: `test.hxml` has `-lib utest`, `-js bin/test.js` and `--cmd node bin/test.js`. hxmutate builds once and runs `node bin/test.js` once for the baseline and once per mutant. Per-test selection and `survivors.txt` work as they do on Neko.
+Example: `test.hxml` has `-lib utest`, `-js bin/test.js` and `--cmd node bin/test.js`. hxmutate builds once and runs `node bin/test.js` once for the baseline and once for each mutant a test reaches. Per-test selection and `survivors.txt` work as they do on Neko.
 
 ## JS in a browser
 
@@ -51,11 +53,15 @@ Code that only runs in a browser, such as Lime's HTML5 back end, is tested in a 
 
 For a Lime project, `lime.target` may be `html5`: it's built once by `lime build html5`, and its output folder is served.
 
+A plain `-js` hxml asks for a browser with `page` in `hxmutate.json`: the HTML page to open, relative to `dir` (the owner, thread 29a98bcec799). The page loads the compiled file, which must be in the page's folder, since that folder is all hxmutate serves. Without `page`, a `-js` build runs on Node. With `builds`, `page` goes in each build, next to its `hxml`. `page` is an error with `lime` or `run`, with an hxml that has no `-js` line or has `--cmd` lines, and when the `-js` file is outside the page's folder.
+
+Example: `{"hxml": "test.hxml", "page": "bin/index.html"}`, with `-js bin/test.js` in `test.hxml` and `<script src="test.js"></script>` in `bin/index.html`. hxmutate builds once, serves `bin/`, and opens the page for each run.
+
 Example: from Lime's folder, `{"dir": "tests/unit", "lime": {"target": "html5"}, "mutate": ["src/lime/_internal/backend/html5/**/*.hx"]}` builds once. For each mutant it opens `index.html?hxmutate=ID` in headless Chrome. The HTML5 back end, which a Neko build never compiles, gets a status for each of its mutants.
 
 ## HashLink
 
-After hxcpp and JS.
+Not built yet. It comes after hxcpp and JS, which are.
 
 | The hxml has | The build | Each test run |
 | --- | --- | --- |
