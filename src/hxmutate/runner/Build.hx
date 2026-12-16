@@ -59,9 +59,9 @@ class Build {
 	static inline var MAX_REASON = 300;
 
 	/**
-		Seconds an hxcpp build may print nothing after a C++ error before it is stopped as failed. hxcpp
-		4.3.2's build tool deadlocks on Linux after a C++ error in a parallel cold build, and never
-		exits; the errors it printed are all there is of the build.
+		Seconds an hxcpp build may print nothing after a C++ error before it is stopped as failed, with
+		the errors it printed (`targets.md`, "C++ that doesn't compile"). A build tool that hangs after an
+		error, as some do on a parallel cold build, then doesn't hang the run.
 	**/
 	public static var silentAfterCppError = 30.0;
 
