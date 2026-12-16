@@ -50,16 +50,17 @@ class Mutants {
 	}
 
 	/**
-		`hxmutate: 3219 mutants to run, about 4 h 50 min, not counting the build or timeouts`, the time shared out
-		over `workers`. With `mutants`, the number of different mutants, and more runs than that (several builds), it says both: `5 mutants to run, up to 10 runs`. It says what it leaves out (`time.md`): the C++ build when `cpp`, and mutants that time out.
+		`hxmutate: 3219 mutants to run`. With `mutants`, the number of different mutants, and more runs than that (several builds), it says both: `5 mutants to run, up to 10 runs`. The time comes later, from the pace of the runs themselves (`Estimate`).
 	**/
-	public static function announce(runs:Int, baselineSeconds:Float, workers = 1, cpp = false, mutants = -1):String {
-		var seconds = runs * baselineSeconds / Math.max(1, Math.min(workers, runs));
-		var minutes = Math.round(seconds / 60);
-		var about = if (seconds < 60) Std.int(Math.max(1, Math.round(seconds))) + " s" else if (minutes < 60) minutes + " min" else Std.int(minutes / 60) + " h " + (minutes % 60) + " min";
-		// With several builds a mutant runs once per build that reaches it: the count is of mutants, as the run's is, and the runs come after it.
+	public static function announce(runs:Int, mutants = -1):String {
 		var count = mutants < 0 || mutants == runs ? '$runs mutant' + (runs == 1 ? "" : "s") + ' to run' : '$mutants mutant' + (mutants == 1 ? "" : "s") + ' to run, up to $runs runs';
-		return 'hxmutate: $count, about $about, not counting the ' + (cpp ? "C++ build" : "build") + ' or timeouts';
+		return 'hxmutate: $count';
+	}
+
+	/** A time as `18 s`, `4 min` or `4 h 50 min`. **/
+	public static function about(seconds:Float):String {
+		var minutes = Math.round(seconds / 60);
+		return if (seconds < 60) Std.int(Math.max(1, Math.round(seconds))) + " s" else if (minutes < 60) minutes + " min" else Std.int(minutes / 60) + " h " + (minutes % 60) + " min";
 	}
 
 	/**
@@ -67,7 +68,7 @@ class Mutants {
 		are in the manifest's order whatever the number of workers: a line is printed once every
 		mutant before it has its result.
 	**/
-	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>, workers = 1, ?saved:Saved, ?load:Loaded, ?reuse:Map<String, Dynamic>):Array<MutantResult> {
+	public static function run(plan:PlanData, built:Built, timeout:Float, print:String->Void, ?reached:Map<String, Bool>, ?selected:Selected, ?ignores:Map<String, String>, workers = 1, ?saved:Saved, ?load:Loaded, ?reuse:Map<String, Dynamic>, ?estimate:Estimate):Array<MutantResult> {
 		var n = runs(built, reached, selected, ignores);
 		// The runs `reuse` makes unnecessary: their lines are printed with no count (`Incremental`).
 		var reused = [for (_ in built.mutants) false];
@@ -151,6 +152,8 @@ class Mutants {
 				have++;
 				Watchdog.progress(have, total);
 				flush();
+				if (estimate != null)
+					estimate.ran(print);
 				lock.release();
 			});
 		} catch (e:Dynamic) {
@@ -165,5 +168,36 @@ class Mutants {
 				Load.checkAlone(plan, built, results, jobs, selected, load, saved, print);
 		}
 		return results;
+	}
+}
+
+/**
+	The time left, printed once, after twice as many runs as there are workers have finished: the runs still to make, at the pace of the ones made, with the workers running at once (`hxmutate.md`, "Progress"). A run with fewer runs than that gets none. Several builds share one, so the pace and the count are of the whole run.
+**/
+class Estimate {
+	public var total(default, null):Int;
+	public var done(default, null) = 0;
+
+	var after:Int;
+	var started:Float;
+	var said = false;
+	var now:Void->Float;
+
+	/** `total` runs to make by `workers` at once; `now` is the clock in seconds. **/
+	public function new(total:Int, workers:Int, ?now:Void->Float) {
+		this.total = total;
+		this.now = now == null ? haxe.Timer.stamp : now;
+		after = 2 * Std.int(Math.max(1, workers));
+		started = this.now();
+	}
+
+	/** A run has finished: says the time left when it is the one. Call it with the lock held. **/
+	public function ran(print:String->Void):Void {
+		done++;
+		if (said || done < after || done >= total)
+			return;
+		said = true;
+		var elapsed = now() - started;
+		print('hxmutate: about ' + Mutants.about((total - done) * elapsed / done) + ' left, not counting timeouts');
 	}
 }

@@ -70,7 +70,7 @@ class TestTargets extends FixtureTest {
 		out.remove('hxmutate: no test framework found: coverageAnalysis is "all"');
 		out.remove('hxmutate: building the tests');
 		out.remove('hxmutate: running the tests without mutants');
-		Assert.equals("hxmutate: 1 mutant to run, about", out[0].substr(0, 32));
+		Assert.equals("hxmutate: 1 mutant to run", out[0]);
 		Assert.stringContains("Killed", out[1]);
 	}
 

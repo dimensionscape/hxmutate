@@ -22,7 +22,7 @@ class TestAnalysis extends FixtureTest {
 		Assert.equals("hxmutate: 10 mutants, 5 killed, 0 timeout, 1 survived, 4 no coverage, 0 compile errors", out[out.length - 3]);
 		Assert.equals("mutation score: 50.0% (83.3% of covered)", out[out.length - 2]);
 		Assert.isTrue(out.filter(s -> s.startsWith("NoCoverage ")).length == 4);
-		Assert.isTrue(out.filter(s -> s.startsWith("hxmutate: ") && s.indexOf(" mutants to run,") > 0)[0].startsWith("hxmutate: 6 mutants to run, "));
+		Assert.isTrue(out.filter(s -> s.startsWith("hxmutate: ") && s.indexOf(" mutants to run") > 0)[0] == "hxmutate: 6 mutants to run");
 	}
 
 	/** `perTest` is `all` until the test-framework adapter exists, and it is the default. **/

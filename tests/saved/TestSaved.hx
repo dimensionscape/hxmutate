@@ -202,7 +202,7 @@ class TestSaved extends FixtureTest {
 
 	/** What the run printed, less its time estimate and the line about continuing. **/
 	function progress():Array<String> {
-		return [for (l in out) if (!(l.startsWith("hxmutate: ") && l.indexOf(" to run, about ") > 0)) l];
+		return [for (l in out) if (!(l.startsWith("hxmutate: ") && (l.indexOf(" to run") > 0 || l.indexOf(" left, not counting timeouts") > 0))) l];
 	}
 
 	/** The lines that don't show a status or a count, for a run with a result that was edited. **/

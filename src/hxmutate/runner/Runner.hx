@@ -11,6 +11,7 @@ import hxmutate.rt.Env;
 import hxmutate.runner.Builds.Session;
 import hxmutate.runner.Cli.Options;
 import hxmutate.runner.Config.Settings;
+import hxmutate.runner.Mutants.Estimate;
 import sys.FileSystem;
 import sys.io.File;
 
@@ -269,14 +270,12 @@ class Runner {
 		var saved:Saved;
 		var left = 0;
 		var leftMutants = -1;
-		var averageSeconds = 0.0;
 		var announceWorkers = 1;
 		if (!several) {
 			var s = sessions[0];
 			var runs = Mutants.runs(built, s.reached, s.selected, ignores);
 			saved = Saved.open(root, dir, options, compiledFiles, built.mutants.length - runs, built.mutants.length, print);
 			left = incremental ? Lambda.count(built.mutants, m -> Mutants.runnable(m, s.reached, s.selected, ignores) && !reusedIn(s, m.id) && !saved.has(m.id)) : runs - Std.int(Math.min(saved.count, runs));
-			averageSeconds = s.baselineSeconds;
 			announceWorkers = s.load.workers;
 		} else {
 			// A mutant is done when every build that runs it has its result, or one of them killed it.
@@ -302,27 +301,25 @@ class Runner {
 				return true;
 			}
 			saved = Saved.open(root, dir, options, compiledFiles, decided, total, print, sv -> decided + Lambda.count({iterator: () -> needed.keys()}, id -> finished(sv, id)));
-			var seconds = 0.0;
 			var distinct = new Map<String, Bool>();
 			for (s in sessions) {
 				var mine = [for (m in jobs(s)) if (!saved.scope(s.name).has(m.id) && !reusedIn(s, m.id)) m];
 				for (m in mine)
 					distinct.set(m.id, true);
 				left += mine.length;
-				seconds += mine.length * s.baselineSeconds;
 				announceWorkers = Std.int(Math.max(announceWorkers, s.load.workers));
 			}
-			averageSeconds = left == 0 ? 0 : seconds / left;
 			leftMutants = Lambda.count(distinct);
 		}
 		if (reusedLine != null)
 			print(reusedLine);
-		print(Mutants.announce(left, averageSeconds, announceWorkers, Lambda.exists(sessions, s -> s.plan.cppDir != null), leftMutants));
+		print(Mutants.announce(left, leftMutants));
+		var estimate = new Estimate(left, announceWorkers);
 		for (s in sessions) {
 			Sys.setCwd(s.plan.runDir);
 			Selection.useTests(s.cfg.tests);
 			var mine = Builds.notKilled(s.built, killed);
-			s.results = Mutants.run(s.plan, mine, Mutants.timeout(s.load.seconds, s.cfg), said(s), s.reached, s.selected, ignores, s.load.workers, saved.scope(s.name), s.load, incremental ? reuse[sessions.indexOf(s)] : null);
+			s.results = Mutants.run(s.plan, mine, Mutants.timeout(s.load.seconds, s.cfg), said(s), s.reached, s.selected, ignores, s.load.workers, saved.scope(s.name), s.load, incremental ? reuse[sessions.indexOf(s)] : null, estimate);
 			Builds.addKilled(s, killed);
 		}
 		var results = Builds.merge(built, sessions);

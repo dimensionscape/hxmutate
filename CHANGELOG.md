@@ -6,6 +6,7 @@ hxmutate now says more when a first run goes wrong or takes long, adds `#if` con
 
 ### Changes you will see
 
+- The line after the baseline no longer guesses a time: `hxmutate: 3219 mutants to run`. Once twice as many runs as there are workers have finished, hxmutate prints `hxmutate: about 4 min left, not counting timeouts`, from the pace of those runs. Before, it priced every run at a whole baseline run, which on Feathers UI said about 1 h 6 min for a run of about 1 min 50 s. A run with fewer runs than that gets no estimate.
 - Nothing hxmutate makes is left in the system's temporary folder when a run ends. Before, a run could leave a `hxmutate-watch-<pid>` folder there, with files in it, when the process that stops test runs was itself stopped.
 - On Windows and macOS, a Lime build says once, before the baseline, that each test run opens a window, and that `env` with `SDL_VIDEODRIVER` set to `dummy` runs without one. It says nothing when `env` sets `SDL_VIDEODRIVER`, when `run` is given, for `html5`, or on Linux.
 - hxmutate prints `hxmutate: building the tests` before the build and `hxmutate: running the tests without mutants` before the baseline, so a long build isn't silence. With `builds` the build is named: `hxmutate: building unit`.

@@ -10,7 +10,7 @@ It was loosely inspired by [Stryker](https://stryker-mutator.io).
 $ haxelib run hxmutate
 hxmutate: building the tests
 hxmutate: running the tests without mutants
-hxmutate: 5 mutants to run, about 1 s, not counting the build or timeouts
+hxmutate: 5 mutants to run
 [1/5] Survived EqualityOperator src/Calc.hx:3 age > 18
 [2/5] Killed EqualityOperator src/Calc.hx:3 age < 18
 [3/5] Survived EqualityOperator src/Calc.hx:7 age > 18
@@ -20,6 +20,8 @@ hxmutate: 5 mutants, 2 killed, 0 timeout, 3 survived, 0 no coverage, 0 compile e
 mutation score: 40.0% (40.0% of covered)
 report: reports/mutation.html
 ```
+
+A bigger run also prints `hxmutate: about 4 min left, not counting timeouts` once it has run twice as many mutants as it has workers, from the pace so far.
 
 ## Install
 
@@ -301,7 +303,7 @@ A bigger file like `ConfigData.hx` takes a few minutes. For a quicker first run,
 
 ```
 $ haxelib run hxmutate --mutate src/lime/tools/Asset.hx
-hxmutate: 34 mutants to run, about 4 min, not counting the build or timeouts
+hxmutate: 34 mutants to run
 ...
 hxmutate: 38 mutants, 26 killed, 0 timeout, 8 survived, 4 no coverage, 0 compile errors
 mutation score: 68.4% (76.5% of covered)
@@ -321,7 +323,7 @@ To test Lime's math classes, put this in the root of the checkout:
 
 ```
 $ haxelib run hxmutate
-hxmutate: 734 mutants to run, about 4 min, not counting the build or timeouts
+hxmutate: 734 mutants to run
 ...
 hxmutate: 772 mutants, 556 killed, 0 timeout, 178 survived, 36 no coverage, 2 compile errors
 mutation score: 72.2% (75.7% of covered)

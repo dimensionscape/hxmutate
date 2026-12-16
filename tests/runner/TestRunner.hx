@@ -54,7 +54,7 @@ class TestRunner extends FixtureTest {
 		out.remove('hxmutate: no test framework found: coverageAnalysis is "all"');
 		out.remove('hxmutate: building the tests');
 		out.remove('hxmutate: running the tests without mutants');
-		Assert.isTrue(out[0].startsWith("hxmutate: 1 mutant to run, about "));
+		Assert.isTrue(out[0] == "hxmutate: 1 mutant to run");
 		Assert.isTrue(out[1].startsWith("[1/1] "));
 		Assert.isFalse(FileSystem.exists("fixtures/runner/threshold/.hxmutate"));
 	}

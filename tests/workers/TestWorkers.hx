@@ -95,9 +95,35 @@ class TestWorkers extends FixtureTest {
 		return Runner.run("fixtures/" + fixture, Sys.getCwd(), s -> out.push(s), s -> err.push(s), {concurrency: workers});
 	}
 
+	/** hxmutate.md, "Progress": with one worker the estimate comes once, after the 2nd run; each run here takes a second. **/
+	function testTheEstimateComesOnceFromThePaceOfTheRuns() {
+		Assert.equals(0, runWith("workers/paced", 1));
+		var runs = [for (l in out) if (l.startsWith("[") && l.indexOf("/") > 0) l].length;
+		Assert.isTrue(runs >= 4, 'runs: $runs');
+		Assert.isTrue(Lambda.exists(out, l -> ~/^hxmutate: \d+ mutants to run$/.match(l)), out.join("
+"));
+		var lines = out.filter(l -> l.indexOf(" left, not counting timeouts") > 0);
+		Assert.equals(1, lines.length, out.join("
+"));
+		// It comes after the 2nd run's line and before the 3rd's.
+		var at = out.indexOf(lines[0]);
+		Assert.isTrue(out[at - 1].startsWith("[2/"), out[at - 1]);
+		Assert.isTrue(out[at + 1].startsWith("[3/"), out[at + 1]);
+		// (runs - 2) runs of about a second each: a second or two over, for the starting of the program.
+		var re = ~/^hxmutate: about (\d+) s left, not counting timeouts$/;
+		Assert.isTrue(re.match(lines[0]), lines[0]);
+		var said = Std.parseInt(re.matched(1)), left = runs - 2;
+		Assert.isTrue(said >= left && said <= left * 3, 'said $said s for $left runs');
+	}
+
+	function testAShortRunHasNoEstimate() {
+		Assert.equals(0, runWith("workers/same", 100));
+		Assert.equals(0, out.filter(l -> l.indexOf(" left, not counting timeouts") > 0).length);
+	}
+
 	/** What the run printed, less its time estimate. **/
 	function progress():Array<String> {
-		return [for (l in out) if (!(l.startsWith("hxmutate: ") && l.indexOf(" to run, about ") > 0)) l];
+		return [for (l in out) if (!(l.startsWith("hxmutate: ") && (l.indexOf(" to run") > 0 || l.indexOf(" left, not counting timeouts") > 0))) l];
 	}
 
 	/** `ID STATUS` for each mutant of the report, by file and then in the report's order. **/

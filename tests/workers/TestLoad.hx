@@ -4,6 +4,7 @@ import hxmutate.runner.Config;
 import hxmutate.runner.Load;
 import hxmutate.runner.Load.Loaded;
 import hxmutate.runner.Mutants;
+import hxmutate.runner.Mutants.Estimate;
 import hxmutate.runner.Report.MutantResult;
 import hxmutate.runner.Runner;
 import hxmutate.runner.Selection;
@@ -31,14 +32,54 @@ class TestLoad extends FixtureTest {
 		Assert.equals(5, Load.aloneAtOnce(23));
 	}
 
-	/** time.md: the estimate says what it doesn't count. **/
-	function testTheEstimateSaysWhatItLeavesOut() {
-		Assert.equals("hxmutate: 1053 mutants to run, about 18 s, not counting the C++ build or timeouts", Mutants.announce(1053, 1.0, 58, true));
-		Assert.equals("hxmutate: 1 mutant to run, about 2 s, not counting the build or timeouts", Mutants.announce(1, 2.0));
+	/** hxmutate.md, "Progress": the line after the baseline has the count and no time. **/
+	function testTheFirstLineHasNoTime() {
+		Assert.equals("hxmutate: 1053 mutants to run", Mutants.announce(1053));
+		Assert.equals("hxmutate: 1 mutant to run", Mutants.announce(1));
 		// Several builds: 5 mutants run in 2 builds are 5 mutants, and up to 10 runs (the run's summary says 5 mutants).
-		Assert.equals("hxmutate: 5 mutants to run, up to 10 runs, about 5 s, not counting the build or timeouts", Mutants.announce(10, 1.0, 2, false, 5));
-		Assert.equals("hxmutate: 1 mutant to run, up to 2 runs, about 1 s, not counting the build or timeouts", Mutants.announce(2, 1.0, 2, false, 1));
-		Assert.equals("hxmutate: 5 mutants to run, about 5 s, not counting the build or timeouts", Mutants.announce(5, 1.0, 1, false, 5));
+		Assert.equals("hxmutate: 5 mutants to run, up to 10 runs", Mutants.announce(10, 5));
+		Assert.equals("hxmutate: 1 mutant to run, up to 2 runs", Mutants.announce(2, 1));
+		Assert.equals("hxmutate: 5 mutants to run", Mutants.announce(5, 5));
+	}
+
+	function testTimesAreWrittenInSecondsMinutesAndHours() {
+		Assert.equals("1 s", Mutants.about(0.2));
+		Assert.equals("18 s", Mutants.about(18));
+		Assert.equals("4 min", Mutants.about(240));
+		Assert.equals("4 h 50 min", Mutants.about(4 * 3600 + 50 * 60));
+	}
+
+	/** time.md: the estimate says what it doesn't count; it comes once, after twice as many runs as workers. **/
+	function testTheEstimateComesOnceAfterTwiceTheWorkers() {
+		var clock = 0.0, said:Array<String> = [];
+		var e = new Estimate(100, 4, () -> clock);
+		for (i in 0...7) {
+			clock += 2;
+			e.ran(said.push);
+		}
+		Assert.same([], said);
+		// 8 runs in 16 s: 92 more at 2 s each.
+		clock += 2;
+		e.ran(said.push);
+		Assert.same(["hxmutate: about 3 min left, not counting timeouts"], said);
+		for (i in 0...20) {
+			clock += 2;
+			e.ran(said.push);
+		}
+		Assert.equals(1, said.length);
+	}
+
+	function testAShortRunGetsNoEstimate() {
+		var said:Array<String> = [];
+		var e = new Estimate(7, 4, () -> 0.0);
+		for (i in 0...7)
+			e.ran(said.push);
+		Assert.same([], said);
+		// Nothing is left to wait for when the last run is the 8th.
+		var e = new Estimate(8, 4, () -> 0.0);
+		for (i in 0...8)
+			e.ran(said.push);
+		Assert.same([], said);
 	}
 
 	function testWhatLoadCouldHaveCaused() {
