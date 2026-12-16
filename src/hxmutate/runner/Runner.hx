@@ -187,6 +187,14 @@ class Runner {
 		function said(s:Session):String->Void
 			return s.name == null ? print : line -> print(line.startsWith("hxmutate: ") ? "hxmutate: " + s.name + ": " + line.substr(10) : s.name + ": " + line);
 
+		// A Lime build opens a window for each test run: said once, before the first of them.
+		for (s in sessions) {
+			var tip = Lime.windowTip(s.cfg);
+			if (tip != null) {
+				print(tip);
+				break;
+			}
+		}
 		// The baseline of each build: its tests run with no mutant, which also says what they reach.
 		for (s in sessions) {
 			var plan = s.plan;

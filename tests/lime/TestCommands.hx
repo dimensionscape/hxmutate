@@ -87,4 +87,22 @@ class TestCommands extends utest.Test {
 		Lime.needThisMachine(settings('{"lime": {"target": "neko"}}'), "linux");
 		Assert.pass();
 	}
+
+	function testTheWindowTipIsForWindowsAndMacOnly() {
+		var tip = 'hxmutate: each test run opens a window. If your tests don\'t need one, add "env": {"SDL_VIDEODRIVER": "dummy"} to hxmutate.json';
+		var cfg = settings('{"lime": {"target": "neko"}}');
+		Assert.equals(tip, Lime.windowTip(cfg, "windows"));
+		Assert.equals(tip, Lime.windowTip(cfg, "mac"));
+		Assert.isNull(Lime.windowTip(cfg, "linux"));
+	}
+
+	function testTheWindowTipIsLeftOutWhenTheProjectHasAnAnswer() {
+		Assert.isNull(Lime.windowTip(settings('{"lime": {"target": "neko"}, "env": {"SDL_VIDEODRIVER": "dummy"}}'), "windows"));
+		Assert.isNull(Lime.windowTip(settings('{"lime": {"target": "neko"}, "run": ["./App"]}'), "windows"));
+		// A project that is not a Lime project, and a browser build, open no window.
+		Assert.isNull(Lime.windowTip(settings('{"hxml": "test.hxml"}'), "windows"));
+		Assert.isNull(Lime.windowTip(settings('{"lime": {"target": "html5"}}'), "windows"));
+		// Another variable in env doesn't answer it.
+		Assert.notNull(Lime.windowTip(settings('{"lime": {"target": "neko"}, "env": {"A": "b"}}'), "windows"));
+	}
 }

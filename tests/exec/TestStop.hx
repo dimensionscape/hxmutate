@@ -154,6 +154,9 @@ class TestStop extends FixtureTest {
 		var runN = FileSystem.fullPath("bin/exec-run.n");
 		var project = FileSystem.fullPath("fixtures/exec/ctrlc");
 		var windows = Sys.systemName() == "Windows";
+		var temp = FileSystem.fullPath("bin") + "/ctrlc-temp";
+		hxmutate.Files.deleteAll(temp);
+		FileSystem.createDirectory(temp);
 		var started:Int = 0;
 		var process:Process = null;
 		var text = () -> windows ? (try File.getContent(out) catch (_:Dynamic) "") : "";
@@ -161,14 +164,16 @@ class TestStop extends FixtureTest {
 		var finished = new sys.thread.Lock();
 		if (windows) {
 			// Not Exec.run: hxmutate inherits this process's pipes and keeps them open.
-			var ps = new Process("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tests/exec/start.ps1", runN, project, out, Sys.getCwd()]);
+			var ps = new Process("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tests/exec/start.ps1", runN, project, out, Sys.getCwd(), temp.replace("/", "\\")]);
 			ps.exitCode();
 			started = Std.parseInt(File.getContent(out + ".pid").trim());
 			running[0] = started;
 		} else {
 			Sys.putEnv("HAXELIB_RUN", "1");
+			Sys.putEnv("TMPDIR", temp);
 			process = new Process("neko", [runN, project]);
 			Sys.putEnv("HAXELIB_RUN", "");
+			Sys.putEnv("TMPDIR", "");
 			started = process.getPid();
 			running[0] = started;
 			sys.thread.Thread.create(() -> {
@@ -206,5 +211,12 @@ class TestStop extends FixtureTest {
 		Assert.isTrue(gone(started), "hxmutate has ended");
 		allGone(pidLines(pids));
 		Assert.isFalse(FileSystem.exists("fixtures/exec/ctrlc/reports/mutation.json"), "no report");
+		// The watchdog takes its folder away just after it says so.
+		waited = 0.0;
+		while (FileSystem.readDirectory(temp).length > 0 && waited < 10) {
+			Sys.sleep(0.1);
+			waited += 0.1;
+		}
+		Assert.same([], FileSystem.readDirectory(temp), "nothing is left in the temporary folder");
 	}
 }

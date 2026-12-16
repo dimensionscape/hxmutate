@@ -271,6 +271,8 @@ With `builds`, the same tests on two targets are one report: a mutant in code on
 ]}
 ```
 
+On Windows and macOS, every test run of a Lime build opens a window, several at a time. Before the baseline hxmutate says so, once, and how to run without one: `env` with `SDL_VIDEODRIVER` set to `dummy` (see Configuration). It says nothing on Linux, for `html5`, when `env` sets `SDL_VIDEODRIVER`, or when `run` is given.
+
 Windows is tested. On Linux, CI tries a native Lime run, which needs a virtual display, and it isn't a required check yet. Mac has not been tried at all.
 
 For example, Lime's math tests as a Windows program:
@@ -419,7 +421,7 @@ That only works if nothing changed: hxmutate's version, `hxmutate.json`, `--muta
 hxmutate: starting over: src/Calc.hx changed since the stopped run
 ```
 
-`--fresh` starts over whatever is saved. A finished run removes the saved results. On Windows the exit status after Ctrl-C is the system's, not 130.
+`--fresh` starts over whatever is saved. A finished run removes the saved results. hxmutate leaves nothing in the system's temporary folder: the folder it makes for the process that stops test runs when hxmutate is stopped is gone when a run finishes, stops with an error, or is stopped with Ctrl-C. On Windows the exit status after Ctrl-C is the system's, not 130.
 
 ## In parts
 

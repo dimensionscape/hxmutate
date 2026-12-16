@@ -60,11 +60,16 @@ class Watchdog {
 			try File.saveContent(dir + "/progress", '$done $total') catch (_:Dynamic) {}
 	}
 
-	/** The run is ending by itself: the watchdog has nothing to do. **/
+	/**
+		The run is ending by itself: the watchdog has nothing to do. The run takes the watch folder away
+		itself, `done` first so that the watchdog never takes it for a run that was stopped; a watchdog
+		that finds the folder gone ends.
+	**/
 	public static function stop():Void {
 		if (dir == null)
 			return;
 		try File.saveContent(dir + "/done", "") catch (_:Dynamic) {}
+		wipe(dir);
 		dir = null;
 	}
 
@@ -74,6 +79,11 @@ class Watchdog {
 		var where = args[1];
 		if (owner == null || where == null)
 			return;
+		try loop(owner, where) catch (_:Dynamic) {}
+		wipe(where);
+	}
+
+	static function loop(owner:Int, where:String):Void {
 		while (true) {
 			if (!FileSystem.exists(where) || FileSystem.exists(where + "/done"))
 				break;
@@ -84,7 +94,6 @@ class Watchdog {
 			}
 			Sys.sleep(0.5);
 		}
-		wipe(where);
 	}
 
 	/** hxmutate ended on its own and left its test runs behind: stops them and says so. **/
@@ -101,10 +110,15 @@ class Watchdog {
 		Sys.stdout().flush();
 	}
 
+	/** Takes the watch folder away, `done` last: a watchdog that sees the folder without it takes the run for a stopped one. **/
 	static function wipe(path:String):Void {
 		try {
+			if (!FileSystem.exists(path))
+				return;
 			for (f in FileSystem.readDirectory(path))
-				FileSystem.deleteFile(path + "/" + f);
+				if (f != "done")
+					try FileSystem.deleteFile(path + "/" + f) catch (_:Dynamic) {}
+			try FileSystem.deleteFile(path + "/done") catch (_:Dynamic) {}
 			FileSystem.deleteDirectory(path);
 		} catch (_:Dynamic) {}
 	}

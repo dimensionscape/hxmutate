@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changes you will see
+
+- Nothing hxmutate makes is left in the system's temporary folder when a run ends. Before, a run could leave a `hxmutate-watch-<pid>` folder there, with files in it, when the process that stops test runs was itself stopped.
+- On Windows and macOS, a Lime build says once, before the baseline, that each test run opens a window, and that `env` with `SDL_VIDEODRIVER` set to `dummy` runs without one. It says nothing when `env` sets `SDL_VIDEODRIVER`, when `run` is given, for `html5`, or on Linux.
+
 ### Added
 
 - A run in parts (`--shard K/N`) writes `survivors-KofN.txt` beside `mutation-KofN.json`, and `merge` writes `survivors.txt` in `--out`, so a CI job can show the survivors of each part and of the whole run without splitting the list itself. Each mutant in `mutation.json` now carries `functionName`.
