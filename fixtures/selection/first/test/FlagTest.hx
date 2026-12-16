@@ -12,8 +12,7 @@ class FlagTest extends utest.Test {
 		out.writeString("x
 ");
 		out.close();
-		return sys.io.File.getContent(log).split("
-").length - 1;
+		return sys.io.File.getContent(log).split("\n").length - 1;
 	}
 
 	function check() {

@@ -98,10 +98,8 @@ class TestOnly extends FixtureTest {
 		for (id in ids) {
 			var status = only("reading/onlybuilds", [id]);
 			var a = [for (l in out) if (l.startsWith("a: ")) l], b = [for (l in out) if (l.startsWith("b: ")) l];
-			Assert.equals(1, a.length, out.join("
-"));
-			Assert.equals(1, b.length, out.join("
-"));
+			Assert.equals(1, a.length, out.join("\n"));
+			Assert.equals(1, b.length, out.join("\n"));
 			if (a[0].indexOf(" Killed ") > 0 && b[0].indexOf(" Killed ") > 0) {
 				killedBoth = id;
 				Assert.equals(0, status);
@@ -126,21 +124,16 @@ class TestOnly extends FixtureTest {
 		var gate = idsAt("reading/onlybuilds", "src/Gate.hx", 4);
 		Assert.isTrue(gate.length > 0);
 		only("reading/onlybuilds", [gate[0]]);
-		Assert.equals(0, [for (l in out) if (l.startsWith("a: ")) l].length, out.join("
-"));
-		Assert.equals(1, [for (l in out) if (l.startsWith("b: ")) l].length, out.join("
-"));
+		Assert.equals(0, [for (l in out) if (l.startsWith("a: ")) l].length, out.join("\n"));
+		Assert.equals(1, [for (l in out) if (l.startsWith("b: ")) l].length, out.join("\n"));
 	}
 
 	/** Every build runs its baseline first: a test that doesn't compile in one build stops the run with that build's error. **/
 	function testATestThatOnlyCompilesInOneBuildStopsTheRun() {
 		Assert.equals(2, only("reading/onlybreak", ["000000000000"]));
 		Assert.isTrue(err.length > 0);
-		Assert.stringContains("isNegative", err.join("
-"));
-		Assert.stringContains("a", err.join("
-").split("
-")[0]);
+		Assert.stringContains("isNegative", err.join("\n"));
+		Assert.stringContains("a", err.join("\n").split("\n")[0]);
 		Assert.equals(0, [for (l in out) if (l.indexOf("] ") > 0 && l.indexOf("[") >= 0) l].length, "no mutant ran");
 	}
 }

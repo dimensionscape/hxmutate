@@ -95,8 +95,7 @@ class TestSetup extends FixtureTest {
 		Assert.equals(0, err.length, err.join("\n"));
 		Assert.contains(Baseline.NO_TEST, out);
 		var summary = out.filter(l -> l.startsWith("hxmutate: ") && l.indexOf(" mutant") > 0 && l.indexOf(" killed, ") > 0)[0];
-		Assert.notNull(summary, out.join("
-"));
+		Assert.notNull(summary, out.join("\n"));
 		Assert.stringContains(" 0 killed, 0 timeout, 0 survived, ", summary);
 		Assert.equals(-1, summary.indexOf(", 0 no coverage"), summary);
 	}

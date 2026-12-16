@@ -279,8 +279,7 @@ class Guard {
 		28 bits; two mutants with one number get the later one's next try.
 	**/
 	static function indexOf(key:String, parts:Array<String>):Int {
-		var same = parts.join("
-");
+		var same = parts.join("\n");
 		var n = made.get(same);
 		if (n == null)
 			n = 0;

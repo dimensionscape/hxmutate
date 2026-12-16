@@ -100,11 +100,9 @@ class TestWorkers extends FixtureTest {
 		Assert.equals(0, runWith("workers/paced", 1));
 		var runs = [for (l in out) if (l.startsWith("[") && l.indexOf("/") > 0) l].length;
 		Assert.isTrue(runs >= 4, 'runs: $runs');
-		Assert.isTrue(Lambda.exists(out, l -> ~/^hxmutate: \d+ mutants to run$/.match(l)), out.join("
-"));
+		Assert.isTrue(Lambda.exists(out, l -> ~/^hxmutate: \d+ mutants to run$/.match(l)), out.join("\n"));
 		var lines = out.filter(l -> l.indexOf(" left, not counting timeouts") > 0);
-		Assert.equals(1, lines.length, out.join("
-"));
+		Assert.equals(1, lines.length, out.join("\n"));
 		// It comes after the 2nd run's line and before the 3rd's.
 		var at = out.indexOf(lines[0]);
 		Assert.isTrue(out[at - 1].startsWith("[2/"), out[at - 1]);
