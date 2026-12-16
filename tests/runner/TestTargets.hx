@@ -68,6 +68,8 @@ class TestTargets extends FixtureTest {
 		Assert.isTrue(FileSystem.exists("fixtures/runner/neko/bin/test.n"));
 		// These projects have no test framework: perTest says so once, before the mutants.
 		out.remove('hxmutate: no test framework found: coverageAnalysis is "all"');
+		out.remove('hxmutate: building the tests');
+		out.remove('hxmutate: running the tests without mutants');
 		Assert.equals("hxmutate: 1 mutant to run, about", out[0].substr(0, 32));
 		Assert.stringContains("Killed", out[1]);
 	}
@@ -81,6 +83,8 @@ class TestTargets extends FixtureTest {
 		Assert.equals(0, run("runner/nekorun"));
 		// These projects have no test framework: perTest says so once, before the mutants.
 		out.remove('hxmutate: no test framework found: coverageAnalysis is "all"');
+		out.remove('hxmutate: building the tests');
+		out.remove('hxmutate: running the tests without mutants');
 		Assert.stringContains("Killed", out[1]);
 	}
 }

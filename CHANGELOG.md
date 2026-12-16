@@ -6,6 +6,9 @@
 
 - Nothing hxmutate makes is left in the system's temporary folder when a run ends. Before, a run could leave a `hxmutate-watch-<pid>` folder there, with files in it, when the process that stops test runs was itself stopped.
 - On Windows and macOS, a Lime build says once, before the baseline, that each test run opens a window, and that `env` with `SDL_VIDEODRIVER` set to `dummy` runs without one. It says nothing when `env` sets `SDL_VIDEODRIVER`, when `run` is given, for `html5`, or on Linux.
+- hxmutate prints `hxmutate: building the tests` before the build and `hxmutate: running the tests without mutants` before the baseline, so a long build isn't silence. With `builds` the build is named: `hxmutate: building unit`.
+- The line about files that `mutate` matches but the test build doesn't compile now lists up to ten of them, one to a line, then `and N more`. With one file it names it: `hxmutate: 1 file matches mutate but is not in the test build: src/ui/DeviceUtil.hx`.
+- An unknown field `exclude` in `hxmutate.json` now says how to leave files out: start a pattern in `mutate` with `!`, such as `"!src/ui/Scroller.hx"`.
 
 ### Added
 

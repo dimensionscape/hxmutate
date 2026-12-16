@@ -90,6 +90,10 @@ class TestConfig extends utest.Test {
 		Assert.equals('hxmutate.json: field "ignoreStatic" must be true or false', fails('{"hxml": "t.hxml", "ignoreStatic": "yes"}'));
 	}
 
+	function testExcludeSaysHowToLeaveFilesOut() {
+		Assert.equals('hxmutate.json: unknown field "exclude". To leave files out, start a pattern in mutate with !, such as "!src/ui/Scroller.hx"', fails('{"hxml": "t.hxml", "exclude": ["src/ui/Scroller.hx"]}'));
+	}
+
 	function testErrorsNameTheFileAndField() {
 		Assert.equals('hxmutate.json: one of the fields "hxml", "lime" and "builds" is required', fails('{}'));
 		Assert.equals('hxmutate.json: unknown field "timeout"', fails('{"hxml": "t.hxml", "timeout": 1}'));

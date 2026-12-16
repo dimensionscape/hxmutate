@@ -20,6 +20,8 @@ class TestOnly extends FixtureTest {
 		var status = Runner.run("fixtures/" + fixture, Sys.getCwd(), s -> out.push(s), s -> err.push(s), {only: ids});
 		// These projects have no test framework: perTest says so once, before the mutants (F2).
 		out.remove('hxmutate: no test framework found: coverageAnalysis is "all"');
+		out.remove('hxmutate: building the tests');
+		out.remove('hxmutate: running the tests without mutants');
 		return status;
 	}
 

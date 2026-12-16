@@ -40,6 +40,18 @@ class TestMatching extends utest.Test {
 		Assert.equals(1, Manifest.notInBuild(ROOT, ["src/**/*.hx"], [{file: "src/a/One.hx", hash: ""}]));
 	}
 
+	function testTheSummaryNamesUpToTenFiles() {
+		var files = [for (i in 0...13) 'src/F${i < 10 ? "0" : ""}$i.hx'];
+		Assert.same(["hxmutate: 13 files match mutate but are not in the test build"].concat(files.slice(0, 10).map(f -> "  " + f)).concat(["  and 3 more"]), Manifest.outsideLines(files, "the test build"));
+		Assert.same(["hxmutate: 2 files match mutate but are not in any test build", "  a.hx", "  b.hx"], Manifest.outsideLines(["a.hx", "b.hx"], "any test build"));
+		Assert.same(["hxmutate: 1 file matches mutate but is not in the test build: src/ui/DeviceUtil.hx"], Manifest.outsideLines(["src/ui/DeviceUtil.hx"], "the test build"));
+		Assert.same([], Manifest.outsideLines([], "the test build"));
+	}
+
+	function testFilesNotInBuildNamesThem() {
+		Assert.same(["src/b/Two.hx"], Manifest.filesNotInBuild(ROOT, ["src/**/*.hx"], [{file: "src/a/One.hx", hash: ""}]));
+	}
+
 	static function sorted(a:Array<String>):Array<String> {
 		var b = a.copy();
 		b.sort((x, y) -> x < y ? -1 : x > y ? 1 : 0);

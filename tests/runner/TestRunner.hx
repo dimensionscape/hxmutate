@@ -40,10 +40,20 @@ class TestRunner extends FixtureTest {
 		Assert.isFalse(FileSystem.exists("fixtures/runner/failing/.hxmutate"));
 	}
 
+	function testTheRunSaysWhatItIsStarting() {
+		Assert.equals(1, run("runner/threshold"));
+		var b = out.indexOf("hxmutate: building the tests"), r = out.indexOf("hxmutate: running the tests without mutants");
+		Assert.equals(0, b);
+		Assert.isTrue(r > b);
+		Assert.isTrue(out[r + 1] == 'hxmutate: no test framework found: coverageAnalysis is "all"' || out[r + 1].startsWith("hxmutate: 1 mutant to run"));
+	}
+
 	function testProgress() {
 		Assert.equals(1, run("runner/threshold"));
 		// These projects have no test framework: perTest says so once, before the mutants.
 		out.remove('hxmutate: no test framework found: coverageAnalysis is "all"');
+		out.remove('hxmutate: building the tests');
+		out.remove('hxmutate: running the tests without mutants');
 		Assert.isTrue(out[0].startsWith("hxmutate: 1 mutant to run, about "));
 		Assert.isTrue(out[1].startsWith("[1/1] "));
 		Assert.isFalse(FileSystem.exists("fixtures/runner/threshold/.hxmutate"));

@@ -46,6 +46,15 @@ class TestBuilds extends FixtureTest {
 		Assert.equals("hxmutate: 12 mutants, 8 killed, 0 timeout, 3 survived, 1 no coverage, 0 compile errors", done.out.filter(l -> l.startsWith("hxmutate: 12 mutants"))[0]);
 	}
 
+	function testEachBuildIsNamedBeforeItIsBuilt() {
+		var o = once().out;
+		var names = [for (l in o) if (l.startsWith("hxmutate: building ")) l.substr(19)];
+		Assert.equals(2, names.length);
+		Assert.isFalse(o.indexOf("hxmutate: building the tests") >= 0);
+		for (n in names)
+			Assert.isTrue(o.indexOf('hxmutate: $n: running the tests without mutants') > o.indexOf('hxmutate: building $n'));
+	}
+
 	function testAMutantIsKilledIfEitherBuildKillsIt() {
 		var r = once().report;
 		// Build a doesn't check the limit; build b does.

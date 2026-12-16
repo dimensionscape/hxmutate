@@ -8,6 +8,8 @@ It was loosely inspired by [Stryker](https://stryker-mutator.io).
 
 ```
 $ haxelib run hxmutate
+hxmutate: building the tests
+hxmutate: running the tests without mutants
 hxmutate: 5 mutants to run, about 1 s, not counting the build or timeouts
 [1/5] Survived EqualityOperator src/Calc.hx:3 age > 18
 [2/5] Killed EqualityOperator src/Calc.hx:3 age < 18
@@ -123,6 +125,8 @@ Some survivors can't be killed. In a loop that counts up by one, `i < n` and `i 
 To see the mutants without running anything, use `haxelib run hxmutate --list`. On a big project, work through one file at a time with `--mutate src/Calc.hx`.
 
 A `mutate` pattern that starts with `!` leaves out the files it matches, whatever the order: `["src/**/*.hx", "!src/Macro.hx"]`. `--mutate` works the same way. A pattern that matches no file is named in a warning, and the run goes on.
+
+A file that `mutate` matches but the tests don't compile has no mutants. The summary says how many there are, names up to ten, and counts the rest: `hxmutate: 21 files match mutate but are not in the test build`, then the files, then `and 11 more`.
 
 Add `reports/` and `.hxmutate/` to your `.gitignore` (with `--config`, `.hxmutate-*/` too).
 

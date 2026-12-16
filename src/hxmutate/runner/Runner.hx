@@ -132,6 +132,8 @@ class Runner {
 		Watchdog.start(sweep);
 		for (s in all) {
 			Sys.setCwd(s.plan.runDir);
+			if (options == null || !options.list) // a list is only the mutants
+				print(s.name == null ? 'hxmutate: building the tests' : 'hxmutate: building ${s.name}');
 			s.built = inBuild(s.name, () -> Build.run(s.plan, s.cfg));
 			s.compiled = Manifest.readData(s.plan.manifestPath);
 		}
@@ -179,9 +181,8 @@ class Runner {
 		var only = options == null || options.only == null ? null : Only.select(built, options.only);
 		var onlyIds:Null<Map<String, Bool>> = only == null ? null : [for (m in only.mutants) m.id => true];
 		if (hasFiles) {
-			var outside = Manifest.notInBuild(dir, cfg.mutate, compiledFiles);
-			if (outside > 0)
-				print('hxmutate: $outside files match mutate but are not in ' + (several ? "any test build" : "the test build"));
+			for (line in Manifest.outsideLines(Manifest.filesNotInBuild(dir, cfg.mutate, compiledFiles), several ? "any test build" : "the test build"))
+				print(line);
 		}
 		// With several builds a line says which build it is of: `hxmutate: NAME: ...` for hxmutate's own lines, else `NAME: [1/5] ...`.
 		function said(s:Session):String->Void
@@ -206,6 +207,7 @@ class Runner {
 			if (Plan.page(plan) != null && !FileSystem.exists(plan.workDir + "/" + UtestHook.FRAMEWORK))
 				throw new Failure((s.name == null ? "" : 'build ${s.name}: ') + 'a build that runs in a browser needs a test framework hxmutate knows, and the build has none: a page has no exit status, so the adapter of the test framework tells hxmutate how each test went');
 			Selection.beforeBaseline(plan, s.cfg.tests);
+			print(s.name == null ? 'hxmutate: running the tests without mutants' : 'hxmutate: ${s.name}: running the tests without mutants');
 			s.baselineSeconds = inBuild(s.name, () -> Baseline.run(plan, s.cfg.dryRunTimeoutMinutes, s.coverage));
 			var noTest = Baseline.warnIfNoTest(plan, said(s));
 			var depends = Selection.afterBaseline(plan);

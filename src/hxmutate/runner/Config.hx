@@ -187,7 +187,7 @@ class Config {
 			throw new Failure('$FILE: must be a JSON object');
 		for (f in Reflect.fields(data))
 			if (known.indexOf(f) < 0)
-				throw new Failure('$FILE: unknown field "$f"');
+				throw new Failure('$FILE: unknown field "$f"' + (f == "exclude" ? '. To leave files out, start a pattern in mutate with !, such as "!src/ui/Scroller.hx"' : ""));
 
 		// --- build and run
 		var hxml:Dynamic = Reflect.field(data, "hxml");

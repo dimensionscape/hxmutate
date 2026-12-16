@@ -88,15 +88,32 @@ class Manifest {
 		list (`ManifestData.files`). A folder or file whose name starts with `.` is not looked into.
 	**/
 	public static function notInBuild(root:String, mutate:Array<String>, compiled:Array<ManifestFile>):Int {
+		return filesNotInBuild(root, mutate, compiled).length;
+	}
+
+	/** The files `notInBuild` counts, sorted. **/
+	public static function filesNotInBuild(root:String, mutate:Array<String>, compiled:Array<ManifestFile>):Array<String> {
 		var windows = Sys.systemName() == "Windows";
 		function fold(s:String):String
 			return windows ? s.toLowerCase() : s;
 		var inBuild = [for (f in compiled) fold(f.file) => true];
-		var outside = 0;
-		for (r in matching(root, mutate))
-			if (!inBuild.exists(fold(r)))
-				outside++;
+		var outside = [for (r in matching(root, mutate)) if (!inBuild.exists(fold(r))) r];
+		outside.sort((a, b) -> a < b ? -1 : a > b ? 1 : 0);
 		return outside;
+	}
+
+	/** The summary lines for files outside the build: the count, then up to ten files, then how many more. `where` is "the test build" or "any test build". **/
+	public static function outsideLines(files:Array<String>, where:String):Array<String> {
+		if (files.length == 0)
+			return [];
+		if (files.length == 1)
+			return ['hxmutate: 1 file matches mutate but is not in $where: ${files[0]}'];
+		var lines = ['hxmutate: ${files.length} files match mutate but are not in $where'];
+		for (f in files.slice(0, 10))
+			lines.push("  " + f);
+		if (files.length > 10)
+			lines.push('  and ${files.length - 10} more');
+		return lines;
 	}
 
 	/**
