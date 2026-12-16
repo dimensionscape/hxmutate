@@ -120,9 +120,17 @@ class TestConfig extends utest.Test {
 		Assert.raises(() -> Config.parse('{"hxml": "t.hxml", "mutator": {"includedMutations": ["ArithmeticOperator"], "excludedMutations": ["ArithmeticOperator"]}}'), hxmutate.Failure);
 	}
 
+	/** StringLiteral is a mutator: both lists take its name, and a name in both is an error. **/
+	function testStringLiteralIsAMutatorNameForBothLists() {
+		Assert.same(["StringLiteral"], Config.parse('{"hxml": "t.hxml", "mutator": {"includedMutations": ["StringLiteral"]}}').includedMutators);
+		Assert.same(["StringLiteral"], Config.parse('{"hxml": "t.hxml", "mutator": {"excludedMutations": ["StringLiteral"]}}').excludedMutators);
+		Assert.raises(() -> Config.parse('{"hxml": "t.hxml", "mutator": {"includedMutations": ["StringLiteral"], "excludedMutations": ["StringLiteral"]}}'), hxmutate.Failure);
+	}
+
 	function testExcludedMutationsErrors() {
-		var names = "EqualityOperator, LogicalOperator, ConditionalExpression, BooleanLiteral, ArithmeticOperator, UnaryOperator, UpdateOperator, AssignmentOperator, BlockStatement";
-		Assert.equals('hxmutate.json: field "mutator.excludedMutations" names "StringLiteral", which isn\'t a mutator: they are $names', fails('{"hxml": "t.hxml", "mutator": {"excludedMutations": ["StringLiteral"]}}'));
+		var names = "EqualityOperator, LogicalOperator, ConditionalExpression, BooleanLiteral, ArithmeticOperator, UnaryOperator, UpdateOperator, AssignmentOperator, BlockStatement, StringLiteral";
+		Assert.equals('hxmutate.json: field "mutator.excludedMutations" names "Nope", which isn\'t a mutator: they are $names', fails('{"hxml": "t.hxml", "mutator": {"excludedMutations": ["Nope"]}}'));
+		Assert.equals('hxmutate.json: field "mutator.includedMutations" names "Nope", which isn\'t a mutator: they are $names', fails('{"hxml": "t.hxml", "mutator": {"includedMutations": ["Nope"]}}'));
 		Assert.equals('hxmutate.json: unknown field "mutator.only"', fails('{"hxml": "t.hxml", "mutator": {"only": []}}'));
 		Assert.equals('hxmutate.json: field "mutator.excludedMutations" must be a list of mutator names', fails('{"hxml": "t.hxml", "mutator": {"excludedMutations": "UnaryOperator"}}'));
 		Assert.equals('hxmutate.json: field "mutator" must be an object', fails('{"hxml": "t.hxml", "mutator": []}'));

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- StringLiteral turns a string into `""`, and `""` into `"hxmutate"`. A string with interpolation (`'id-$n'`) becomes `""` too. It is off unless asked for: add `"StringLiteral"` to `mutator.includedMutations`. `mutator.excludedMutations` takes the name as well. It leaves a `case` pattern, a default value, an `inline` variable, a metadata argument and the code string of `__js__`, `__cpp__` and `Syntax.code` calls as written.
+
 ## 0.9.1 - 2026-12-16
 
 hxmutate now says more when a first run goes wrong or takes long, adds `#if` conditions to survivors files, and cleans up after itself.

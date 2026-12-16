@@ -14,6 +14,7 @@ import hxmutate.mutators.BlockStatement;
 import hxmutate.mutators.BooleanLiteral;
 import hxmutate.mutators.ConditionalExpression;
 import hxmutate.mutators.Mutators;
+import hxmutate.mutators.StringLiteral;
 import sys.FileSystem;
 import sys.io.File;
 
@@ -267,6 +268,12 @@ class Mutator {
 			case EConst(CIdent(name)) if (name == "true" || name == "false"):
 				var mutated = BooleanLiteral.literal(site, e, name);
 				mutated == null ? e : mutated;
+			case EConst(CString(s, _)):
+				var mutated = StringLiteral.literal(site, e, s);
+				mutated == null ? e : mutated;
+			case ECall(target, args) if (StringLiteral.isTargetCode(target) && args.length > 0):
+				// The target code stays a constant string; the other arguments are code like any other.
+				at(ECall(w(target), [for (i in 0...args.length) i == 0 ? args[0] : w(args[i])]));
 			case EUnop(OpNot, false, x):
 				var x2 = w(x);
 				var base = at(EUnop(OpNot, false, x2));

@@ -470,6 +470,7 @@ It doesn't rest on other code the tests go through. If a function that a test ca
 - AssignmentOperator swaps `+=` and `-=`, `*=` and `/=`, `<<=` and `>>=`, `&=` and `|=`.
 - BlockStatement empties the body of a `Void` function, and the block of an `if`, `else`, loop, `try` or `catch`.
 - ArithmeticOperator swaps `+` and `-`, `*` and `/`.
+- StringLiteral turns a string into `""`, and `""` into `"hxmutate"`. A string with interpolation (`'id-$n'`) becomes `""` too.
 
 ArithmeticOperator is off unless you ask for it, because before types are known a `+` that joins two strings looks like one that adds numbers, and most of its mutants don't compile. Turn it on with:
 
@@ -477,11 +478,13 @@ ArithmeticOperator is off unless you ask for it, because before types are known 
 { "hxml": "test.hxml", "mutator": { "includedMutations": ["ArithmeticOperator"], } }
 ```
 
+StringLiteral is off unless you ask for it too: in Lime, it would change the name in each `CFFI.load` call that binds a native function, hundreds of mutants that every test kills at start-up. Add `"StringLiteral"` to `includedMutations` to turn it on. It leaves a `case` pattern, a default value, an `inline` variable, a metadata argument and the code string of `untyped __js__(...)`, `js.Syntax.code(...)` and the like as written.
+
 BlockStatement leaves an empty block, a constructor, a block that sets a variable declared without a value, a block with a `return` in an `inline` function, and a block that ends in `return` with a value or in `throw` when that is how its function ends (emptying it would leave no return). AssignmentOperator doesn't swap `*=` and `/=` when the right side is `1` or `-1`, since both give the same value.
 
 A mutant that doesn't compile (a `-` on two strings, say) is reported as `CompileError` and the rest still run. hxmutate leaves out as little as it can: the mutant's own place first, the whole function last. When it has to leave out a whole function or file, it then finds which of its mutants cause the error, and puts the others back. If a macro fails on a mutated file and the compiler doesn't name it, hxmutate finds that file and makes its mutants `CompileError`.
 
-Macros, code inside `macro` blocks, string interpolation, and code your test build doesn't compile are left alone. So is code a macro wrote with a position of yours: a mutant is made only where the source text is the code it replaces. A mutant's text in the report is the branch that was compiled, with the `#if` and `#end` lines left out. An `inline` function or a generic class gets one set of mutants, however many times it's compiled.
+Macros, code inside `macro` blocks, and code your test build doesn't compile are left alone. So is code a macro wrote with a position of yours: a mutant is made only where the source text is the code it replaces. A mutant's text in the report is the branch that was compiled, with the `#if` and `#end` lines left out. An `inline` function or a generic class gets one set of mutants, however many times it's compiled.
 
 To keep hxmutate away from something, mark it `@:noMutate`. That works on a class, a field or an expression. `@:noMutate("LogicalOperator")` turns off just that mutator there.
 
@@ -513,7 +516,6 @@ Exit codes: `0` when the run finished (and the score met `thresholds.break`, if 
 - HashLink, and the other Haxe targets
 - Lime targets other than `neko`, `html5`, `windows`, `linux` and `mac`
 - Building from OpenFL `project.xml` files
-- More mutators (strings)
 
 ## Building from source
 

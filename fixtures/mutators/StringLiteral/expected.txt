@@ -1,0 +1,5 @@
+src/Words.hx:6:10 StringLiteral "ready" -> "" Killed
+src/Words.hx:11:10 StringLiteral "" -> "hxmutate" Killed
+src/Words.hx:16:10 StringLiteral 'id-$n' -> "" Killed
+src/Words.hx:20:10 StringLiteral "id-" -> "" Killed
+src/Words.hx:48:12 StringLiteral "key" -> "" Killed

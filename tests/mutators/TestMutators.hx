@@ -56,4 +56,14 @@ class TestMutators extends FixtureTest {
 	function testBlockStatement() {
 		check("BlockStatement");
 	}
+
+	/** `mutator.includedMutations` turns StringLiteral on: `"ready"`, `""`, `'id-$n'` and a map key have mutants; a `case` pattern, a default value, metadata and target code have none. **/
+	function testStringLiteral() {
+		check("StringLiteral");
+	}
+
+	/** The same code with no `includedMutations`: StringLiteral is off unless asked for, so the one mutant is the `true` of `on()`. **/
+	function testStringLiteralIsOffUnlessAsked() {
+		check("StringLiteralOff");
+	}
 }
