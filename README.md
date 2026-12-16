@@ -110,6 +110,8 @@ $ haxelib run hxmutate --only b35f972822f6
 [1/1] Killed EqualityOperator src/Calc.hx:3 age > 18
 ```
 
+A line ends with `(only when !flash)` when that code is compiled only under a `#if`, after a file's name, a function's or a mutant's; a line shows only what the line above it doesn't. Build the new test under the same condition. A `--shard` part's `survivors-KofN.txt` and the `survivors.txt` of `merge` show the same.
+
 The `&&` to `||` mutant survived because nothing tested a non-citizen, which `canVote(30, false)` now does. Run everything again and all five are killed.
 
 Some survivors can't be killed. In a loop that counts up by one, `i < n` and `i != n` act the same. Put the mutant in `ignore` with a reason and it stops coming back:
@@ -366,7 +368,7 @@ hxmutate reads the hxml you point it at, as it is. You don't need a second copy 
 | --- | --- |
 | `--list` | Print every mutant with its id, and exit without running tests |
 | `--mutate PATTERN` | Mutate these files instead of `mutate`, for this run. Can be repeated |
-| `--only ID` | Run just this mutant, with no report. Can be repeated |
+| `--only ID` | Run just this mutant, with no report. Can be repeated. With `builds`, every build that compiles it runs it and prints its status |
 | `--tests PATTERN` | Run only matching tests, instead of `tests`. Can be repeated |
 | `--concurrency N` | Test N mutants at once, instead of `concurrency` |
 | `--config FILE` | Read the configuration from FILE instead of `hxmutate.json`. FILE and the paths in it are relative to the folder you run in. Each config file keeps its own saved results, in `.hxmutate-NAME/` |

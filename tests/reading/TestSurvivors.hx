@@ -96,6 +96,50 @@ class TestSurvivors extends FixtureTest {
 			Assert.isFalse(line.indexOf("#") >= 0, line);
 	}
 
+	/** `reading.md`: a line ends with the `#if` condition its file, function or mutant is compiled under, and shows only what the line above doesn't. **/
+	function testLinesEndWithTheirConditions() {
+		Assert.equals(0, run("reading/conditions"), err.join("
+"));
+		Assert.equals(readText("fixtures/reading/conditions/expected.txt"), readText("fixtures/reading/conditions/reports/survivors.txt"));
+	}
+
+	/** The parts of a run and their merge show the conditions the whole run does. **/
+	function testPartsAndMergeShowTheSameConditions() {
+		Assert.equals(0, run("reading/conditions"), err.join("
+"));
+		var whole = readText("fixtures/reading/conditions/reports/survivors.txt").split("
+");
+		var dir = "fixtures/reading/conditions/reports/";
+		for (k in 1...3) {
+			out = [];
+			err = [];
+			Assert.equals(0, hxmutate.runner.Runner.run("fixtures/reading/conditions", Sys.getCwd(), s -> out.push(s), s -> err.push(s), hxmutate.runner.Cli.parse(["--shard", '$k/2'])), err.join("
+"));
+			var part = readText(dir + 'survivors-${k}of2.txt');
+			for (l in part.split("
+"))
+				if (l.indexOf("(only when") >= 0)
+					Assert.isTrue(whole.indexOf(l) >= 0, l);
+		}
+		Assert.equals(0, hxmutate.runner.Merge.run("fixtures/reading/conditions", ["reports/mutation-1of2.json", "reports/mutation-2of2.json", "--out", "reports/merged"], s -> {}, s -> err.push(s)), err.join("
+"));
+		var merged = readText(dir + "merged/survivors.txt").split("
+");
+		whole.sort((p, q) -> p < q ? -1 : p > q ? 1 : 0);
+		merged.sort((p, q) -> p < q ? -1 : p > q ? 1 : 0);
+		Assert.same(whole, merged);
+	}
+
+	function testConditionsOfElseif() {
+		var c = new hxmutate.runner.Conditions(["package;", "#if a", "x;", "#elseif b || c", "y;", "#elseif d", "z;", "#else", "w;", "#end"].join("
+"));
+		Assert.equals("a", c.levels(null, 3).mutant);
+		Assert.equals("!a && (b || c)", c.levels(null, 5).mutant);
+		Assert.equals("!a && !(b || c) && d", c.levels(null, 7).mutant);
+		Assert.equals("!a && !(b || c) && !d", c.levels(null, 9).mutant);
+		Assert.isNull(c.levels(null, 1));
+	}
+
 	function testTheTextOfASourceWithDirectives() {
 		var source = ["#if flash", "Std.isOfType", "#else", "Std.is", "#end", "(object, ByteArrayData)"].join("\n");
 		var e = entry("6f1d09c2a4be", 0, 2, 1, 24, "EqualityOperator", "Std.is(object, ByteArrayData) != x", "Calc.sign");

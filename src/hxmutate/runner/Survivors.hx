@@ -40,25 +40,31 @@ class Survivors {
 		var shown = 0;
 		var file:Null<String> = null;
 		var fn:Null<String> = null;
+		var fileKey:Null<String> = null, fnKey:Null<String> = null;
 		for (r in results) {
 			if (r.status != "Survived" && r.status != "NoCoverage")
 				continue;
 			var m = entries.get(r.id);
 			var name = r.functionName != null ? r.functionName : m == null || m.fn == null ? "(function not named)" : m.fn.name;
-			if (r.file != file) {
+			var w = r.onlyWhen;
+			var fileOnly = w == null ? null : w.file, fnOnly = w == null ? null : w.fn;
+			if (r.file + "|" + fileOnly != fileKey) {
 				file = r.file;
+				fileKey = r.file + "|" + fileOnly;
 				fn = null;
-				lines.push(file);
+				fnKey = null;
+				lines.push(file + only(fileOnly));
 				if (files.indexOf(file) < 0)
 					files.push(file);
 			}
-			if (name != fn) {
+			if (name + "|" + fnOnly != fnKey) {
 				fn = name;
-				lines.push("  " + name);
+				fnKey = name + "|" + fnOnly;
+				lines.push("  " + name + only(fnOnly));
 			}
 			if (!texts.exists(file))
 				texts.set(file, (sources.exists(file) ? sources.get(file) : "").replace("\r", "").split("\n"));
-			lines.push("    " + row(r, texts.get(file), m, coverage, builds, perBuild));
+			lines.push("    " + row(r, texts.get(file), m, coverage, builds, perBuild) + only(w == null ? null : w.mutant));
 			shown++;
 		}
 		if (shown == 0)
@@ -66,6 +72,10 @@ class Survivors {
 		lines.push('$shown ${shown == 1 ? "mutant" : "mutants"} to look at in ${files.length} ${files.length == 1 ? "file" : "files"}');
 		return lines.join("\n") + "\n";
 	}
+
+	/** ` (only when !flash)` after a line, or nothing. **/
+	static function only(condition:Null<String>):String
+		return condition == null ? "" : ' (only when $condition)';
 
 	/** `Survived   ID LINE:COLUMN MUTATOR ORIGINAL -> REPLACEMENT`, and the test classes for a `Survived` one. **/
 	static function row(r:MutantResult, source:Array<String>, m:Null<ManifestEntry>, coverage:Null<CoverageData>, builds:Null<Array<SurvivorBuild>>,

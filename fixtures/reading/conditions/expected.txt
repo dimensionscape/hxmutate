@@ -1,0 +1,8 @@
+src/Wrap.hx (only when !flash)
+  Wrap.plain
+    Survived   b98f965e4b1b 6:10 EqualityOperator a == 1 -> a != 1
+  Wrap.gated (only when !js)
+    Survived   4cb5c68c257d 11:10 EqualityOperator a == 2 -> a != 2
+  Wrap.inner
+    Survived   3c089e3d9d84 19:10 EqualityOperator a == 4 -> a != 4 (only when !neko)
+3 mutants to look at in 1 file

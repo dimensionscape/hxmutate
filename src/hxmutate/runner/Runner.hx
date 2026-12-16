@@ -224,9 +224,9 @@ class Runner {
 			for (s in sessions) {
 				Sys.setCwd(s.plan.runDir);
 				Selection.useTests(s.cfg.tests);
-				var mine = Builds.notKilled(Builds.only(s.built, onlyIds), killed);
+				// Every build that compiles a mutant tests it, one that another build killed included: the status is printed for each build.
+				var mine = Builds.only(s.built, onlyIds);
 				s.results = Mutants.run(s.plan, mine, Mutants.timeout(s.load.seconds, s.cfg), said(s), s.reached, s.selected, ignores, s.load.workers, null, s.load);
-				Builds.addKilled(s, killed);
 			}
 			var named = Builds.merge(only, [for (s in sessions) s]);
 			Saved.clean(root);
@@ -331,6 +331,10 @@ class Runner {
 		for (r in results)
 			if (fnOf.exists(r.id))
 				r.functionName = fnOf.get(r.id);
+		var firstLine = new Map<String, Int>();
+		for (m in built.mutants)
+			if (m.fn != null)
+				firstLine.set(m.id, m.fn.first);
 
 		var sources = new Map<String, String>();
 		for (r in results)
@@ -340,6 +344,13 @@ class Runner {
 		var sets = [for (s in sessions) if (s.selected != null) {build: s.name, selected: s.selected}];
 		if (sets.length > 0)
 			testFiles = TestFiles.buildAll(sets);
+		var conditions = new Map<String, Conditions>();
+		for (r in results)
+			if (r.status == "Survived" || r.status == "NoCoverage") {
+				if (!conditions.exists(r.file))
+					conditions.set(r.file, new Conditions(sources.get(r.file)));
+				r.onlyWhen = conditions.get(r.file).levels(firstLine.get(r.id), r.location.start.line);
+			}
 		var report = Report.build(dir, results, sources, testFiles);
 		var reportDir = sessions[0].plan.reportDir;
 		mkdirs(reportDir);

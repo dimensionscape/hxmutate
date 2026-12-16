@@ -182,6 +182,17 @@ class Merge {
 							copy.killedBy = (m.killedBy : Array<String>).copy();
 						if (Std.isOfType(m.functionName, String))
 							copy.functionName = m.functionName;
+						if (m.onlyWhen != null && Reflect.isObject(m.onlyWhen))
+							{
+							var w:Conditions.OnlyWhen = {};
+							if (Std.isOfType(m.onlyWhen.file, String))
+								w.file = m.onlyWhen.file;
+							if (Std.isOfType(m.onlyWhen.fn, String))
+								w.fn = m.onlyWhen.fn;
+							if (Std.isOfType(m.onlyWhen.mutant, String))
+								w.mutant = m.onlyWhen.mutant;
+							copy.onlyWhen = w;
+						}
 						byId.set(id, copy);
 						order.push(copy);
 						continue;

@@ -77,4 +77,68 @@ class TestOnly extends FixtureTest {
 		for (line in out)
 			Assert.stringContains(" Killed ", line);
 	}
+
+	// --- builds (`reading.md`, "Testing one mutant again": with `builds`, every build that compiles the mutant tests it)
+
+	/** The ids of `--list` with the line `LINE` of `src/FILE` in their text. **/
+	function idsAt(fixture:String, file:String, line:Int):Array<String> {
+		start();
+		Runner.run("fixtures/" + fixture, Sys.getCwd(), s -> out.push(s), s -> err.push(s), {list: true});
+		return [for (l in out) if (l.indexOf(file + ":" + line + ":") > 0 && ~/^[0-9a-f]{12} /.match(l)) l.substr(0, 12)];
+	}
+
+	/** A mutant both builds compile and both kill is run in both, with a line for each; it is `Killed`, so the exit status is 0. **/
+	function testEachBuildThatCompilesTheMutantRunsIt() {
+		// Calc.isAdult has `age >= 18`, on line 3: the replacement `false` is killed by the tests of a and of b.
+		var ids = idsAt("reading/onlybuilds", "src/Calc.hx", 3).filter(id -> true);
+		Assert.isTrue(ids.length > 0);
+		var killedBoth = null;
+		for (id in ids) {
+			var status = only("reading/onlybuilds", [id]);
+			var a = [for (l in out) if (l.startsWith("a: ")) l], b = [for (l in out) if (l.startsWith("b: ")) l];
+			Assert.equals(1, a.length, out.join("
+"));
+			Assert.equals(1, b.length, out.join("
+"));
+			if (a[0].indexOf(" Killed ") > 0 && b[0].indexOf(" Killed ") > 0) {
+				killedBoth = id;
+				Assert.equals(0, status);
+			}
+		}
+		Assert.notNull(killedBoth, "a mutant killed in both builds");
+	}
+
+	/** The status is the one the builds give together: killed by one of them is `Killed`, even where the other build lets it survive. **/
+	function testTheExitStatusIsTheCombinedStatus() {
+		var survivesInA = null;
+		for (id in idsAt("reading/onlybuilds", "src/Calc.hx", 3)) {
+			only("reading/onlybuilds", [id]);
+			var a = [for (l in out) if (l.startsWith("a: ")) l][0], b = [for (l in out) if (l.startsWith("b: ")) l][0];
+			if (a.indexOf(" Survived ") > 0 && b.indexOf(" Killed ") > 0) {
+				survivesInA = id;
+				Assert.equals(0, only("reading/onlybuilds", [id]), "Killed in b is Killed");
+			}
+		}
+		Assert.notNull(survivesInA, "a mutant that survives in a and is killed in b");
+		// Gate is not in build a: only b runs it.
+		var gate = idsAt("reading/onlybuilds", "src/Gate.hx", 4);
+		Assert.isTrue(gate.length > 0);
+		only("reading/onlybuilds", [gate[0]]);
+		Assert.equals(0, [for (l in out) if (l.startsWith("a: ")) l].length, out.join("
+"));
+		Assert.equals(1, [for (l in out) if (l.startsWith("b: ")) l].length, out.join("
+"));
+	}
+
+	/** Every build runs its baseline first: a test that doesn't compile in one build stops the run with that build's error. **/
+	function testATestThatOnlyCompilesInOneBuildStopsTheRun() {
+		Assert.equals(2, only("reading/onlybreak", ["000000000000"]));
+		Assert.isTrue(err.length > 0);
+		Assert.stringContains("isNegative", err.join("
+"));
+		Assert.stringContains("a", err.join("
+").split("
+")[0]);
+		Assert.equals(0, [for (l in out) if (l.indexOf("] ") > 0 && l.indexOf("[") >= 0) l].length, "no mutant ran");
+	}
 }

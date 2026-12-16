@@ -9,6 +9,8 @@
 
 ### Added
 
+- A line of `survivors.txt` ends with the `#if` condition its file, function or mutant is compiled under, such as `(only when !flash)`. `--shard` parts and `merge` show the same, and each mutant in `mutation.json` has `onlyWhen`.
+- With `builds`, `--only` tests the mutant in every build that compiles it, one that another build killed included, and prints its status for each build.
 - A run in parts (`--shard K/N`) writes `survivors-KofN.txt` beside `mutation-KofN.json`, and `merge` writes `survivors.txt` in `--out`, so a CI job can show the survivors of each part and of the whole run without splitting the list itself. Each mutant in `mutation.json` now carries `functionName`.
 
 ## 0.9.0 - 2026-12-14
