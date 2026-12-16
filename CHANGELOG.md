@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.9.1 - 2026-12-16
+
+hxmutate now says more when a first run goes wrong or takes long, adds `#if` conditions to survivors files, and cleans up after itself.
 
 ### Changes you will see
 

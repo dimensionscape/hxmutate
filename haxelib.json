@@ -4,9 +4,9 @@
   "license": "MIT",
   "tags": ["test", "testing", "mutation", "cross"],
   "description": "Mutation testing for Haxe. Finds the code your tests don't actually check.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "classPath": "src",
-  "releasenote": "--config, ! patterns in mutate, --shard and merge, --incremental, and two fixes found on Lime.",
+  "releasenote": "Clearer messages on a first run (building and running lines, files outside the build, a hint for exclude, a window tip for Lime), #if conditions in survivors files, --only across builds, and no files left in the temporary folder.",
   "contributors": ["Dimensionscape"],
   "dependencies": {}
 }
