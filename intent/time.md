@@ -10,10 +10,10 @@ Example: with 16 workers, a run has 22 mutants that loop forever, each stopped a
 
 ## What the estimate leaves out
 
-The line before the first mutant says what its estimate doesn't count: the build, and mutants that time out.
+The estimate (see Progress in `hxmutate.md`) says what it doesn't count: mutants that time out.
 
 ```
-hxmutate: 1053 mutants to run, about 18 s, not counting the C++ build or timeouts
+hxmutate: about 18 s left, not counting timeouts
 ```
 
 The summary at the end says how long the timeouts took, when there were any.

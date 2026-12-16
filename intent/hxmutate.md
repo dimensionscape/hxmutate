@@ -261,11 +261,15 @@ Before it builds, and before the baseline, hxmutate prints a line saying what it
 
 Example: `hxmutate: building the tests` and then `hxmutate: running the tests without mutants`. With `builds`, the first names the build: `hxmutate: building unit`.
 
-After the baseline, hxmutate prints how many test runs it will make and how long they will take if each takes as long as the baseline:
+After the baseline, hxmutate prints how many test runs it will make:
 
 ```
-hxmutate: 3219 mutants to run, about 4 h 50 min
+hxmutate: 3219 mutants to run
 ```
+
+Once twice as many runs as there are workers have finished, it prints how long the rest will take at the pace of those runs. The estimate so counts what a run really does, such as running only the tests that reach its mutant, rather than the whole baseline. A run with fewer mutants than that gets no estimate.
+
+Example: with 16 workers, after the 32nd run has finished, `hxmutate: about 4 min left, not counting timeouts`.
 
 Then it prints one line as each mutant finishes: its place in the run, its status, mutator, file and line, and its replacement.
 
