@@ -19,6 +19,14 @@ A line has the status, the id, the line and column, the mutator, the original an
 
 When nothing survived and everything was reached, the file holds the one line `0 mutants to look at`.
 
+When the code of a file, a function or a mutant is compiled only under a `#if`, its line ends with the condition, such as `(only when !flash)`. A line shows only what the line above it doesn't. After `#elseif` or `#else`, the condition is the ones before it negated, joined with `&&`. A test written for that code has to be built under the same condition: on a target where the condition is false, the class or the method may be another one, or not exist.
+
+```
+src/openfl/geom/Point.hx (only when !flash)
+  Point.equals
+    Survived   4b2e90c1d7a3 158:10 LogicalOperator x == toCompare.x && y == toCompare.y -> x == toCompare.x || y == toCompare.y   tests: PointTest
+```
+
 ## Testing one mutant again
 
 `--only ID`, any number of times, runs just those mutants and prints their statuses. It builds, runs the baseline, and tests the mutants named; it writes no report and checks no threshold. The exit status is 0 when every mutant named is `Killed` or `Timeout`, and 1 otherwise.
@@ -26,6 +34,10 @@ When nothing survived and everything was reached, the file holds the one line `0
 An id that names no mutant is an error (see Exit status in `hxmutate.md`): after an edit to the mutant's function its id may have changed, and the message says to list them again with `--list`.
 
 Example: `6f1d09c2a4be` survived. A test for `Calc.sign(0)` is added, and `haxelib run hxmutate --only 6f1d09c2a4be` prints `[1/1] Killed EqualityOperator src/Calc.hx:13 x >= 0` and exits with status 0.
+
+With `builds` (see `builds.md`), `--only` tests each mutant named in every build that compiles it, and prints its status in each build. Its status, and so the exit status, is the one the builds give together (One status from several builds in `builds.md`). Every build runs its baseline first, so a new test that doesn't build, or fails, on one of the targets stops the run with that build's error.
+
+Example: `builds` has `unit-neko` and `unit-hl`, the same tests built for Neko and HashLink. A test for `Point.equals` is added, and `--only 4b2e90c1d7a3` prints `Killed` for `unit-neko` and for `unit-hl`. Had the test called a function that is only there `#if neko`, the `unit-hl` build would have stopped the run with the compiler's error.
 
 ## Mutants no test can kill
 

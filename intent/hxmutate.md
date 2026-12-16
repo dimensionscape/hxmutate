@@ -61,6 +61,10 @@ Example: with only lix's `haxe.cmd` on the `PATH` and no `haxe.exe`, `haxelib ru
 
 A missing or unreadable `hxmutate.json`, a missing `hxml` field, or an unknown field is an error (see Exit status), and the message names the file and the field.
 
+An unknown field named `exclude` is most likely meant to leave files out, so its message also says how: with a `!` pattern in `mutate`.
+
+Example: `"exclude": ["src/ui/Scroller.hx"]` stops the run with `hxmutate: hxmutate.json: unknown field "exclude". To leave files out, start a pattern in mutate with !, such as "!src/ui/Scroller.hx"`.
+
 A pattern in `mutate` that starts with `!` leaves out the files it matches. A file is mutated when it matches a pattern without `!` and none with it, whatever the order of the patterns. The same holds for `--mutate`. A pattern that matches no file, with or without `!`, is named in a warning, and the run goes on.
 
 Example: `"mutate": ["src/**/*.hx", "!src/macros/**/*.hx"]` mutates every file under `src` but those under `src/macros`. With `"!src/Macro.hx"` and no such file, the run prints `hxmutate: warning: "!src/Macro.hx" in mutate matches no file`.
@@ -164,9 +168,9 @@ Example: a build macro in `src/macros/Build.hx` adds a `toString` method to `src
 
 ### Files outside the build
 
-A file that `mutate` matches but the test build doesn't compile has no mutants. The summary says how many such files there are.
+A file that `mutate` matches but the test build doesn't compile has no mutants. The summary says how many such files there are, and names up to ten of them, one to a line, with how many more there are.
 
-Example: `mutate` matches 50 files and the tests import 29 of them. The run mutates the 29, and prints `hxmutate: 21 files match mutate but are not in the test build`.
+Example: `mutate` matches 50 files and the tests import 29 of them. The run mutates the 29, and prints `hxmutate: 21 files match mutate but are not in the test build`, then ten of the files and `and 11 more`. With one such file it prints `hxmutate: 1 file matches mutate but is not in the test build: src/ui/DeviceUtil.hx`.
 
 ## Mutant switching
 
@@ -253,6 +257,10 @@ Example: 42 mutants, of which 35 are killed, 2 time out and 5 survive, score 88.
 
 ## Progress
 
+Before it builds, and before the baseline, hxmutate prints a line saying what it is starting, so that a build of several minutes isn't silence.
+
+Example: `hxmutate: building the tests` and then `hxmutate: running the tests without mutants`. With `builds`, the first names the build: `hxmutate: building unit`.
+
 After the baseline, hxmutate prints how many test runs it will make and how long they will take if each takes as long as the baseline:
 
 ```
@@ -293,6 +301,8 @@ Example: with `@:noMutate("ConditionalExpression")` on a function containing `if
 ## Working files
 
 hxmutate keeps its working files in `.hxmutate/` in the project folder. It writes nothing else in the project but the report in `reportDir` and the output of the test build.
+
+Whatever hxmutate puts in the system's temporary folder is gone when the run ends: when it finishes, when it stops with an error, and when it is stopped with Ctrl-C.
 
 A run that stops with exit status 2 writes no report and doesn't create `reportDir`.
 

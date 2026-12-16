@@ -24,6 +24,10 @@ Each test run starts the application that Lime built, the file `lime display TAR
 
 Example: on a Linux machine with no display, `"run": ["xvfb-run", "-a", "bin/neko/bin/TestMain"]` runs each test run under a virtual display.
 
+On Windows and macOS, every test run of a Lime build opens a window, several at a time. Unless `env` sets `SDL_VIDEODRIVER` or `run` is given, hxmutate says so once, before the baseline, with how to run without one.
+
+Example: `hxmutate: each test run opens a window. If your tests don't need one, add "env": {"SDL_VIDEODRIVER": "dummy"} to hxmutate.json`.
+
 ## Lime targets
 
 `neko` is the Lime target hxmutate supports. Any other is an error that names it and the ones supported.
