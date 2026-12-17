@@ -30,12 +30,13 @@ typedef CppSource = {
 	Reads the C++ compiler's errors in a build's output, and says which Haxe file a generated C++
 	file is made from. hxcpp compiles the C++ it generates in the build folder (`src/pkg/X.cpp`,
 	`include/pkg/X.h`), and prints the compiler's own messages: MSVC's `FILE(LINE): error C1234: ...`
-	or gcc's and clang's `FILE:LINE:COL: error: ...`. A generated file names its Haxe file in its
-	stack frames, and marks the Haxe lines in `HXLINE(n)`.
+	or gcc's and clang's `FILE:LINE:COL: error: ...`. hxcpp prints a failed compile's output after
+	`Error: `, so the first line can start with it: clang's first line is its first error. A generated
+	file names its Haxe file in its stack frames, and marks the Haxe lines in `HXLINE(n)`.
 **/
 class CppErrors {
-	static var msvc = ~/^(.+?)\((\d+)(?:,\d+)?\)\s*:\s*((?:fatal )?error\s+C\d+\s*:.*)$/;
-	static var gcc = ~/^(.+?):(\d+):(?:\d+:)?\s*((?:fatal )?error:.*)$/;
+	static var msvc = ~/^(?:Error:\s+)?(.+?)\((\d+)(?:,\d+)?\)\s*:\s*((?:fatal )?error\s+C\d+\s*:.*)$/;
+	static var gcc = ~/^(?:Error:\s+)?(.+?):(\d+):(?:\d+:)?\s*((?:fatal )?error:.*)$/;
 	static var frame = ~/STACK_FRAME\((?:_hx_pos_\w+,)?\s*"([^"]*)"/;
 	static var source = ~/"([^"\n]*\.hx)"/;
 	static var haxeLine = ~/^\s*HX(?:LINE|DLIN)\(\s*(\d+)\)/;

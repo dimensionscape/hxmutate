@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- On macOS, a mutant that Haxe accepts and clang rejects gets clang's message and the Haxe line as its `statusReason`, as it does on Windows and Linux. hxcpp prints the first line of a failed compile after `Error: `, and with clang that line is the error, which hxmutate didn't read.
+
 ## 0.9.2 - 2026-12-17
 
 hxmutate has a StringLiteral mutator, off unless asked for, and spends less time on runs that time out.

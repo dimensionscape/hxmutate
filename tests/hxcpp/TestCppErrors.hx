@@ -33,6 +33,22 @@ class TestCppErrors extends utest.Test {
 		Assert.equals("include/pack/Buffer.h", e[1].file);
 	}
 
+	/** hxcpp prints a failed compile's output after `Error: `, so clang's first error, the first line it prints, starts with it. **/
+	function testClangAfterHxcppsErrorPrefix() {
+		var e = CppErrors.parse("Error: src/Buffer.cpp:45:9: error: use of undeclared identifier 'hxm_not_written'\n   45 |   return hxm_not_written(a, b);\n      |          ^\n1 error generated.", "/p/out");
+		Assert.equals(1, e.length);
+		Assert.equals("src/Buffer.cpp", e[0].file);
+		Assert.equals(45, e[0].line);
+		Assert.equals("error: use of undeclared identifier 'hxm_not_written'", e[0].message);
+	}
+
+	function testMsvcAfterHxcppsErrorPrefix() {
+		var e = CppErrors.parse("Error: ./src/Buffer.cpp(39): error C3861: 'hxm_not_written': identifier not found", "C:/p/out");
+		Assert.equals(1, e.length);
+		Assert.equals("src/Buffer.cpp", e[0].file);
+		Assert.equals(39, e[0].line);
+	}
+
 	function testAnErrorOutsideTheBuildFolderHasNoFile() {
 		var e = CppErrors.parse("C:/HaxeToolkit/haxe/lib/hxcpp/4,3,2/include/hx/Object.h(10): error C2143: syntax error", "C:/p/out");
 		Assert.equals(1, e.length);
