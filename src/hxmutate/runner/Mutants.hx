@@ -5,6 +5,8 @@ import hxmutate.runner.Load.Loaded;
 import hxmutate.runner.Config.Settings;
 import hxmutate.runner.Plan.PlanData;
 import hxmutate.runner.Report.MutantResult;
+import hxmutate.runner.Selection.OnStop.Accept;
+import hxmutate.runner.Selection.OnStop.Retry;
 import hxmutate.runner.Selection.Selected;
 
 /**
@@ -140,7 +142,8 @@ class Mutants {
 				// A run stopped at the limit is confirmed by one more run (thread 60fec781e6c4), and a selected run that ran no test is run again with every test: `Selection.test`.
 				var choice = selected == null ? null : selected.choices.get(m.id);
 				var limit = choice == null ? timeout : Selection.timeout(choice, selected.observed, selected.cfg, load == null ? 1.0 : load.scale);
-				var run = Selection.test(plan, m.id, worker, choice, limit, timeout);
+				// With a check alone at the end, a run stopped at the limit is a `Timeout` that the check decides (`time.md`, "One long try for a timeout").
+				var run = Selection.test(plan, m.id, worker, choice, limit, timeout, alone ? Accept : Retry);
 				r.duration = run.seconds * 1000;
 				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
 				if (r.status == "Killed" && selected != null)

@@ -5,6 +5,7 @@ import hxmutate.runner.Config.Settings;
 import hxmutate.runner.Exec.ExecResult;
 import hxmutate.runner.Plan.PlanData;
 import hxmutate.runner.Report.MutantResult;
+import hxmutate.runner.Selection.OnStop;
 import hxmutate.runner.Selection.Selected;
 
 /** What the run learns about the tests under load, and what the mutants' runs need of it. **/
@@ -114,7 +115,7 @@ class Load {
 	/**
 		Runs again, after every other run, each of `jobs` (indices into `built.mutants`) whose verdict load
 		could have caused, a few at a time (`aloneAtOnce`). The status of that run replaces the first. It is
-		run as any run is, so a run stopped at its limit is tried again at three times the limit. The lines
+		one run, with three times the limit (`time.md`, "One long try for a timeout"). The lines
 		are printed in the order of `jobs`, whatever the order the runs end in.
 	**/
 	public static function checkAlone(plan:PlanData, built:Built, results:Array<MutantResult>, jobs:Array<Int>, selected:Null<Selected>, load:Loaded, saved:Null<Saved>, print:String->Void):Void {
@@ -136,7 +137,7 @@ class Load {
 				var was = r.status;
 				var choice = selected == null ? null : selected.choices.get(m.id);
 				var limit = choice == null ? load.aloneTimeout : Selection.timeout(choice, selected.observed, selected.cfg);
-				var run = Selection.test(plan, m.id, worker, choice, limit, load.aloneTimeout);
+				var run = Selection.test(plan, m.id, worker, choice, limit, load.aloneTimeout, Long);
 				lock.acquire();
 				r.duration = run.seconds * 1000;
 				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");

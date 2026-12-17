@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes you will see
+
+- With more than one worker, a run stopped at its limit is no longer run again at three times the limit while the other runs go on: it is a `Timeout`, and the check alone at the end runs it once, with three times the limit. The verdicts are the same, and a mutant that never ends is stopped twice instead of four times. With one worker a stopped run still gets its second try.
+
 ### Added
 
 - StringLiteral turns a string into `""`, and `""` into `"hxmutate"`. A string with interpolation (`'id-$n'`) becomes `""` too. It is off unless asked for: add `"StringLiteral"` to `mutator.includedMutations`. `mutator.excludedMutations` takes the name as well. It leaves a `case` pattern, a default value, an `inline` variable, a metadata argument and the code string of `__js__`, `__cpp__` and `Syntax.code` calls as written.

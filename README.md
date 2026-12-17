@@ -401,7 +401,7 @@ Unless `coverageAnalysis` is `perTest`, it can't tell which test it was, so it h
 hxmutate: the tests fail when 16 run at once: using 8 workers
 ```
 
-Any `Timeout`, and any mutant killed by an unreliable test, is run again alone at the end, a few at a time (a quarter of the workers, at least one), and the new status replaces the old one:
+Any `Timeout`, and any mutant killed by an unreliable test, is run again alone at the end, a few at a time (a quarter of the workers, at least one), and the new status replaces the old one. A run stopped at its limit isn't run again while the others go on: the run alone has three times the limit, and that is the only second try:
 
 ```
 hxmutate: alone: Survived (was Timeout) EqualityOperator src/Calc.hx:3 age > 18
@@ -499,7 +499,7 @@ To keep hxmutate away from something, mark it `@:noMutate`. That works on a clas
 | `Ignored` | It's in `ignore`, or `ignoreStatic` skipped it. Not counted |
 | `CompileError` | The mutant didn't compile. Not counted |
 
-The time limit is `baseline × timeoutFactor + timeoutMS`, where the baseline is how long your tests take with no mutant. A mutant that hits the limit gets a second try at three times the limit, so a busy machine doesn't turn a survivor into a timeout.
+The time limit is `baseline × timeoutFactor + timeoutMS`, where the baseline is how long your tests take with no mutant. A mutant that hits the limit gets a second try at three times the limit, so a busy machine doesn't turn a survivor into a timeout. With more than one worker that second try is the check alone at the end (see Several at once), so a mutant that never ends is stopped twice, not four times.
 
 The score is killed plus timeouts, out of everything except compile errors and ignored mutants. The score in brackets also leaves out `NoCoverage`, so it judges only the code your tests reach. Before any mutant runs, your tests must pass on their own; if they don't, hxmutate stops.
 

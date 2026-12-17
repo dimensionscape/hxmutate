@@ -154,6 +154,85 @@ class TestLoad extends FixtureTest {
 		Assert.same(alone, statusesOf("workers/slow"));
 	}
 
+	/** time.md, "One long try for a timeout": the runs each mutant got, from the files the fixture's test leaves. **/
+	function runsOf(fixture:String):Array<Int> {
+		var dir = "fixtures/" + fixture + "/out";
+		var counts = new Map<String, Int>();
+		for (f in FileSystem.readDirectory(dir))
+			if (f.startsWith("ran-")) {
+				var id = f.substring(4, f.lastIndexOf("-"));
+				counts.set(id, (counts.exists(id) ? counts.get(id) : 0) + 1);
+			}
+		var list = [for (n in counts) n];
+		list.sort((a, b) -> a - b);
+		return list;
+	}
+
+	function cleanOnce(always:Bool):Void {
+		var dir = "fixtures/workers/once/out";
+		if (FileSystem.exists(dir))
+			for (f in FileSystem.readDirectory(dir))
+				FileSystem.deleteFile(dir + "/" + f);
+		else
+			FileSystem.createDirectory(dir);
+		if (always)
+			sys.io.File.saveContent(dir + "/always", "");
+	}
+
+	/** With 1 worker, a run stopped at its limit is run once more at three times it: the second run decides. **/
+	function testOneWorkerGivesAStoppedRunASecondTry() {
+		cleanOnce(false);
+		Assert.equals(0, runWith("workers/once", 1));
+		var runs = runsOf("workers/once");
+		Assert.isTrue(runs.length >= 2, "" + runs);
+		for (n in runs)
+			Assert.equals(2, n);
+		Assert.equals(0, linesWith("hxmutate: alone: ").length);
+		Assert.equals(-1, statusesOf("workers/once").join(" ").indexOf("Timeout"));
+	}
+
+	/** With 1 worker, a mutant that never ends is stopped twice: at its limit and at three times it. **/
+	function testOneWorkerStopsAMutantThatNeverEndsTwice() {
+		cleanOnce(true);
+		Assert.equals(0, runWith("workers/once", 1));
+		for (n in runsOf("workers/once"))
+			Assert.equals(2, n);
+		Assert.equals(0, linesWith("hxmutate: alone: ").length);
+		Assert.isTrue(statusesOf("workers/once").join(" ").indexOf("Timeout") >= 0);
+	}
+
+	/**
+		With 2 workers a run stopped at its limit isn't run again while the others go on: it is a `Timeout` and
+		the check alone is the second run. The verdicts are those of 1 worker.
+	**/
+	function testManyWorkersLeaveAStoppedRunToTheCheckAlone() {
+		cleanOnce(false);
+		Assert.equals(0, runWith("workers/once", 1));
+		var one = statusesOf("workers/once");
+		cleanOnce(false);
+		Assert.equals(0, runWith("workers/once", 2));
+		var runs = runsOf("workers/once");
+		Assert.isTrue(runs.length >= 2, "" + runs);
+		for (n in runs)
+			Assert.equals(2, n);
+		// Had the first run been run again at once, nothing would have been left to check alone.
+		Assert.isTrue(linesWith("(was Timeout)").length >= 2, out.join("\n"));
+		Assert.same(one, statusesOf("workers/once"));
+	}
+
+	/** With 2 workers a mutant that never ends is stopped twice (at its limit, then alone at three times it), not four times. **/
+	function testManyWorkersStopAMutantThatNeverEndsTwice() {
+		cleanOnce(true);
+		Assert.equals(0, runWith("workers/once", 2));
+		var runs = runsOf("workers/once");
+		Assert.isTrue(runs.length >= 2, "" + runs);
+		for (n in runs)
+			Assert.equals(2, n);
+		for (l in linesWith("hxmutate: alone: "))
+			Assert.stringContains("alone: Timeout (was Timeout)", l);
+		Assert.isTrue(linesWith("hxmutate: alone: ").length >= 2, out.join("\n"));
+	}
+
 	/** Without `perTest` a failing load round halves the workers, down to 1. **/
 	function testWithoutPerTestTheWorkersAreHalved() {
 		Assert.equals(0, runWith("workers/lockall", 1));

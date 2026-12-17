@@ -45,6 +45,16 @@ typedef Choice = {
 	reachedBy:Array<String>
 }
 
+/** What follows a run stopped at its limit (`time.md`, "One long try for a timeout"). **/
+enum OnStop {
+	/** One more run with three times the limit; it decides. **/
+	Retry;
+	/** Nothing: the run is a `Timeout`, which the check alone decides. **/
+	Accept;
+	/** One run only, with three times the limit. **/
+	Long;
+}
+
 /** What `Mutants.run` needs to run each mutant with the tests it was given. **/
 typedef Selected = {
 	choices:Map<String, Choice>,
@@ -301,17 +311,19 @@ class Selection {
 	}
 
 	/**
-		The run of mutant `id` on `worker`, as `Mutants.run` has always done it: stopped at `limit` seconds, it
-		is run once more at three times that, and the second run decides. With a choice that selects tests,
-		the run executes those only, and one that ran no test is no verdict: the mutant is run again with
-		every test, at `fullLimit`. Each worker has its own files, so runs on two workers never share one.
+		The run of mutant `id` on `worker`. Stopped at `limit` seconds, it is by default (`Retry`) run once more
+		at three times that, and the second run decides. With `Accept` it stays a `Timeout`: the check alone
+		decides (`Mutants.run` with more than one worker). With `Long` there is one run, at three times the limit
+		(`Load.checkAlone`). With a choice that selects tests, the run executes those only, and one that ran no
+		test is no verdict: the mutant is run again with every test, at `fullLimit`, treated the same way. Each
+		worker has its own files, so runs on two workers never share one.
 	**/
-	public static function test(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, fullLimit:Float):ExecResult {
+	public static function test(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, fullLimit:Float, on:OnStop = Retry):ExecResult {
 		if (choice == null || choice.all)
-			return confirmed(plan, id, worker, null, fullLimit);
-		var run = confirmed(plan, id, worker, choice, limit);
+			return confirmed(plan, id, worker, null, fullLimit, on);
+		var run = confirmed(plan, id, worker, choice, limit, on);
 		if (!run.timedOut && ran(plan, worker).length == 0)
-			run = confirmed(plan, id, worker, null, fullLimit);
+			run = confirmed(plan, id, worker, null, fullLimit, on);
 		return run;
 	}
 
@@ -323,9 +335,11 @@ class Selection {
 		return once(plan, Env.NO_MUTANT, worker, null, limit);
 	}
 
-	static function confirmed(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float):ExecResult {
+	static function confirmed(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, on:OnStop):ExecResult {
+		if (on == Long)
+			return once(plan, id, worker, choice, limit * 3);
 		var run = once(plan, id, worker, choice, limit);
-		if (run.timedOut)
+		if (run.timedOut && on == Retry)
 			run = once(plan, id, worker, choice, limit * 3);
 		return run;
 	}
