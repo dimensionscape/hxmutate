@@ -114,6 +114,8 @@ $ haxelib run hxmutate --only b35f972822f6
 [1/1] Killed EqualityOperator src/Calc.hx:3 age > 18
 ```
 
+hxmutate switches a mutant on by setting the environment variable `HXMUTATE_ACTIVE` to its id for that run. Unset, empty or naming no mutant, the build behaves exactly as your source does.
+
 A line ends with `(only when !flash)` when that code is compiled only under a `#if`, after a file's name, a function's or a mutant's; a line shows only what the line above it doesn't. Build the new test under the same condition. A `--shard` part's `survivors-KofN.txt` and the `survivors.txt` of `merge` show the same.
 
 The `&&` to `||` mutant survived because nothing tested a non-citizen, which `canVote(30, false)` now does. Run everything again and all five are killed.
@@ -256,6 +258,7 @@ For Lime, hxmutate runs `lime build html5` once and serves its output folder; fo
 - A run fails when a test fails, or when the page has an uncaught error or an unhandled promise rejection (hxmutate puts a small script at the top of the page it serves to hear of them).
 - A run that hasn't said it ended by its time limit is `Timeout`, and its browser is stopped with everything it started. No browser is left running when a run ends, and each run's profile folder is taken away.
 - The browser is Chrome, else Edge, whichever is found in its usual place or on the `PATH`. `browser` in `hxmutate.json` names another program, or a path.
+- `HXMUTATE_BROWSER_FLAGS`, in the environment or in `env` in `hxmutate.json`, adds flags to the browser's command line, separated by spaces. On a CI machine or in a container where Chrome can't make its sandbox, set it to `--no-sandbox`.
 - Each run starts a browser, so a run takes a second or more longer than the same tests on Node; with many workers there are as many browsers.
 
 ## Lime
