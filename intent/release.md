@@ -39,8 +39,28 @@ Example: the README of 0.2.0 says `Tested with Haxe 4.3.7, Neko 2.4.1 and utest 
 The package's `README.md` gets a new user from nothing to a first report, and has a worked set-up for each of these, with the `hxmutate.json` to use:
 
 - a library whose `test.hxml` runs from its own `test/` folder;
-- Lime's tools tests (`tests/tools/test.hxml` in Lime's repository).
+- Lime's tools tests (`tests/tools/test.hxml` in Lime's repository);
+- OpenFL's tests: every folder under `tests/` that runs on Neko without a window, as one run with `builds`.
 
 Each set-up shown was run with the release it ships in.
 
 Example: the README's Lime set-up is `{"dir": "tests/tools", "hxml": "test.hxml", "mutate": ["src/lime/tools/ConfigData.hx"]}`, placed in the root of a Lime checkout.
+
+## What stays the same
+
+From 1.0 on, these change only in a new major version:
+
+- the fields of `hxmutate.json`, the values each takes, and their defaults;
+- the command-line options, and `merge`;
+- the environment variables `HXMUTATE_WORKER`, `HXMUTATE_ACTIVE` and `HXMUTATE_BROWSER_FLAGS`;
+- the mutators' names, and which of them are on unless turned off;
+- how ids are made;
+- the exit status;
+- the line format of `--list`;
+- `mutation.json`.
+
+A minor version may add to them: a field, an option, a value, a mutator that is off unless asked for, a field in `mutation.json`. Given the same source, a mutant keeps its id. A fix may remove mutants that should never have been made.
+
+Anything else may change in any version: the lines hxmutate prints, `survivors.txt`, `mutation.html`, the files in `.hxmutate/`, and the environment variables between hxmutate and the test build (`HXMUTATE_COVERAGE`, `HXMUTATE_TESTS`, `HXMUTATE_RESULTS`).
+
+Example: 1.1 can add `hl` to the values of `lime.target`. Renaming `timeoutMS` waits for 2.0, and so does turning StringLiteral on unless turned off.
