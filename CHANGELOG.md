@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.9.2 - 2026-12-17
+
+hxmutate has a StringLiteral mutator, off unless asked for, and spends less time on runs that time out.
 
 ### Changes you will see
 

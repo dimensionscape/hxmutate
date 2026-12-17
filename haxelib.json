@@ -4,9 +4,9 @@
   "license": "MIT",
   "tags": ["test", "testing", "mutation", "cross"],
   "description": "Mutation testing for Haxe. Finds the code your tests don't actually check.",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "classPath": "src",
-  "releasenote": "Clearer messages on a first run (building and running lines, files outside the build, a hint for exclude, a window tip for Lime), #if conditions in survivors files, --only across builds, and no files left in the temporary folder.",
+  "releasenote": "A StringLiteral mutator, off unless asked for, and less time spent on runs that time out when there is more than one worker.",
   "contributors": ["Dimensionscape"],
   "dependencies": {}
 }
