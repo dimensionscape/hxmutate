@@ -1,7 +1,7 @@
 name: ci
 
-# design.md section 9: on every push, Windows and Linux, Haxe 4.3.7, every check, then pack
-# and the install-from-zip check. The hxcpp check needs libhxcpp 6.0.4 and a C++ compiler (MSVC, g++).
+# On every push, Windows, Linux and macOS (release.md, "What it runs on"), Haxe 4.3.7, every check, then pack
+# and the install-from-zip check. The hxcpp check needs libhxcpp 6.0.4 and a C++ compiler (MSVC, g++, clang).
 # The weekly Lime run is not here yet. The lime-linux job tries a native Lime build on Linux (see there).
 #
 # The checks (.checks/*.json) run from the folder that holds them. If the mirror keeps this
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     # A check that hangs (the hxcpp one did, for 2 h 38 min) fails within the hour, not at GitHub's 6 hours.
     # Every check takes about 40 min on windows-latest (0.9.0), 32 min on ubuntu-latest.
@@ -28,7 +28,7 @@ jobs:
       # it was skipped where it isn't. Linux has no display for a Lime program yet (it needs xvfb-run).
       HXMUTATE_REQUIRE_LIME: ${{ matrix.os == 'windows-latest' && '1' || '0' }}
       # The browser check (.checks/browser.json) runs JS builds in headless Chrome or Edge, which both runners have
-      # (windows-latest: Chrome and Edge; ubuntu-latest: Chrome). Where this is 1 a missing browser fails the check, and
+      # (windows-latest: Chrome and Edge; ubuntu-latest and macos-latest: Chrome). Where this is 1 a missing browser fails the check, and
       # where it isn't the check says it was skipped. Ubuntu's runner can't make Chrome's sandbox, so it is asked to go without.
       HXMUTATE_REQUIRE_BROWSER: '1'
       HXMUTATE_BROWSER_FLAGS: ${{ matrix.os == 'ubuntu-latest' && '--no-sandbox' || '' }}
@@ -37,7 +37,15 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Haxe 4.3.7
+        if: runner.os != 'macOS'
         uses: krdlab/setup-haxe@v1.5.1
+        with:
+          haxe-version: 4.3.7
+
+      # macos-latest is an arm64 machine; setup-haxe v2 installs a Haxe and Neko that run there (OpenFL's CI uses it on macos-latest).
+      - name: Install Haxe 4.3.7 (macOS)
+        if: runner.os == 'macOS'
+        uses: krdlab/setup-haxe@v2
         with:
           haxe-version: 4.3.7
 
@@ -51,6 +59,10 @@ jobs:
       - name: C++ compiler (Linux, g++)
         if: runner.os == 'Linux'
         run: g++ --version
+
+      - name: C++ compiler (macOS, clang)
+        if: runner.os == 'macOS'
+        run: clang++ --version
 
       - name: Install Lime (Windows)
         if: runner.os == 'Windows'
@@ -95,14 +107,16 @@ jobs:
             exit 1
           }
 
-      - name: Run every check (Linux)
-        if: runner.os == 'Linux'
+      # macOS's /bin/bash is 3.2, which has no mapfile, so the command is read line by line.
+      - name: Run every check (Linux and macOS)
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           set -uo pipefail
           failed=()
           for file in .checks/*.json; do
-            mapfile -t cmd < <(jq -r '.run[]' "$file")
+            cmd=()
+            while IFS= read -r part; do cmd+=("$part"); done < <(jq -r '.run[]' "$file")
             echo "== $file: ${cmd[*]}"
             rc=0
             "${cmd[@]}" || rc=$?
