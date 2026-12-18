@@ -5,6 +5,7 @@
 ### Fixed
 
 - On macOS, a mutant that Haxe accepts and clang rejects gets clang's message and the Haxe line as its `statusReason`, as it does on Windows and Linux. hxcpp prints the first line of a failed compile after `Error: `, and with clang that line is the error, which hxmutate didn't read.
+- On Neko, a mutant in a class's `__init__` no longer makes the baseline fail with `Invalid call`. Recording what the tests reach used `Std.int`, which on Neko needs `Math`, and `Math` isn't ready when `__init__` runs. Found on Lime's `CFFI.hx`.
 
 ## 0.9.2 - 2026-12-17
 

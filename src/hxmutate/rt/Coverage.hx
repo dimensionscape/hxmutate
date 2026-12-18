@@ -83,7 +83,7 @@ class Coverage {
 			if (marks != null) {
 				var no = testNo;
 				if (seenIn[p] != no) {
-					blocks[Std.int(p / BLOCK)] = no;
+					blocks[p >> BLOCK_BITS] = no;
 					order[p] = ++made;
 					seenIn[p] = no;
 				}
@@ -199,7 +199,7 @@ class Coverage {
 		seenIn = [for (_ in 0...size) 0];
 		order = [for (_ in 0...size) 0];
 		seenOut = [for (_ in 0...size) false];
-		blocks = [for (_ in 0...Std.int(size / BLOCK) + 1) 0];
+		blocks = [for (_ in 0...(size >> BLOCK_BITS) + 1) 0];
 		slots = table;
 	}
 
@@ -209,8 +209,14 @@ class Coverage {
 	**/
 	static inline var BUCKETS = 512;
 
-	/** How many slots a block holds. **/
+	/** How many slots a block holds: `1 << BLOCK_BITS`. **/
 	static inline var BLOCK = 64;
+
+	/**
+		The block of slot `p` is `p >> BLOCK_BITS`. Not `Std.int(p / BLOCK)`: on Neko `Std.int` calls `Math`, which
+		isn't ready when a mutant in a class's `__init__` is reached.
+	**/
+	static inline var BLOCK_BITS = 6;
 
 	/** True the first time `index` is seen in `seen`; sets it. **/
 	static function first(seen:Array<Array<Int>>, index:Int):Bool {
