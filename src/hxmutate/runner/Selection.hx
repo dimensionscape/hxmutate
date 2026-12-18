@@ -299,6 +299,19 @@ class Selection {
 		return name;
 	}
 
+	/** The test the baseline's run began and never finished, as when the program ended in it, or null. **/
+	public static function stoppedIn(plan:PlanData):Null<String> {
+		var name = null;
+		for (line in resultLines(plan)) {
+			var f = line.split("\t");
+			if (f[0] == "start" && f.length > 1)
+				name = f[1];
+			else if (f[0] == "test" && f.length > 1 && f[1] == name)
+				name = null;
+		}
+		return name;
+	}
+
 	static function resultLines(plan:PlanData, ?worker:Int):Array<String> {
 		var path = resultsFile(plan, worker);
 		if (!FileSystem.exists(path))

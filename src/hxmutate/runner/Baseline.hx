@@ -32,9 +32,36 @@ class Baseline {
 			throw new Failure('the tests ran for more than ${dryRunTimeoutMinutes} $unit with no mutant active (dryRunTimeoutMinutes)' + (last == null ? "" : '; the last test to start was $last'));
 		}
 		if (baseline.code != 0)
-			throw new Failure('the tests fail with no mutant active; they must pass before mutation testing.\n' + tail(baseline.stdout + "\n" + baseline.stderr));
+			throw new Failure('the tests fail with no mutant active (${why(plan, baseline.code)}); they must pass before mutation testing.\n'
+				+ tail(baseline.stdout + "\n" + baseline.stderr));
 		return baseline.seconds;
 	}
+
+	/**
+		What the error for failing tests says in its brackets (`hxmutate.md`, Baseline): the exit status and, with a test
+		framework hxmutate knows, the tests that failed (the first `NAMED`, and how many in all), the test the program
+		stopped in, or that no test failed.
+	**/
+	static function why(plan:PlanData, code:Int):String {
+		var text = 'exit status $code';
+		if (!FileSystem.exists(plan.workDir + "/" + hxmutate.UtestHook.FRAMEWORK))
+			return text;
+		var failed = [for (t in Selection.ran(plan)) if (!t.passed) t.name];
+		var stopped = Selection.stoppedIn(plan);
+		if (failed.length > 0) {
+			var names = failed.slice(0, NAMED).join(", ");
+			var more = failed.length - NAMED;
+			text += ', ${failed.length} ' + (failed.length == 1 ? "test" : "tests") + ' failed: $names' + (more > 0 ? ' and $more more' : "");
+		}
+		if (stopped != null)
+			text += (failed.length > 0 ? ", then stopped in " : ", stopped in ") + stopped;
+		else if (failed.length == 0)
+			text += ", no test failed";
+		return text;
+	}
+
+	/** How many failed tests the error names. **/
+	static inline var NAMED = 10;
 
 	/** The line printed when the baseline passed but a test framework hxmutate knows reported no test (`projects.md`). **/
 	public static inline var NO_TEST = "hxmutate: warning: the tests passed with no mutant active, but no test ran: check that the test program starts its tests";

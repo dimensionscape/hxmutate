@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- When the tests fail with no mutant active, the error gives the exit status. With utest it also names the tests that failed (the first ten, and how many in all) and the test the program stopped in, or says that no test failed. On Lime's tests, utest's warnings made the exit status 1 with every test passing, and the old message didn't show it.
+
 ### Fixed
 
 - On macOS, a mutant that Haxe accepts and clang rejects gets clang's message and the Haxe line as its `statusReason`, as it does on Windows and Linux. hxcpp prints the first line of a failed compile after `Error: `, and with clang that line is the error, which hxmutate didn't read.
