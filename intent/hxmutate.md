@@ -250,6 +250,10 @@ Example: `f.writeString(self + " " + pid);`, with ArithmeticOperator asked for, 
 
 Before any mutant, the tests run once with no mutant active. If they fail, hxmutate stops with an error (see Exit status) and says that the tests must pass before mutation testing. The time the baseline took is used in the timeout. With more than one worker, the tests also run on every worker at once, to find tests that fail under load (see Tests under load in `workers.md`).
 
+The error for failing tests gives the program's exit status, then the last lines it printed. With a test framework hxmutate knows (see Tests in `coverage.md`), it also names the tests that failed (the first ten, and how many in all) and the test that was running when the program stopped, if it stopped in one. If no test failed, it says so, so the user knows to look at the program around the tests.
+
+Example: `hxmutate: error: the tests fail with no mutant active (exit status 1, no test failed); they must pass before mutation testing.`
+
 A baseline that takes longer than `dryRunTimeoutMinutes` is stopped, and that is an error too: the message names the setting. With a test framework hxmutate knows (see Tests in `coverage.md`), it also names the last test that started, so the user knows which test hung.
 
 Example: with the default of 5 minutes, a test run that hangs is stopped after 5 minutes with `hxmutate: error: the tests ran for more than 5 minutes with no mutant active (dryRunTimeoutMinutes); the last test to start was app.FutureTest.testWaitForAll`.
