@@ -39,6 +39,10 @@ How the hxml runs the tests decides how hxmutate does. This table has the two ta
 
 A compiled build is made once per run of hxmutate, however many mutants there are, and its time is no part of the baseline or of a timeout.
 
+hxmutate keeps the build, and the next run uses it again without compiling when nothing it was made from has changed: the source files and resources the compiler read, the hxml, the settings in `hxmutate.json` that change the build, hxmutate and the Haxe compiler. Its output must also be as hxmutate left it, since building the tests without hxmutate writes to the same place. A build is kept as soon as it is made, so neither `--list` nor a run that stops later (at the baseline, with an error, or with Ctrl-C) loses it. `--fresh` (see `workers.md`) compiles again, whatever has changed.
+
+Example: `haxelib run hxmutate --list` compiles the tests. A `haxelib run hxmutate` right after it prints `hxmutate: using the last build: nothing it was made from has changed` and goes on to the baseline. After an edit to a test, the next run compiles again.
+
 Example: `test.hxml` has `-neko bin/test.n` and `--cmd neko bin/test.n`, and the project has 300 mutants that all type-check. Haxe compiles once, and `neko bin/test.n` runs for the baseline, then once for each mutant a test reaches: 300 times at most.
 
 These are errors (see Exit status), and the message names the line of the hxml:
