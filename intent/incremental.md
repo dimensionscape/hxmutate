@@ -4,7 +4,7 @@ hxmutate reuses the results of an earlier run for code that hasn't changed, spli
 
 ## Incremental runs
 
-With `--incremental` (or `"incremental": true` in `hxmutate.json`), hxmutate keeps the result of every mutant in `.hxmutate/` when a run finishes, and the next run reuses a mutant's result when nothing it rests on has changed (see What a result rests on). The build and the baseline are made as always: they are how hxmutate knows what changed.
+With `--incremental` (or `"incremental": true` in `hxmutate.json`), hxmutate keeps the result of every mutant in `.hxmutate/` when a run finishes, and the next run reuses a mutant's result when nothing it rests on has changed (see What a result rests on). The build is made or used again, and the baseline runs, as always (see Targets in `hxmutate.md`): they are how hxmutate knows what changed.
 
 The summary says how many results were reused:
 
