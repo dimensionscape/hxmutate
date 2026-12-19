@@ -8,6 +8,8 @@ hxmutate tests several test builds in one run and gives one report: test program
 
 hxmutate builds each of them once, with the same mutants and the same ids, and runs each mutant against the tests of every build that reaches it. A place that one build doesn't compile (a `#if`, or a file its tests don't import) has its mutants in the others only.
 
+Each build is kept and used again on its own (see Targets in `hxmutate.md`): after an edit to one build's tests, the next run compiles that build only.
+
 Example: from Lime's folder,
 
 ```json
