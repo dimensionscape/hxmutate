@@ -2,7 +2,9 @@ package hxmutate.runner;
 
 import hxmutate.Failure;
 import hxmutate.Manifest;
+import hxmutate.Manifest.EntryPool;
 import hxmutate.Manifest.ManifestEntry;
+import hxmutate.Manifest.ManifestFile;
 import hxmutate.MutatorSettings;
 import hxmutate.runner.CompilerErrors.CompilerError;
 import hxmutate.runner.CompilerErrors.Place;
@@ -17,7 +19,9 @@ using StringTools;
 typedef Built = {
 	mutants:Array<ManifestEntry>,
 	/** Mutant key => the compiler's message, for the mutants left out. **/
-	reasons:Map<String, String>
+	reasons:Map<String, String>,
+	/** The source files the build compiled (`ManifestData.files`), from the manifest the mutants came from. **/
+	?files:Array<ManifestFile>
 }
 
 private typedef Range = {
@@ -79,13 +83,17 @@ class Build {
 	/** The most type-checks spent on one group of mutants to find the ones that cause an error; what is left stays out. **/
 	public static var narrowLimit = 60;
 
-	public static function run(plan:PlanData, cfg:Settings):Built {
-		return new Build(plan, cfg).build();
+	/** With a `pool`, the mutants are the pool's entries (`EntryPool`): builds of one run keep each mutant once. **/
+	public static function run(plan:PlanData, cfg:Settings, ?pool:EntryPool):Built {
+		return new Build(plan, cfg, pool).build();
 	}
 
-	function new(plan:PlanData, cfg:Settings) {
+	var pool:Null<EntryPool>;
+
+	function new(plan:PlanData, cfg:Settings, ?pool:EntryPool) {
 		this.plan = plan;
 		this.cfg = cfg;
+		this.pool = pool;
 	}
 
 	function build():Built {
@@ -116,10 +124,10 @@ class Build {
 			if (exclude.length == before)
 				findFile(check.output, errors, entries);
 		}
-		var mutants = Manifest.read(plan.manifestPath);
-		if (mutants == null)
+		var data = Manifest.readData(plan.manifestPath, pool);
+		if (data == null)
 			throw new Failure('the test build wrote no list of mutants: is ${cfg.hxml != null ? cfg.hxml : "the Lime project"} a Haxe build?');
-		return {mutants: mutants, reasons: reasons};
+		return {mutants: data.mutants, reasons: reasons, files: data.files};
 	}
 
 	function typeCheck(mutate:Array<String>):{ok:Bool, output:String} {

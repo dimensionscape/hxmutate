@@ -131,12 +131,13 @@ class Runner {
 				sweep.push(s.plan.cppDir);
 		}
 		Watchdog.start(sweep);
+		var pool = new Manifest.EntryPool();
 		for (s in all) {
 			Sys.setCwd(s.plan.runDir);
 			if (options == null || !options.list) // a list is only the mutants
 				print(s.name == null ? 'hxmutate: building the tests' : 'hxmutate: building ${s.name}');
-			s.built = inBuild(s.name, () -> Build.run(s.plan, s.cfg));
-			s.compiled = Manifest.readData(s.plan.manifestPath);
+			s.built = inBuild(s.name, () -> Build.run(s.plan, s.cfg, pool));
+			s.compiled = {mutants: s.built.mutants, files: s.built.files};
 		}
 		var compiledFiles = Builds.files(all);
 		var hasFiles = Lambda.exists(all, s -> s.compiled != null && s.compiled.files != null);

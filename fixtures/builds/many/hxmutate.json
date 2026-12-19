@@ -1,0 +1,12 @@
+{
+  "mutate": ["src/**/*.hx"],
+  "builds": [
+    {"name": "b1", "hxml": "test.hxml"},
+    {"name": "b2", "hxml": "test.hxml"},
+    {"name": "b3", "hxml": "test.hxml"},
+    {"name": "b4", "hxml": "test.hxml"},
+    {"name": "b5", "hxml": "test.hxml"},
+    {"name": "b6", "hxml": "test.hxml"}
+  ],
+  "concurrency": 1
+}

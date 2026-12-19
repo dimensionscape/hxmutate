@@ -46,6 +46,38 @@ typedef ManifestData = {
 	files:Null<Array<ManifestFile>>
 }
 
+/**
+	The entries a run has read, by id. Builds of one run that share sources list the same mutants: an entry
+	that is the same as one already read is that one, so many builds hold each mutant once.
+**/
+class EntryPool {
+	var seen = new Map<String, ManifestEntry>();
+
+	public function new() {}
+
+	/** `e`, or the entry already read that has all of `e`'s fields. **/
+	public function share(e:ManifestEntry):ManifestEntry {
+		var p = seen.get(e.id);
+		if (p == null) {
+			seen.set(e.id, e);
+			return e;
+		}
+		return same(p, e) ? p : e;
+	}
+
+	static function same(a:ManifestEntry, b:ManifestEntry):Bool {
+		if (a.index != b.index || a.key != b.key || a.file != b.file || a.mutatorName != b.mutatorName || a.replacement != b.replacement || a.original != b.original
+			|| a.excluded != b.excluded)
+			return false;
+		var x = a.location, y = b.location;
+		if (x.start.line != y.start.line || x.start.column != y.start.column || x.end.line != y.end.line || x.end.column != y.end.column)
+			return false;
+		if (a.fn == null || b.fn == null)
+			return a.fn == b.fn;
+		return a.fn.name == b.fn.name && a.fn.first == b.fn.first && a.fn.last == b.fn.last;
+	}
+}
+
 /** The manifest: every mutant in the build, in the order they are run and reported. **/
 class Manifest {
 	public static function write(path:String, mutants:Array<ManifestEntry>, ?files:Array<ManifestFile>):Void {
@@ -63,19 +95,23 @@ class Manifest {
 	}
 
 	/** The mutants, or null when the mutator wrote no manifest. **/
-	public static function read(path:String):Null<Array<ManifestEntry>> {
-		var data = readData(path);
+	public static function read(path:String, ?pool:EntryPool):Null<Array<ManifestEntry>> {
+		var data = readData(path, pool);
 		return data == null ? null : data.mutants;
 	}
 
-	/** The mutants and the files, or null when the mutator wrote no manifest. **/
-	public static function readData(path:String):Null<ManifestData> {
+	/** The mutants and the files, or null when the mutator wrote no manifest. With a `pool`, a mutant that an earlier read had, the same, is that entry, not a copy. **/
+	public static function readData(path:String, ?pool:EntryPool):Null<ManifestData> {
 		if (!FileSystem.exists(path))
 			return null;
 		var json:Dynamic = Json.parse(File.getContent(path));
 		var mutants:Array<ManifestEntry> = json.mutants;
-		for (m in mutants)
+		for (i in 0...mutants.length) {
+			var m = mutants[i];
 			m.fn = Reflect.field(m, "function");
+			if (pool != null)
+				mutants[i] = pool.share(m);
+		}
 		return {mutants: mutants, files: json.files};
 	}
 
