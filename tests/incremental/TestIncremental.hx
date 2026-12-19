@@ -251,7 +251,7 @@ class TestIncremental extends utest.Test {
 		FileSystem.createDirectory(ROOT);
 		copy("fixtures/incremental/calc", DIR);
 		go({});
-		Assert.isFalse(FileSystem.exists(DIR + "/.hxmutate"));
+		Assert.isTrue(Left.nothing(DIR + "/.hxmutate"));
 	}
 
 	// ---- helpers

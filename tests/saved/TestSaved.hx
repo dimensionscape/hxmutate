@@ -39,7 +39,7 @@ class TestSaved extends FixtureTest {
 	function testAFinishedRunLeavesNothingSaved() {
 		var all = unbroken();
 		Assert.isTrue(all.statuses.length >= 8);
-		Assert.isFalse(FileSystem.exists(DIR + "/.hxmutate"));
+		Assert.isTrue(Left.nothing(DIR + "/.hxmutate"));
 	}
 
 	function testAStoppedRunIsContinued() {
@@ -62,16 +62,18 @@ class TestSaved extends FixtureTest {
 		Assert.equals(1, changed.length, "only the edited result differs");
 		Assert.stringContains(first.id + " " + first.status, statuses[changed[0]]);
 		Assert.same(notResults(all.lines), notResults(progress()).filter(l -> !l.startsWith("hxmutate: continuing")));
-		Assert.isFalse(FileSystem.exists(DIR + "/.hxmutate"));
+		Assert.isTrue(Left.nothing(DIR + "/.hxmutate"));
 	}
 
 	function testTheReportIsTheSameAsAnUnbrokenRuns() {
 		var all = unbroken();
 		stop(5);
 		Assert.equals(0, runWith({}));
+		// The run that continues uses the build the stopped run made (`workers.md`, "Continuing a stopped run").
+		Assert.contains("hxmutate: using the last build: nothing it was made from has changed", out);
 		Assert.same(all.statuses, statusesOf());
 		Assert.same(all.lines, progress().filter(l -> !l.startsWith("hxmutate: continuing")));
-		Assert.isFalse(FileSystem.exists(DIR + "/.hxmutate"));
+		Assert.isTrue(Left.nothing(DIR + "/.hxmutate"));
 	}
 
 	function testAHalfWrittenLastLineIsDropped() {
@@ -102,7 +104,7 @@ class TestSaved extends FixtureTest {
 		File.saveContent(path, text);
 		Assert.isTrue(out.indexOf("hxmutate: starting over: src/Gate.hx changed since the stopped run") >= 0, out.join("\n"));
 		Assert.equals(0, out.filter(l -> l.startsWith("hxmutate: continuing")).length);
-		Assert.isFalse(FileSystem.exists(DIR + "/.hxmutate"));
+		Assert.isTrue(Left.nothing(DIR + "/.hxmutate"));
 	}
 
 	function testAChangedConfigurationStartsOver() {
@@ -139,7 +141,7 @@ class TestSaved extends FixtureTest {
 		Assert.equals(0, runWith({fresh: true}));
 		Assert.equals(0, out.filter(l -> l.startsWith("hxmutate: continuing") || l.startsWith("hxmutate: starting over")).length);
 		Assert.same(all.statuses, statusesOf());
-		Assert.isFalse(FileSystem.exists(DIR + "/.hxmutate"));
+		Assert.isTrue(Left.nothing(DIR + "/.hxmutate"));
 	}
 
 	function testSavedResultsSurviveAFailedAndAListRun() {
@@ -202,7 +204,8 @@ class TestSaved extends FixtureTest {
 
 	/** What the run printed, less its time estimate and the line about continuing. **/
 	function progress():Array<String> {
-		return [for (l in out) if (!(l.startsWith("hxmutate: ") && (l.indexOf(" to run") > 0 || l.indexOf(" left, not counting timeouts") > 0))) l];
+		// A continued run uses the build the stopped run made (`workers.md`): the line says so where the whole run's said it was built.
+		return [for (l in out) if (l == "hxmutate: using the last build: nothing it was made from has changed") "hxmutate: building the tests" else if (!(l.startsWith("hxmutate: ") && (l.indexOf(" to run") > 0 || l.indexOf(" left, not counting timeouts") > 0))) l];
 	}
 
 	/** The lines that don't show a status or a count, for a run with a result that was edited. **/

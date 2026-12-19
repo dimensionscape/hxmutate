@@ -5,7 +5,9 @@ import hxmutate.Manifest;
 import hxmutate.Manifest.EntryPool;
 import hxmutate.Manifest.ManifestEntry;
 import hxmutate.Manifest.ManifestFile;
+import hxmutate.Files;
 import hxmutate.MutatorSettings;
+import hxmutate.MutatorSettings.MutatorSettingsData;
 import hxmutate.runner.CompilerErrors.CompilerError;
 import hxmutate.runner.CompilerErrors.Place;
 import hxmutate.runner.Config.Settings;
@@ -130,16 +132,23 @@ class Build {
 		return {mutants: data.mutants, reasons: reasons, files: data.files};
 	}
 
-	function typeCheck(mutate:Array<String>):{ok:Bool, output:String} {
-		MutatorSettings.write(plan.settingsPath, {
+	/** The settings file of a build: what the mutator is told (`exclude`: the keys of the mutants left out so far). **/
+	public static function settings(plan:PlanData, cfg:Settings, mutate:Array<String>, exclude:Array<String>):MutatorSettingsData {
+		return {
 			root: plan.dir,
 			mutate: mutate,
 			manifest: plan.manifestPath,
 			exclude: exclude,
 			excludedMutators: cfg.excludedMutators,
-			includedMutators: cfg.includedMutators
-		});
+			includedMutators: cfg.includedMutators,
+			reads: plan.keepable ? Kept.readsPath(plan) : null
+		};
+	}
+
+	function typeCheck(mutate:Array<String>):{ok:Bool, output:String} {
+		MutatorSettings.write(plan.settingsPath, settings(plan, cfg, mutate, exclude));
 		Manifest.delete(plan.manifestPath);
+		Files.delete(Kept.readsPath(plan));
 		var hung = plan.cppDir == null ? null : {seconds: silentAfterCppError, isError: isCppError};
 		var r = Exec.run(plan.typeCheck.program, plan.typeCheck.args, null, null, Setup.environment(plan.env), hung);
 		return {ok: r.code == 0, output: CompilerErrors.plain((r.stderr + "\n" + r.stdout).trim())};

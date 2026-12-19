@@ -19,7 +19,7 @@ class TestBrowser extends FixtureTest {
 
 	function assertNothingLeft(fixture:String) {
 		Assert.same([], BrowserRun.left([FileSystem.fullPath("fixtures/" + fixture) + "/.hxmutate/browser"]));
-		Assert.isFalse(FileSystem.exists("fixtures/" + fixture + "/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/" + fixture + "/.hxmutate"));
 	}
 
 	/** The same statuses as the same project on Node (`jsnode/utest`), a hang included. **/
@@ -65,7 +65,7 @@ class TestBrowser extends FixtureTest {
 		Assert.equals(2, run("browser/bad/outside"));
 		Assert.stringContains("the -js file out/test.js of test.hxml is outside the page's folder", err[0]);
 		for (f in ["notjs", "cmds", "outside"])
-			Assert.isFalse(FileSystem.exists("fixtures/browser/bad/" + f + "/.hxmutate"));
+			Assert.isTrue(Left.nothing("fixtures/browser/bad/" + f + "/.hxmutate"));
 	}
 
 	/** A page has no exit status: without a framework hxmutate knows, nothing can say how the tests went. **/

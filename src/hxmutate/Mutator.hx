@@ -38,6 +38,7 @@ class Mutator {
 	static var root:String;
 	static var globs:Array<String>;
 	static var manifestPath:String;
+	static var readsPath:Null<String>;
 	static var fileCache:Map<String, String>;
 	/** The mutators the build uses: `Mutators.all` less the ones `mutator.excludedMutations` names, and less those off unless asked for that `mutator.includedMutations` doesn't name. **/
 	static var enabled:Array<String>;
@@ -50,6 +51,7 @@ class Mutator {
 		root = Paths.normalize(FileSystem.fullPath(s.root));
 		globs = s.mutate;
 		manifestPath = s.manifest;
+		readsPath = s.reads;
 		Guard.start(s.exclude);
 		var off = s.excludedMutators == null ? [] : s.excludedMutators;
 		var asked = s.includedMutators == null ? [] : s.includedMutators;
@@ -60,7 +62,21 @@ class Mutator {
 		];
 		fileCache = new Map();
 		Compiler.addGlobalMetadata("", "@:build(hxmutate.Mutator.build())", true, true, false);
-		Context.onAfterTyping(types -> Guard.finish(manifestPath, compiledFiles(types)));
+		Context.onAfterTyping(types -> {
+			Guard.finish(manifestPath, compiledFiles(types));
+			// A mutant's run with `--interp` compiles again: the build before it wrote the list.
+			if (readsPath != null && !Guard.mutantRun())
+				Reads.write(readsPath, [for (t in types) typePos(t)]);
+		});
+	}
+
+	static function typePos(t:ModuleType):Position {
+		return switch t {
+			case TClassDecl(c): c.get().pos;
+			case TEnumDecl(e): e.get().pos;
+			case TTypeDecl(d): d.get().pos;
+			case TAbstract(a): a.get().pos;
+		}
 	}
 
 	/** The files of the project folder that the build compiled, with a hash of each. **/

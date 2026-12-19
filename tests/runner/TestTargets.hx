@@ -69,6 +69,7 @@ class TestTargets extends FixtureTest {
 		// These projects have no test framework: perTest says so once, before the mutants.
 		out.remove('hxmutate: no test framework found: coverageAnalysis is "all"');
 		out.remove('hxmutate: building the tests');
+		out.remove('hxmutate: using the last build: nothing it was made from has changed');
 		out.remove('hxmutate: running the tests without mutants');
 		Assert.equals("hxmutate: 1 mutant to run", out[0]);
 		Assert.stringContains("Killed", out[1]);
@@ -84,6 +85,7 @@ class TestTargets extends FixtureTest {
 		// These projects have no test framework: perTest says so once, before the mutants.
 		out.remove('hxmutate: no test framework found: coverageAnalysis is "all"');
 		out.remove('hxmutate: building the tests');
+		out.remove('hxmutate: using the last build: nothing it was made from has changed');
 		out.remove('hxmutate: running the tests without mutants');
 		Assert.stringContains("Killed", out[1]);
 	}

@@ -70,7 +70,7 @@ class TestPlaces extends FixtureTest {
 		// `\t\treturn age >= 18;` on line 5: columns start at 1 and the end is exclusive.
 		Assert.same({start: {line: 5, column: 10}, end: {line: 5, column: 19}}, mutants[0].location);
 		Assert.isTrue(FileSystem.exists("fixtures/places/basic/reports/mutation.html"));
-		Assert.isFalse(FileSystem.exists("fixtures/places/basic/reports/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/places/basic/reports/.hxmutate"));
 	}
 
 	function testIdsComeFromTheSource() {

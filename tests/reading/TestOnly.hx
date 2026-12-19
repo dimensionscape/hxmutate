@@ -21,6 +21,7 @@ class TestOnly extends FixtureTest {
 		// These projects have no test framework: perTest says so once, before the mutants (F2).
 		out.remove('hxmutate: no test framework found: coverageAnalysis is "all"');
 		out.remove('hxmutate: building the tests');
+		out.remove('hxmutate: using the last build: nothing it was made from has changed');
 		out.remove('hxmutate: running the tests without mutants');
 		return status;
 	}
@@ -58,7 +59,7 @@ class TestOnly extends FixtureTest {
 		Assert.same(["[1/1] Survived EqualityOperator src/Calc.hx:3 x >= 0"], out);
 		Assert.isFalse(FileSystem.exists(report + "mutation.json"));
 		Assert.isFalse(FileSystem.exists(report + "survivors.txt"));
-		Assert.isFalse(FileSystem.exists("fixtures/reading/survivors/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/reading/survivors/.hxmutate"));
 	}
 
 	function testAMutantNoTestReachesIsExitOne() {

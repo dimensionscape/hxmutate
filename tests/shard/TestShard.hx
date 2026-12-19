@@ -130,7 +130,7 @@ class TestShard extends FixtureTest {
 			var mutants:Array<Dynamic> = Reflect.field(r.files, "src/Calc.hx").mutants;
 			for (m in mutants)
 				got.get('$k/2').push(m.id);
-			Assert.isFalse(FileSystem.exists("fixtures/" + FIXTURE + "/.hxmutate"));
+			Assert.isTrue(Left.nothing("fixtures/" + FIXTURE + "/.hxmutate"));
 		}
 		for (p in wanted.keys())
 			Assert.same(wanted.get(p), got.get(p), p);

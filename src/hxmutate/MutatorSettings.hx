@@ -19,7 +19,9 @@ typedef MutatorSettingsData = {
 	/** Mutators left out of the build, by name (`mutator.excludedMutations`); none when absent. **/
 	?excludedMutators:Array<String>,
 	/** Mutators that are off unless asked for, asked for (`mutator.includedMutations`); none when absent. **/
-	?includedMutators:Array<String>
+	?includedMutators:Array<String>,
+	/** Where the mutator writes the files the compiler read (`Reads`), for a build that is kept; none when absent. **/
+	?reads:String
 }
 
 class MutatorSettings {

@@ -60,7 +60,7 @@ class TestCli extends FixtureTest {
 		Assert.isTrue(new EReg("^[0-9a-f]{12} ", "").match(out[0]));
 		Assert.equals("src/Gate.hx:3:10 LogicalOperator a && b -> a || b", out[0].substr(out[0].indexOf(" ") + 1));
 		Assert.equals("1 mutant in 1 file", out[1]);
-		Assert.isFalse(FileSystem.exists("fixtures/runner/threshold/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/runner/threshold/.hxmutate"));
 		Assert.isFalse(FileSystem.exists("fixtures/runner/threshold/reports"));
 	}
 
@@ -68,7 +68,7 @@ class TestCli extends FixtureTest {
 		// runner/failing's tests fail: a run would stop at the baseline, --list only type-checks
 		Assert.equals(0, list("runner/failing"));
 		Assert.isFalse(FileSystem.exists("fixtures/runner/failing/reports"));
-		Assert.isFalse(FileSystem.exists("fixtures/runner/failing/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/runner/failing/.hxmutate"));
 	}
 
 	function testListMarksMutantsThatDoNotTypeCheck() {

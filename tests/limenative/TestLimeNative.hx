@@ -138,7 +138,7 @@ class TestLimeNative extends FixtureTest {
 		Assert.equals(1, err.length);
 		Assert.stringContains('"lime.target" is "$other"', err[0]);
 		Assert.stringContains('this machine is', err[0]);
-		Assert.isFalse(FileSystem.exists(OTHER + "/.hxmutate"));
+		Assert.isTrue(Left.nothing(OTHER + "/.hxmutate"));
 	}
 
 	static function copyFolder(from:String, to:String) {

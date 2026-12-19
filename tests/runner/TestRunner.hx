@@ -25,7 +25,7 @@ class TestRunner extends FixtureTest {
 		var r = report("runner/subdir");
 		var files = [for (f in Reflect.fields(r.files)) f];
 		Assert.same(["src/Gate.hx"], files);
-		Assert.isFalse(FileSystem.exists("fixtures/runner/subdir/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/runner/subdir/.hxmutate"));
 	}
 
 	function testNothingToMutateIsAnError() {
@@ -37,10 +37,12 @@ class TestRunner extends FixtureTest {
 	function testExitTwoLeavesNothingBehind() {
 		Assert.equals(2, run("runner/failing"));
 		Assert.isFalse(FileSystem.exists("fixtures/runner/failing/reports"));
-		Assert.isFalse(FileSystem.exists("fixtures/runner/failing/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/runner/failing/.hxmutate"));
 	}
 
 	function testTheRunSaysWhatItIsStarting() {
+		// An earlier run's build is kept and would be used (`hxmutate.md`, "Targets"): this one starts with none.
+		hxmutate.Files.deleteAll("fixtures/runner/threshold/.hxmutate");
 		Assert.equals(1, run("runner/threshold"));
 		var b = out.indexOf("hxmutate: building the tests"), r = out.indexOf("hxmutate: running the tests without mutants");
 		Assert.equals(0, b);
@@ -53,10 +55,11 @@ class TestRunner extends FixtureTest {
 		// These projects have no test framework: perTest says so once, before the mutants.
 		out.remove('hxmutate: no test framework found: coverageAnalysis is "all"');
 		out.remove('hxmutate: building the tests');
+		out.remove('hxmutate: using the last build: nothing it was made from has changed');
 		out.remove('hxmutate: running the tests without mutants');
 		Assert.isTrue(out[0] == "hxmutate: 1 mutant to run");
 		Assert.isTrue(out[1].startsWith("[1/1] "));
-		Assert.isFalse(FileSystem.exists("fixtures/runner/threshold/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/runner/threshold/.hxmutate"));
 	}
 
 	/**

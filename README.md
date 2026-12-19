@@ -158,7 +158,7 @@ If your tests are built as several programs over one source tree, list them in `
 }
 ```
 
-Each build is built once and a mutant runs against the tests of every build that reaches it. The report has one line for it, and its status is the first that any build gives it: `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError`.
+Each build is built once, and kept on its own: after an edit to one build's tests, only that build is built again. A mutant runs against the tests of every build that reaches it. The report has one line for it, and its status is the first that any build gives it: `Killed`, `Timeout`, `Survived`, `NoCoverage`, `Ignored`, `CompileError`.
 
 With several builds, a test's name starts with its build's name and a colon, such as `unit:math.Vector2Test.testAdd`, in the report and in `tests` patterns. A pattern with no build name applies to every build: `"tests": ["tools:*", "unit:math.*"]` keeps `unit` to its `math` tests and leaves `tools` whole. A pattern with a build name leaves the other builds' tests whole too, so `"tests": ["unit:math.*"]` alone still runs every test of `tools`.
 
@@ -185,6 +185,8 @@ hxmutate: warning: the tests passed with no mutant active, but no test ran: chec
 ## Targets
 
 hxmutate reads the target from your hxml. With `-neko`, `-cpp` or `-js`, Haxe compiles once with every mutant in the build, and each mutant is one run of the program. That's much faster than `--interp`, which compiles again for every mutant.
+
+hxmutate keeps the build and uses it again when nothing it was made from has changed: the files the compiler read, the hxml, the libraries, the settings that change the build, hxmutate, Haxe, and the program it wrote. It prints `hxmutate: using the last build: nothing it was made from has changed`, so `--list` or a run that stopped at the baseline doesn't make you wait for the build again. `--fresh` builds again. A Lime build is made on every run.
 
 | The hxml has | Each test run |
 | --- | --- |

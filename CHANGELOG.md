@@ -4,6 +4,7 @@
 
 ### Changed
 
+- hxmutate keeps the test build and uses it again when nothing it was made from has changed, so `--list`, or a run that stops at the baseline, no longer makes the next run build again. It says `hxmutate: using the last build: nothing it was made from has changed`. `--fresh` builds again. A Lime build is still made on every run.
 - When the tests fail with no mutant active, the error gives the exit status. With utest it also names the tests that failed (the first ten, and how many in all) and the test the program stopped in, or says that no test failed. On Lime's tests, utest's warnings made the exit status 1 with every test passing, and the old message didn't show it.
 
 ### Fixed

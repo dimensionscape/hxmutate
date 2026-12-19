@@ -134,9 +134,19 @@ class Runner {
 		var pool = new Manifest.EntryPool();
 		for (s in all) {
 			Sys.setCwd(s.plan.runDir);
-			if (options == null || !options.list) // a list is only the mutants
-				print(s.name == null ? 'hxmutate: building the tests' : 'hxmutate: building ${s.name}');
-			s.built = inBuild(s.name, () -> Build.run(s.plan, s.cfg, pool));
+			var list = options != null && options.list; // a list is only the mutants
+			var kept = options != null && options.fresh ? null : inBuild(s.name, () -> Kept.reuse(s.plan, s.cfg, pool));
+			if (kept != null) {
+				s.built = kept;
+				if (!list)
+					print((s.name == null ? "hxmutate: " : 'hxmutate: ${s.name}: ') + "using the last build: nothing it was made from has changed");
+			} else {
+				if (!list)
+					print(s.name == null ? 'hxmutate: building the tests' : 'hxmutate: building ${s.name}');
+				Kept.forget(s.plan);
+				s.built = inBuild(s.name, () -> Build.run(s.plan, s.cfg, pool));
+				Kept.save(s.plan, s.cfg, s.built);
+			}
 			s.compiled = {mutants: s.built.mutants, files: s.built.files};
 		}
 		var compiledFiles = Builds.files(all);
@@ -486,6 +496,6 @@ class Runner {
 	}
 
 	static function removeDir(path:String):Void {
-		hxmutate.Files.deleteExcept(path, Lime.cppFolders(path));
+		hxmutate.Files.deleteExcept(path, Lime.cppFolders(path).concat(Kept.folders(path)));
 	}
 }

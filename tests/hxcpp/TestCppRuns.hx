@@ -37,7 +37,7 @@ class TestCppRuns extends FixtureTest {
 		], statuses("hxcpp/basic"));
 		Assert.equals("hxmutate: 6 mutants, 3 killed, 0 timeout, 1 survived, 2 no coverage, 0 compile errors", out[out.length - 3]);
 		Assert.isTrue(FileSystem.exists("fixtures/hxcpp/basic/out/cpp/TestMain" + (Sys.systemName() == "Windows" ? ".exe" : "")));
-		Assert.isFalse(FileSystem.exists("fixtures/hxcpp/basic/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/hxcpp/basic/.hxmutate"));
 		// Per-test selection: WordsTest runs in the baseline and for the one mutant in Words.hx, not for Calc's.
 		Assert.equals(2, File.getContent(log).trim().split("\n").length);
 	}
@@ -61,7 +61,7 @@ class TestCppRuns extends FixtureTest {
 		Assert.stringContains("the test build doesn't compile", err[0]);
 		Assert.stringContains("hxm_not_written", err[0]);
 		Assert.isFalse(FileSystem.exists("fixtures/hxcpp/broken/reports"));
-		Assert.isFalse(FileSystem.exists("fixtures/hxcpp/broken/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/hxcpp/broken/.hxmutate"));
 	}
 
 	/** The object files the C++ compiler wrote in `fixture`'s build, name => time. **/

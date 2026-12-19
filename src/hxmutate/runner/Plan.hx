@@ -52,7 +52,17 @@ typedef PlanData = {
 	/** The program a kept build makes, when the tests run it with no `--cmd` line: absolute. **/
 	program:Null<String>,
 	/** The `env` of the configuration: set for the build and for every test run (`Setup.environment`). **/
-	env:Map<String, String>
+	env:Map<String, String>,
+	/** hxmutate's own sources, `libDir/src`, absolute: a build is kept only for the hxmutate that made it (`Kept`). **/
+	lib:String,
+	/** The hxml files and the `-resource` files of the build, absolute: what a kept build is made from besides the files the compiler read. **/
+	inputs:Array<String>,
+	/** The file the build writes, absolute (the program, or the page's script); null when it writes none, as with `--interp`. **/
+	output:Null<String>,
+	/** The libraries of the hxml (`-lib NAME`, as written, `NAME:VERSION` included): which version each is now is part of what a kept build is made from. **/
+	libs:Array<String>,
+	/** Whether the build can be kept between runs (`Kept`): not a Lime build, nor one whose output isn't a file hxmutate can name. **/
+	keepable:Bool
 }
 
 class Plan {
@@ -90,11 +100,18 @@ class Plan {
 				buildHxml: null,
 				cppDir: Lime.cppDir(cfg, workDir),
 				program: Lime.cppDir(cfg, workDir) != null && cfg.run == null ? test[0].program : null,
-				env: cfg.env
+				env: cfg.env,
+				lib: lib,
+				inputs: [],
+				output: null,
+				libs: [],
+				// Lime reads project files, assets and templates that hxmutate can't list: the build is made each run.
+				keepable: false
 			};
 		}
 
-		var analysis = Hxml.analyse(Hxml.read(cfg.hxml, runDir));
+		var lines = Hxml.read(cfg.hxml, runDir);
+		var analysis = Hxml.analyse(lines);
 		var kept = analysis.kind != null;
 		if (cfg.run != null && !kept)
 			throw new Failure('${Config.FILE}: field "run" needs a build that is kept between runs, and ${cfg.hxml} has no -neko, -cpp or -js line');
@@ -108,6 +125,11 @@ class Plan {
 		var cppDir = analysis.kind == "cpp" ? Paths.normalize(Path.isAbsolute(analysis.out) ? analysis.out : Path.normalize(runDir + "/" + analysis.out)) : null;
 		var program = kept ? builtProgram(analysis, cppDir) : null;
 		var copy = workDir + "/build.hxml";
+		var output:Null<String> = switch analysis.kind {
+			case "neko", "js": Paths.normalize(Path.isAbsolute(analysis.out) ? analysis.out : Path.normalize(runDir + "/" + analysis.out));
+			case "cpp": program;
+			default: null;
+		};
 		var test:Array<Command> = if (cfg.run != null) [{program: cfg.run[0], args: cfg.run.slice(1)}] else if (!kept) [{program: "haxe", args: haxeArgs([], cfg.hxml)}] else if (inBrowser) [Browser.command(cfg.browser, Path.directory(runDir + "/" + pageFile), workDir + "/browser", Path.withoutDirectory(pageFile))] else if (analysis.cmds.length > 0) [for (c in analysis.cmds) command(c)] else if (analysis.kind == "neko") [{program: "neko", args: [analysis.out]}] else if (analysis.kind == "js") [Js.test(analysis.out)] else [{program: program, args: []}];
 
 		return {
@@ -124,8 +146,41 @@ class Plan {
 			buildHxml: kept ? {path: copy, text: analysis.build} : null,
 			cppDir: cppDir,
 			program: program,
-			env: cfg.env
+			env: cfg.env,
+			lib: lib,
+			inputs: inputsOf(cfg.hxml, lines, runDir),
+			output: output,
+			libs: libsOf(lines),
+			keepable: !kept || output != null
 		};
+	}
+
+	/** The libraries the hxml names, each once, in order. **/
+	static function libsOf(lines:Array<Hxml.HxmlLine>):Array<String> {
+		var libs:Array<String> = [];
+		for (l in lines)
+			if ((l.option == "-lib" || l.option == "--library" || l.option == "-L") && l.value != "" && libs.indexOf(l.value) < 0)
+				libs.push(l.value);
+		return libs;
+	}
+
+	/** The hxml files the build read and the files it names with `-resource`, absolute. **/
+	static function inputsOf(hxml:String, lines:Array<Hxml.HxmlLine>, runDir:String):Array<String> {
+		function abs(p:String):String
+			return Paths.normalize(Path.isAbsolute(p) ? p : Path.normalize(runDir + "/" + p));
+		var found = [abs(hxml)];
+		for (l in lines) {
+			var f = abs(l.file);
+			if (found.indexOf(f) < 0)
+				found.push(f);
+			if (l.option == "-resource" || l.option == "--resource") {
+				var at = l.value.lastIndexOf("@");
+				var r = abs(at > 0 ? l.value.substr(0, at) : l.value);
+				if (found.indexOf(r) < 0)
+					found.push(r);
+			}
+		}
+		return found;
 	}
 
 	/** What `page` needs of the hxml: a `-js` file inside the page's folder (all hxmutate serves), and no `--cmd` line, as the browser runs the tests. **/

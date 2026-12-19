@@ -42,7 +42,7 @@ class TestBuildsRun extends FixtureTest {
 		Assert.equals(1, line.length);
 		Assert.isTrue(~/^hxmutate: continuing: \d+ of 12 mutants already have results$/.match(line[0]), line[0]);
 		Assert.same(all.statuses, statusesOf());
-		Assert.isFalse(FileSystem.exists(DIR + "/.hxmutate"));
+		Assert.isTrue(Left.nothing(DIR + "/.hxmutate"));
 	}
 
 	function testASavedResultIsUsed() {
@@ -84,7 +84,7 @@ class TestBuildsRun extends FixtureTest {
 		var all = unbroken();
 		Assert.equals(0, runWith({concurrency: 4}));
 		Assert.same(all.statuses, statusesOf());
-		Assert.isFalse(FileSystem.exists(DIR + "/.hxmutate"));
+		Assert.isTrue(Left.nothing(DIR + "/.hxmutate"));
 	}
 
 	/** The estimate counts mutants, as the summary does, and says how many runs they may take. **/

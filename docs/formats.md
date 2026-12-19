@@ -42,6 +42,7 @@ Written by `Build.hx` into the working folder as `settings.json` before each com
 - `mutate`: glob patterns, matched against project-relative paths (`Glob.hx`).
 - `manifest`: where the mutator writes the manifest.
 - `exclude`: mutant **keys** (below) to leave out. The runner grows this list between compiler runs; a mutant on it is still listed, with `excluded: true`, and has no guard.
+- `reads` (optional): where the mutator writes the list of files the compiler read (below). Set for a build that can be kept; a mutant's run with `--interp` doesn't write it.
 
 The working folder is `.hxmutate/` in the project folder (`hxmutate.md`, "Working files"); the runner removes it on every exit except a run that is stopped or fails, which keeps the saved results (below). Planned: C1 may add what the ladder needs (a function or file to leave out).
 
@@ -84,6 +85,21 @@ The mutator embeds the build resource `hxmutate_ids` (`Env.IDS_RESOURCE`): `ID=I
 ### A mutant's position
 
 Every replacement is given a position in the file `hxmutate-mutant[KEY]` (`Guard.MUTANT_FILE`), so an error in it reads `hxmutate-mutant[KEY]:1: character 1 : MESSAGE` and `CompilerErrors.inMutants` finds the key. Errors anywhere else are not placed by this; the ladder (C1) deals with them. The guards of `==`, `!=`, `!x`, `&&` and `||` (the first four rows of the table above) have no replacement written out, so an error in one is not at a mutant; for those operators the mutant type-checks whenever the original does.
+
+## The kept build
+
+A build is kept in `kept/` of its working folder (`.hxmutate/kept/`, with several builds `.hxmutate/NAME/kept/`) as soon as it is made (`runner/Kept.hx`), and stays when the working folder is cleaned (`Saved.clean`, a finished run, a failed one). The folder holds `mutants.json` and `settings.json` (the manifest and the settings file of the last compile, with the mutants left out), `framework` when the build had one, and `kept.json`:
+
+```json
+{"kept": 1, "key": "SHA1", "reasons": {"KEY": "compiler message"}, "reads": [{"f": "C:/p/src/Calc.hx", "s": 120, "m": 1766000000000, "h": "SHA1"}], "outputs": [{"f": "C:/p/bin/test.n", "s": 4096, "m": 1766000000001}]}
+```
+
+- `key`: the SHA-1 of hxmutate's version and the modification time and size of its own sources (`Plan.lib`), `haxe --version`, the compiler's command line and the `env` of `hxmutate.json`, the settings file as it begins (`Build.settings`, so `mutate` and the mutators), the bytes of the hxml files and `-resource` files (`Plan.inputs`), and what `haxelib path` says of the `-lib`s of the hxml (`Plan.libs`: versions, `haxelib dev` folders, dependencies; one process; when it fails the build is made again and not kept). A new `kept.json` is written last, and the old one is deleted before a build starts.
+- `reads`: `reads.json` of the working folder, written by the mutator as the build is typed (`Reads.write`): every file the compiler read, and every `.hx` file under each class path but the standard library's and hidden folders (a macro is typed apart from the program, so its file isn't among the program's types; this counts more than it needs, on purpose), as absolute paths with its size (`s`, -1 for a file that was not there: an `import.hx` that could apply and doesn't exist), its time in milliseconds (`m`) and its SHA-1 (`h`; none for the standard library, which the compiler's version stands for). A file is as it was when its size and time are, or else when its bytes are.
+- `outputs`: the file the build wrote (`Plan.output`), which must have the same size and time.
+- `reasons`: the compiler's message for each mutant left out, by the mutant's key, for its `statusReason`.
+
+A Lime build is not kept (`Plan.keepable`). `--fresh` doesn't look at the kept build, and the build it makes replaces it.
 
 ## Environment variables
 

@@ -42,7 +42,7 @@ class TestBuilds extends FixtureTest {
 		var ids = [for (m in all) m.id];
 		for (i in ids)
 			Assert.equals(1, ids.filter(j -> j == i).length);
-		Assert.isFalse(FileSystem.exists("fixtures/builds/two/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/builds/two/.hxmutate"));
 		Assert.equals("hxmutate: 12 mutants, 8 killed, 0 timeout, 3 survived, 1 no coverage, 0 compile errors", done.out.filter(l -> l.startsWith("hxmutate: 12 mutants"))[0]);
 	}
 
@@ -124,7 +124,7 @@ class TestBuilds extends FixtureTest {
 		// In the order of one build's file: by file, then position.
 		var places = [for (l in lines.slice(0, 12)) l.split(" ")[1]];
 		Assert.same(["src/Calc.hx:3:10", "src/Calc.hx:3:10", "src/Calc.hx:8:10", "src/Calc.hx:8:10", "src/Calc.hx:12:10", "src/Calc.hx:17:10", "src/Calc.hx:23:10", "src/Calc.hx:23:10", "src/Gate.hx:4:10", "src/Gate.hx:4:10", "src/Gate.hx:4:10", "src/Gate.hx:4:23"], places);
-		Assert.isFalse(FileSystem.exists("fixtures/builds/two/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/builds/two/.hxmutate"));
 	}
 
 	function testTheSameIdsInEveryBuild() {
@@ -137,7 +137,7 @@ class TestBuilds extends FixtureTest {
 		var both = [for (l in listed()) if (l.indexOf("a != b") > 0) l.split(" ")[0]][0];
 		Assert.equals(0, runOnly([both]));
 		Assert.equals(1, out.filter(l -> l.startsWith("a: [1/1] Killed")).length);
-		Assert.isFalse(FileSystem.exists("fixtures/builds/two/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/builds/two/.hxmutate"));
 	}
 
 	function testOnlyAKilledMutantIsZeroAndASurvivorIsOne() {
@@ -169,7 +169,7 @@ class TestBuilds extends FixtureTest {
 	function testAPatternThatNamesNoBuildIsAnError() {
 		Assert.equals(2, runWith({tests: ["c:*"], concurrency: 1}));
 		Assert.stringContains('names the build "c"', err[0]);
-		Assert.isFalse(FileSystem.exists("fixtures/builds/two/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/builds/two/.hxmutate"));
 		Assert.isFalse(FileSystem.exists("fixtures/builds/two/reports"));
 	}
 
@@ -181,13 +181,13 @@ class TestBuilds extends FixtureTest {
 		Assert.equals("Killed", mutant(r, "src/Calc.hx", 7, "a != b").status);
 		Assert.same(["two:Main.testSame"], mutant(r, "src/Calc.hx", 7, "a != b").killedBy);
 		Assert.same(["two:Main.testSame"], mutant(r, "src/Calc.hx", 7, "a != b").coveredBy);
-		Assert.isFalse(FileSystem.exists("fixtures/builds/kept/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/builds/kept/.hxmutate"));
 	}
 
 	function testABuildThatDoesNotBuildIsNamed() {
 		Assert.equals(2, runWith({}, "builds/broken"));
 		Assert.isTrue(err[0].startsWith("hxmutate: error: build b: "), err[0]);
-		Assert.isFalse(FileSystem.exists("fixtures/builds/broken/.hxmutate"));
+		Assert.isTrue(Left.nothing("fixtures/builds/broken/.hxmutate"));
 		Assert.isFalse(FileSystem.exists("fixtures/builds/broken/reports"));
 	}
 

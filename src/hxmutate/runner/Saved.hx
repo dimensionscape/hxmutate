@@ -110,17 +110,17 @@ class Saved {
 	}
 
 	/**
-		Takes the working folder away except the saved results (and the C++ folder of a native Lime build, see `Lime.cppFolders`): for a run that fails, or has no
+		Takes the working folder away except the saved results and the kept build (`Kept`) (and the C++ folder of a native Lime build, see `Lime.cppFolders`): for a run that fails, or has no
 		results of its own to save (`--list`, `--only`). A finished run removes the whole folder.
 	**/
 	public static function clean(workDir:String):Void {
 		if (!FileSystem.exists(workDir))
 			return;
 		var kept = false;
-		var cpp = Lime.cppFolders(workDir);
+		var cpp = Lime.cppFolders(workDir).concat(Kept.folders(workDir));
 		for (f in FileSystem.readDirectory(workDir)) {
 			var p = workDir + "/" + f;
-			if (f == FILE || f == Incremental.FILE)
+			if (f == FILE || f == Incremental.FILE || f == Kept.DIR)
 				kept = true;
 			else
 				hxmutate.Files.deleteExcept(p, cpp);

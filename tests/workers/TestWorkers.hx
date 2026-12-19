@@ -65,6 +65,7 @@ class TestWorkers extends FixtureTest {
 		Assert.equals(0, runWith("workers/same", 1));
 		var lines = progress(), statuses = statusesOf("workers/same");
 		Assert.equals(0, runWith("workers/same", 4));
+		Assert.contains("hxmutate: using the last build: nothing it was made from has changed", out);
 		Assert.same(lines, progress());
 		Assert.same(statuses, statusesOf("workers/same"));
 		Assert.isTrue(statuses.length >= 8);
@@ -121,7 +122,8 @@ class TestWorkers extends FixtureTest {
 
 	/** What the run printed, less its time estimate. **/
 	function progress():Array<String> {
-		return [for (l in out) if (!(l.startsWith("hxmutate: ") && (l.indexOf(" to run") > 0 || l.indexOf(" left, not counting timeouts") > 0))) l];
+		// A run that uses the build the one before made says so where the first said it was built.
+		return [for (l in out) if (l == "hxmutate: using the last build: nothing it was made from has changed") "hxmutate: building the tests" else if (!(l.startsWith("hxmutate: ") && (l.indexOf(" to run") > 0 || l.indexOf(" left, not counting timeouts") > 0))) l];
 	}
 
 	/** `ID STATUS` for each mutant of the report, by file and then in the report's order. **/

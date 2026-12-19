@@ -75,6 +75,6 @@ class TestLimeRoute extends FixtureTest {
 
 		// The project's own build is untouched, and the run left nothing of its own behind.
 		Assert.equals(before, fingerprint(own));
-		Assert.isFalse(FileSystem.exists(dir + "/.hxmutate"));
+		Assert.isTrue(Left.nothing(dir + "/.hxmutate"));
 	}
 }
