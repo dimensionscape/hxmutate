@@ -60,8 +60,8 @@ hxmutate saves each mutant's result in `.hxmutate/` as the mutant finishes. When
 
 That needs everything to be as it was: `hxmutate.json`, the options on the command line that choose mutants or tests, hxmutate's version, and every source file the test build compiles. If anything differs, the next run starts over, and says what differs.
 
-`--fresh` starts over whatever is saved.
+`--fresh` starts over whatever is saved, the build included (see Targets in `hxmutate.md`).
 
-Example: a run of 3219 mutants is stopped after 1234. The next `haxelib run hxmutate` builds, runs the baseline, prints `hxmutate: continuing: 1234 of 3219 mutants already have results`, runs the other 1985 and writes the same report an unbroken run would have.
+Example: a run of 3219 mutants is stopped after 1234. The next `haxelib run hxmutate` uses the build the stopped run made, runs the baseline, prints `hxmutate: continuing: 1234 of 3219 mutants already have results`, runs the other 1985 and writes the same report an unbroken run would have.
 
 Example: the same, but `src/Calc.hx` was edited in between: `hxmutate: starting over: src/Calc.hx changed since the stopped run`.
