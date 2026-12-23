@@ -27,6 +27,8 @@ When one of those runs fails although the baseline passed, the tests can't all s
 - with `coverageAnalysis` at `"perTest"`, each test that failed is named as unreliable under load (see Verdicts checked alone);
 - otherwise, hxmutate halves the workers and tries again, down to 1, and says so: `hxmutate: the tests fail when 16 run at once: using 8 workers`.
 
+A test that the program ends in the middle of, such as by crashing, is a test that failed, here and in the next two sections. A run that hxmutate stops at its limit isn't.
+
 Example: `system.TimerTest.testDelay` passes alone and fails when 16 copies of the tests run at once. The run goes on with 16 workers, and prints `hxmutate: 1 test is unreliable under load: system.TimerTest.testDelay`.
 
 ## Kills confirmed
@@ -36,7 +38,7 @@ One round under load doesn't find every test that load can make fail. So when it
 - If a test fails again, the mutant is `Killed`.
 - If none does, the test that failed first is unreliable under load too, and the mutant is checked alone (see Verdicts checked alone).
 
-A mutant whose run failed with no failing test, such as a crash, runs again against the same tests as before.
+A mutant whose run failed with no failing test, such as a program that exits with an error after its last test, runs again against the same tests as before.
 
 When the round names no test, a `Killed` stands as it is: a project whose tests all stand the load takes no longer.
 
@@ -51,9 +53,11 @@ A verdict that load could have caused is checked before it is reported: the muta
 
 These runs come after all the others, a few at a time (see `time.md`).
 
-When such a run fails in a test that is unreliable under load, the mutant runs once more, this time with nothing else running, and is `Killed` only if that run fails too.
+When such a run fails, whichever test failed, the mutant runs once more, this time with nothing else running, and the status of that run is the one reported.
 
 Example: with 16 workers, a mutant's run is stopped at its timeout of 5.6 seconds. At the end it runs again alone and passes in 0.4 seconds: the mutant is `Survived`.
+
+Example: `system.LeakTest.testWatcher` always uses the same temporary folder, and the program crashes when two runs use it at once. A mutant's run crashes there, and crashes there again when it is checked with three others beside it. With nothing else running it passes: the mutant is `Survived`.
 
 ## No process left behind
 
