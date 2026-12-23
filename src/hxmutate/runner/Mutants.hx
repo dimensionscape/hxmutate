@@ -13,7 +13,7 @@ import hxmutate.runner.Selection.Selected;
 	Runs the tests once for each mutant, in the manifest's order, and gives each an outcome:
 	`CompileError` for one that was left out, `NoCoverage` for one `reached` doesn't name (not run), else `Killed`, `Survived` or `Timeout`. A run stopped at the
 	limit is run once more at three times the limit: `Timeout` only if that is stopped too. Prints a line as
-	each finishes. With several workers, a `Timeout`, and a `Killed` by a test that fails under load, is run again alone at the end (`Load`). A mutant that was left out has no place in the run; the others are counted from 1.
+	each finishes. With several workers, a `Killed` is confirmed by a second run when some test fails under load, and a `Timeout`, a `Killed` by such a test and one that isn't confirmed are run again alone at the end (`Load`). A mutant that was left out has no place in the run; the others are counted from 1.
 **/
 class Mutants {
 	/** How long one test run may take: the baseline's time times `timeoutFactor`, plus `timeoutMS`. **/
@@ -148,7 +148,17 @@ class Mutants {
 				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
 				if (r.status == "Killed" && selected != null)
 					TestFiles.killed(r, Selection.ran(plan, worker), run.code);
+				// Once the load round has named a test, a kill is confirmed (`workers.md`, "Kills confirmed"). One by a test already known to be unreliable is left to the check alone, which decides it whatever a run under load says.
+				var doubtful = false;
+				if (alone && selected != null && r.status == "Killed") {
+					lock.acquire();
+					var confirm = load.unreliable.length > 0 && !Load.suspect(load, r);
+					lock.release();
+					doubtful = confirm && !Load.confirm(plan, r, worker, choice, timeout, selected, load);
+				}
 				lock.acquire();
+				if (doubtful)
+					Load.doubt(load, r, print);
 				if (saved != null && !(alone && Load.suspect(load, r)))
 					saved.add(r);
 				finished[i] = true;

@@ -5,6 +5,7 @@ import hxmutate.runner.Config.Settings;
 import hxmutate.runner.Exec.ExecResult;
 import hxmutate.runner.Plan.PlanData;
 import hxmutate.runner.Report.MutantResult;
+import hxmutate.runner.Selection.Choice;
 import hxmutate.runner.Selection.OnStop;
 import hxmutate.runner.Selection.Selected;
 
@@ -18,16 +19,22 @@ typedef Loaded = {
 	seconds:Float,
 	/** `seconds` over the baseline's: what a selected run's baseline time is scaled by. **/
 	scale:Float,
-	/** The tests that failed under load although the baseline passed (`perTest` only). **/
+	/**
+		The tests that failed under load although the baseline passed (`perTest` only): the round's, and with any of
+		those, the ones whose kill didn't happen again (`Load.doubt`). Workers share it: with several, hold their lock.
+	**/
 	unreliable:Array<String>,
+	/** The ids of the mutants whose run failed with no failing test, such as a crash, and didn't fail again (`Load.confirm`). **/
+	unconfirmed:Map<String, Bool>,
 	/** The timeout of a run with the machine to itself: the baseline's. **/
 	aloneTimeout:Float
 }
 
 /**
 	Tests under load, and verdicts checked alone (`workers.md`). Before any mutant runs, with more than
-	one worker, the unmutated tests run on every worker at once: `round`. After the other runs, a
-	verdict that load could have caused is run again, a few at a time, after the other runs: `checkAlone`.
+	one worker, the unmutated tests run on every worker at once: `round`. When that names a test, each
+	`Killed` is run again at once: `confirm`. After all the other runs, a verdict that load could have
+	caused is run again, a few at a time: `checkAlone`.
 **/
 class Load {
 	/**
@@ -42,6 +49,7 @@ class Load {
 			seconds: baselineSeconds,
 			scale: 1.0,
 			unreliable: [],
+			unconfirmed: new Map(),
 			aloneTimeout: Mutants.timeout(baselineSeconds, cfg)
 		};
 		var at = Std.int(Math.min(workers, runs));
@@ -84,6 +92,11 @@ class Load {
 		return 'hxmutate: ' + (n == 1 ? "1 test is" : '$n tests are') + ' unreliable under load: ' + names.join(", ");
 	}
 
+	/** `hxmutate: 1 more test is unreliable under load: media.FadeTest.testFadeOut` **/
+	public static function moreLine(name:String):String {
+		return 'hxmutate: 1 more test is unreliable under load: $name';
+	}
+
 	/** The unmutated tests on `n` workers at once, worker `w` being `HXMUTATE_WORKER` `w`; the results by worker. **/
 	static function together(plan:PlanData, n:Int, limit:Float):Array<ExecResult> {
 		var results:Array<ExecResult> = [for (_ in 0...n) null];
@@ -100,11 +113,42 @@ class Load {
 		return results;
 	}
 
-	/** Whether load could have caused `r`'s verdict: a `Timeout`, or a `Killed` whose failing test is unreliable under load. **/
+	/** Whether load could have caused `r`'s verdict: a `Timeout`, or a `Killed` whose failing test is unreliable under load or whose crash didn't happen again. **/
 	public static function suspect(load:Loaded, r:MutantResult):Bool {
 		if (r.status == "Timeout")
 			return true;
-		return r.status == "Killed" && r.killedBy != null && load.unreliable.indexOf(r.killedBy[0]) >= 0;
+		return r.status == "Killed" && (r.killedBy == null ? load.unconfirmed.exists(r.id) : load.unreliable.indexOf(r.killedBy[0]) >= 0);
+	}
+
+	/**
+		Runs the mutant of `r`, a `Killed`, again at once on `worker` (`workers.md`, "Kills confirmed"): against the class of
+		the test that failed, or with no failing test, against `choice`, the tests of the first run. Whether it failed
+		again; `r` then is that run's. A run stopped at its limit is no failing test. `fullLimit` is the limit of a run of every test.
+	**/
+	public static function confirm(plan:PlanData, r:MutantResult, worker:Int, choice:Null<Choice>, fullLimit:Float, selected:Selected, load:Loaded):Bool {
+		var again = r.killedBy == null ? choice : Selection.classOnly(r.killedBy[0], selected);
+		var limit = again == null ? fullLimit : Selection.timeout(again, selected.observed, selected.cfg, load.scale);
+		var run = Selection.test(plan, r.id, worker, again, limit, fullLimit, Accept);
+		if (run.timedOut || run.code == 0)
+			return false;
+		var ran = Selection.ran(plan, worker);
+		if (r.killedBy != null && !Lambda.exists(ran, t -> !t.passed))
+			return false;
+		r.duration = run.seconds * 1000;
+		r.killedBy = null;
+		r.statusReason = null;
+		TestFiles.killed(r, ran, run.code);
+		return true;
+	}
+
+	/** `r`, a `Killed`, didn't happen again: the test that failed is unreliable under load too, and `r` is `suspect`. Call it with the workers' lock held. **/
+	public static function doubt(load:Loaded, r:MutantResult, print:String->Void):Void {
+		if (r.killedBy == null)
+			load.unconfirmed.set(r.id, true);
+		else if (load.unreliable.indexOf(r.killedBy[0]) < 0) {
+			load.unreliable.push(r.killedBy[0]);
+			print(moreLine(r.killedBy[0]));
+		}
 	}
 
 	/** How many verdicts are checked alone at once (`time.md`): a quarter of the workers, and at least one. **/
@@ -115,8 +159,10 @@ class Load {
 	/**
 		Runs again, after every other run, each of `jobs` (indices into `built.mutants`) whose verdict load
 		could have caused, a few at a time (`aloneAtOnce`). The status of that run replaces the first. It is
-		one run, with three times the limit (`time.md`, "One long try for a timeout"). The lines
-		are printed in the order of `jobs`, whatever the order the runs end in.
+		one run, with three times the limit (`time.md`, "One long try for a timeout"). One that fails in a test
+		that is unreliable under load is run once more after those, with nothing else running, and that run's status
+		is the one kept. The lines are printed in the order of `jobs`, whatever the order the runs end in, those of
+		the last runs after the others.
 	**/
 	public static function checkAlone(plan:PlanData, built:Built, results:Array<MutantResult>, jobs:Array<Int>, selected:Null<Selected>, load:Loaded, saved:Null<Saved>, print:String->Void):Void {
 		var again = [for (i in jobs) if (suspect(load, results[i])) i];
@@ -124,32 +170,49 @@ class Load {
 			return;
 		print('hxmutate: ${again.length} result' + (again.length == 1 ? "" : "s") + ' to check again, alone');
 		var atOnce = aloneAtOnce(load.workers);
+		var was = [for (i in again) results[i].status];
+		// One run of a job, whose result replaces the last one.
+		function test(job:Int, worker:Int):MutantResult {
+			var m = built.mutants[again[job]], r = results[again[job]];
+			var choice = selected == null ? null : selected.choices.get(m.id);
+			var limit = choice == null ? load.aloneTimeout : Selection.timeout(choice, selected.observed, selected.cfg);
+			var run = Selection.test(plan, m.id, worker, choice, limit, load.aloneTimeout, Long);
+			r.duration = run.seconds * 1000;
+			r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
+			r.killedBy = null;
+			r.statusReason = null;
+			if (r.status == "Killed" && selected != null)
+				TestFiles.killed(r, Selection.ran(plan, worker), run.code);
+			return r;
+		}
+		// The job is decided: it is saved, and this is its line.
+		function decided(job:Int, r:MutantResult):String {
+			if (saved != null)
+				saved.add(r);
+			return 'hxmutate: alone: ${r.status} (was ${was[job]}) ${r.mutatorName} ${r.file}:${r.location.start.line} ${r.replacement}';
+		}
 		var lock = new sys.thread.Mutex();
+		// A line is empty for a job that is left to the last runs.
 		var lines:Array<Null<String>> = [for (_ in again) null];
 		var printed = 0;
+		var last:Array<Int> = [];
 		// A sweep at one run's timeout would stop the other runs too: it is made once, at the end.
 		if (atOnce > 1)
 			Exec.sweepOnTimeout = false;
 		try {
 			Pool.run(again.length, atOnce, (job, worker) -> {
-				var i = again[job];
-				var m = built.mutants[i], r = results[i];
-				var was = r.status;
-				var choice = selected == null ? null : selected.choices.get(m.id);
-				var limit = choice == null ? load.aloneTimeout : Selection.timeout(choice, selected.observed, selected.cfg);
-				var run = Selection.test(plan, m.id, worker, choice, limit, load.aloneTimeout, Long);
+				var r = test(job, worker);
 				lock.acquire();
-				r.duration = run.seconds * 1000;
-				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
-				r.killedBy = null;
-				r.statusReason = null;
-				if (r.status == "Killed" && selected != null)
-					TestFiles.killed(r, Selection.ran(plan, worker), run.code);
-				if (saved != null)
-					saved.add(r);
-				lines[job] = 'hxmutate: alone: ${r.status} (was $was) ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}';
-				while (printed < lines.length && lines[printed] != null)
-					print(lines[printed++]);
+				if (r.status == "Killed" && r.killedBy != null && load.unreliable.indexOf(r.killedBy[0]) >= 0) {
+					last.push(job);
+					lines[job] = "";
+				} else
+					lines[job] = decided(job, r);
+				while (printed < lines.length && lines[printed] != null) {
+					if (lines[printed] != "")
+						print(lines[printed]);
+					printed++;
+				}
 				lock.release();
 			});
 		} catch (e:Dynamic) {
@@ -160,5 +223,9 @@ class Load {
 			Exec.sweepOnTimeout = true;
 			Tree.sweep(Exec.sweepDirs);
 		}
+		// Nothing else runs now (`workers.md`, "Verdicts checked alone").
+		last.sort((a, b) -> a - b);
+		for (job in last)
+			print(decided(job, test(job, 1)));
 	}
 }

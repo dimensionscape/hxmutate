@@ -89,6 +89,7 @@ class TestLoad extends FixtureTest {
 			seconds: 1,
 			scale: 1,
 			unreliable: ["A.a"],
+			unconfirmed: new Map(),
 			aloneTimeout: 1
 		};
 		function result(status:String, ?by:String):MutantResult {

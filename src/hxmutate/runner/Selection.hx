@@ -166,25 +166,48 @@ class Selection {
 			if (byMethod)
 				for (n in names)
 					time += seconds.get(n);
-			var todo = classes.copy();
-			var seen = classes.copy();
-			while (todo.length > 0) {
-				var deps = reach.depends.get(todo.pop());
-				if (deps == null)
-					continue;
-				for (d in deps)
-					if (seen.indexOf(d) < 0) {
-						seen.push(d);
-						todo.push(d);
-						whole.push(d);
-						patterns.push(d + ".*");
-					}
+			for (d in dependencies(classes, reach)) {
+				whole.push(d);
+				patterns.push(d + ".*");
 			}
 			for (c in whole)
 				time += classSeconds.exists(c) ? classSeconds.get(c) : 0.0;
 			choices.set(id, {all: false, ignored: false, patterns: patterns, seconds: time, reachedBy: names});
 		}
 		return choices;
+	}
+
+	/** The classes that `classes` depend on (`@:depends`), through any number of steps, less `classes` themselves. **/
+	static function dependencies(classes:Array<String>, reach:Observed):Array<String> {
+		var found:Array<String> = [];
+		var todo = classes.copy();
+		while (todo.length > 0) {
+			var deps = reach.depends.get(todo.pop());
+			if (deps == null)
+				continue;
+			for (d in deps)
+				if (classes.indexOf(d) < 0 && found.indexOf(d) < 0) {
+					found.push(d);
+					todo.push(d);
+				}
+		}
+		return found;
+	}
+
+	/**
+		The choice that runs the class of `test` whole, whatever `testSelection` is, with the classes it depends on: how a
+		kill by `test` is confirmed (`Load.confirm`). As for every choice, only the tests that `tests` picks run.
+	**/
+	public static function classOnly(test:String, selected:Selected):Choice {
+		var classes = [classOf(test)];
+		classes = classes.concat(dependencies(classes, selected.observed));
+		var seconds = 0.0;
+		for (t in selected.observed.tests)
+			if (classes.indexOf(classOf(t.name)) >= 0)
+				seconds += t.seconds;
+		var choice:Choice = {all: false, ignored: false, patterns: [for (c in classes) c + ".*"], seconds: seconds, reachedBy: []};
+		restrict([choice], selected.observed, selected.cfg.tests);
+		return choice;
 	}
 
 	static function compare(a:String, b:String):Int
@@ -256,7 +279,7 @@ class Selection {
 		return filter.length == 0 ? "" : filterFile(plan);
 
 	/** Each choice's tests, as the names of the observed tests that `tests` also picks: the baseline ran only those. **/
-	static function restrict(choices:Map<String, Choice>, reach:Observed, tests:Array<String>):Void {
+	static function restrict(choices:Iterable<Choice>, reach:Observed, tests:Array<String>):Void {
 		if (tests.length == 0)
 			return;
 		for (c in choices)

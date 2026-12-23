@@ -408,7 +408,15 @@ Unless `coverageAnalysis` is `perTest`, it can't tell which test it was, so it h
 hxmutate: the tests fail when 16 run at once: using 8 workers
 ```
 
-Any `Timeout`, and any mutant killed by an unreliable test, is run again alone at the end, a few at a time (a quarter of the workers, at least one), and the new status replaces the old one. A run stopped at its limit isn't run again while the others go on: the run alone has three times the limit, and that is the only second try:
+That one round doesn't find every such test. So when it names one, each mutant that is killed is run again at once, against only the class of the test that failed. If a test fails again, the mutant is `Killed`. If none does, hxmutate names that test too:
+
+```
+hxmutate: 1 more test is unreliable under load: media.FadeTest.testFadeOut
+```
+
+When the round names no test, a kill counts after one run, as it does with one worker.
+
+Any `Timeout`, any mutant killed by an unreliable test, and any crash that didn't happen again is run again alone at the end, a few at a time (a quarter of the workers, at least one), and the new status replaces the old one. If an unreliable test fails there too, the mutant runs once more with nothing else running, and that run decides. A run stopped at its limit isn't run again while the others go on: the run alone has three times the limit, and that is the only second try:
 
 ```
 hxmutate: alone: Survived (was Timeout) EqualityOperator src/Calc.hx:3 age > 18
