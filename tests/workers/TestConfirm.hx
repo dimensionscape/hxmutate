@@ -14,8 +14,8 @@ using StringTools;
 
 /**
 	Kills confirmed, and the last run of a kill alone (`workers.md`). In `fixtures/workers/confirm` no mutant
-	changes a test's result: `out/mode` says which of a mutant's runs fail (`fail:1,3`), and each run leaves a mark.
-	`RoundTest` fails in the load round, so the round names a test and kills are confirmed.
+	changes a test's result: `out/mode` says which of a mutant's runs go wrong and how (`fail:1,3`), and each run leaves
+	a mark. `RoundTest` fails in the load round, so the round names a test and kills are confirmed.
 **/
 class TestConfirm extends FixtureTest {
 	static inline var FIXTURE = "workers/confirm";
@@ -57,7 +57,7 @@ class TestConfirm extends FixtureTest {
 
 	/** Any test that fails in the second run confirms the kill, and `killedBy` is the test of the last run. **/
 	function testAnotherTestOfTheClassConfirmsTheKill() {
-		confirmWith("other:1");
+		confirmWith("fail:1;other:2");
 		Assert.equals(0, linesWith("more test").length, out.join("\n"));
 		Assert.equals(0, linesWith("alone").length, out.join("\n"));
 		for (m in mutants()) {
@@ -67,9 +67,55 @@ class TestConfirm extends FixtureTest {
 		}
 	}
 
-	/** A crash names no test: it is run again against the same tests, and alone when it doesn't happen again. **/
-	function testACrashThatDoesNotHappenAgainIsCheckedAlone() {
+	/** The test the program ends in the middle of is the one that failed: its class runs again, and it is named when that passes. **/
+	function testACrashIsAFailureOfTheTestItHappensIn() {
 		confirmWith("exit:1");
+		Assert.equals(1, linesWith("hxmutate: 1 more test is unreliable under load: LoadTest.testOther").length, out.join("\n"));
+		Assert.equals(mutants().length, linesWith("alone: Survived (was Killed)").length, out.join("\n"));
+		var confirmed = 0;
+		for (m in mutants()) {
+			Assert.equals("Survived", m.status);
+			Assert.isNull(m.statusReason);
+			if (runs("load", m.id) == 3) {
+				confirmed++;
+				Assert.isFalse(alsoRanRound(m.id, 2), "the second run is of LoadTest alone");
+			} else
+				Assert.equals(2, runs("load", m.id));
+		}
+		Assert.isTrue(confirmed >= 1);
+	}
+
+	/** The report says of a crash what it always has: no test failed (`coverage.md`, "Tests in the report"). **/
+	function testACrashThatHappensAgainStands() {
+		confirmWith("exit:1,2");
+		Assert.equals(0, linesWith("more test").length, out.join("\n"));
+		Assert.equals(0, linesWith("alone").length, out.join("\n"));
+		for (m in mutants()) {
+			Assert.equals("Killed", m.status);
+			Assert.isNull(m.killedBy);
+			Assert.equals("exit status 3, no test failed", m.statusReason);
+			Assert.equals(2, runs("load", m.id));
+			Assert.isFalse(alsoRanRound(m.id, 2), "the second run is of LoadTest alone");
+		}
+	}
+
+	/** A second run that ends in the first test of the class has a test that failed: it isn't run again with every test. **/
+	function testACrashInTheFirstTestOfTheClassConfirmsTheKill() {
+		confirmWith("fail:1;die:2");
+		Assert.equals(0, linesWith("more test").length, out.join("\n"));
+		Assert.equals(0, linesWith("alone").length, out.join("\n"));
+		for (m in mutants()) {
+			Assert.equals("Killed", m.status);
+			Assert.isNull(m.killedBy);
+			Assert.equals("exit status 3, no test failed", m.statusReason);
+			Assert.equals(2, runs("load", m.id));
+			Assert.isFalse(alsoRanRound(m.id, 2), "the second run is of LoadTest alone");
+		}
+	}
+
+	/** An exit with an error after the last test names no test: the same tests run again, and the mutant alone when they pass. **/
+	function testAnExitAfterTheLastTestRunsTheSameTestsAgain() {
+		confirmWith("after:1");
 		Assert.equals(0, linesWith("more test").length, out.join("\n"));
 		Assert.equals(mutants().length, linesWith("alone: Survived (was Killed)").length, out.join("\n"));
 		for (m in mutants()) {
@@ -78,10 +124,8 @@ class TestConfirm extends FixtureTest {
 			Assert.equals(3, runs("load", m.id));
 			Assert.isTrue(alsoRanRound(m.id, 2), "the same tests as before");
 		}
-	}
 
-	function testACrashThatHappensAgainStands() {
-		confirmWith("exit:1,2");
+		confirmWith("after:1,2");
 		Assert.equals(0, linesWith("alone").length, out.join("\n"));
 		for (m in mutants()) {
 			Assert.equals("Killed", m.status);
@@ -91,8 +135,17 @@ class TestConfirm extends FixtureTest {
 		}
 	}
 
-	/** Alone it fails in the same test again: one more run, and that run decides. **/
-	function testAKillAloneByAnUnreliableTestIsRunOnceMore() {
+	/** A program that ends in a test of the round names that test, and the run goes on with its workers. **/
+	function testACrashInTheRoundNamesTheTest() {
+		confirmWith("crash");
+		Assert.contains("hxmutate: 1 test is unreliable under load: RoundTest.testRound", out);
+		Assert.equals(0, linesWith("run at once: using").length, out.join("\n"));
+		for (m in mutants())
+			Assert.equals("Survived", m.status);
+	}
+
+	/** Alone it fails again: one more run, and that run decides. **/
+	function testAKillAloneIsRunOnceMore() {
 		confirmWith("fail:1,3");
 		var most = 0;
 		for (m in mutants()) {
@@ -115,9 +168,32 @@ class TestConfirm extends FixtureTest {
 		Assert.equals(killed, linesWith("alone: Killed (was Killed)").length, out.join("\n"));
 	}
 
+	/** Whichever test failed alone, one that nothing has named too, and a crash. **/
+	function testAKillAloneByAnyTestIsRunOnceMore() {
+		for (how in ["other", "exit", "after"]) {
+			confirmWith('fail:1;$how:3');
+			var most = 0;
+			for (m in mutants()) {
+				Assert.equals("Survived", m.status, '$how: ' + out.join("\n"));
+				Assert.isNull(m.statusReason);
+				most = runs("load", m.id) > most ? runs("load", m.id) : most;
+			}
+			Assert.equals(4, most);
+		}
+
+		confirmWith("fail:1;other:3,4");
+		for (m in mutants())
+			if (runs("load", m.id) == 4) {
+				Assert.equals("Killed", m.status);
+				Assert.same(["LoadTest.testOther"], m.killedBy);
+			} else
+				Assert.equals("Survived", m.status);
+		Assert.isTrue(linesWith("alone: Killed (was Killed)").length >= 1, out.join("\n"));
+	}
+
 	/** The round names no test: a kill stands after one run. **/
 	function testWithNoUnreliableTestAKillStandsAsItIs() {
-		confirmWith("quiet:1,2,3");
+		confirmWith("quiet;fail:1,2,3");
 		Assert.equals(0, linesWith("unreliable").length, out.join("\n"));
 		for (m in mutants()) {
 			Assert.equals("Killed", m.status);
@@ -129,7 +205,7 @@ class TestConfirm extends FixtureTest {
 		Assert.equals("hxmutate: 1 more test is unreliable under load: media.FadeTest.testFadeOut", Load.moreLine("media.FadeTest.testFadeOut"));
 	}
 
-	/** A crash that didn't happen again is checked alone, and so isn't saved before it is. **/
+	/** A kill with no failing test that didn't happen again is checked alone, and so isn't saved before it is. So is a crash in an unreliable test. **/
 	function testAnUnconfirmedKillIsSuspect() {
 		var load:Loaded = {
 			workers: 4,
@@ -140,17 +216,20 @@ class TestConfirm extends FixtureTest {
 			unconfirmed: ["x" => true],
 			aloneTimeout: 1
 		};
-		function killed(id:String):MutantResult
+		function killed(id:String, ?endedIn:String):MutantResult
 			return {
 				id: id,
 				file: "f.hx",
 				mutatorName: "M",
 				replacement: "r",
 				location: {start: {line: 1, column: 1}, end: {line: 1, column: 2}},
-				status: "Killed"
+				status: "Killed",
+				endedIn: endedIn
 			};
 		Assert.isTrue(Load.suspect(load, killed("x")));
 		Assert.isFalse(Load.suspect(load, killed("y")));
+		Assert.isTrue(Load.suspect(load, killed("y", "A.a")));
+		Assert.isFalse(Load.suspect(load, killed("y", "B.b")));
 	}
 
 	/** The class of the test, whole whatever `testSelection` is, with the classes it depends on, and only the tests `tests` picks. **/

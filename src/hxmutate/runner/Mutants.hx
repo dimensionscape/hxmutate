@@ -147,7 +147,7 @@ class Mutants {
 				r.duration = run.seconds * 1000;
 				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
 				if (r.status == "Killed" && selected != null)
-					TestFiles.killed(r, Selection.ran(plan, worker), run.code);
+					TestFiles.killed(r, Selection.ran(plan, worker), Selection.stoppedIn(plan, worker), run.code);
 				// Once the load round has named a test, a kill is confirmed (`workers.md`, "Kills confirmed"). One by a test already known to be unreliable is left to the check alone, which decides it whatever a run under load says.
 				var doubtful = false;
 				if (alone && selected != null && r.status == "Killed") {

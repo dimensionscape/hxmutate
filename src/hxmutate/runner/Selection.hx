@@ -322,10 +322,10 @@ class Selection {
 		return name;
 	}
 
-	/** The test the baseline's run began and never finished, as when the program ended in it, or null. **/
-	public static function stoppedIn(plan:PlanData):Null<String> {
+	/** The test the last run on `worker` (the baseline's with none) began and never finished, as when the program ended in it, or null. **/
+	public static function stoppedIn(plan:PlanData, ?worker:Int):Null<String> {
 		var name = null;
-		for (line in resultLines(plan)) {
+		for (line in resultLines(plan, worker)) {
 			var f = line.split("\t");
 			if (f[0] == "start" && f.length > 1)
 				name = f[1];
@@ -351,14 +351,15 @@ class Selection {
 		at three times that, and the second run decides. With `Accept` it stays a `Timeout`: the check alone
 		decides (`Mutants.run` with more than one worker). With `Long` there is one run, at three times the limit
 		(`Load.checkAlone`). With a choice that selects tests, the run executes those only, and one that ran no
-		test is no verdict: the mutant is run again with every test, at `fullLimit`, treated the same way. Each
+		test is no verdict: the mutant is run again with every test, at `fullLimit`, treated the same way. With
+		`begun`, a run that ended in the middle of its first test did run one (`Load.confirm`). Each
 		worker has its own files, so runs on two workers never share one.
 	**/
-	public static function test(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, fullLimit:Float, on:OnStop = Retry):ExecResult {
+	public static function test(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, fullLimit:Float, on:OnStop = Retry, begun = false):ExecResult {
 		if (choice == null || choice.all)
 			return confirmed(plan, id, worker, null, fullLimit, on);
 		var run = confirmed(plan, id, worker, choice, limit, on);
-		if (!run.timedOut && ran(plan, worker).length == 0)
+		if (!run.timedOut && ran(plan, worker).length == 0 && !(begun && stoppedIn(plan, worker) != null))
 			run = confirmed(plan, id, worker, null, fullLimit, on);
 		return run;
 	}

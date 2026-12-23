@@ -61,16 +61,21 @@ class TestFiles {
 	}
 
 	/**
-		A Killed mutant's `killedBy`: the first test that failed in its last run. With none, the run
-		exited without a failing test and the `statusReason` gives the exit status.
+		A Killed mutant's `killedBy`: the first test that failed in its last run, whose tests are `ran`. With none,
+		the run exited without a failing test and the `statusReason` gives the exit status; `endedIn` is the test it
+		ended in the middle of, if any. What an earlier run said is gone.
 	**/
-	public static function killed(r:MutantResult, ran:Array<{name:String, passed:Bool}>, code:Null<Int>):Void {
+	public static function killed(r:MutantResult, ran:Array<{name:String, passed:Bool}>, endedIn:Null<String>, code:Null<Int>):Void {
+		r.killedBy = null;
+		r.statusReason = null;
+		r.endedIn = null;
 		for (t in ran)
 			if (!t.passed) {
 				r.killedBy = [t.name];
 				return;
 			}
 		r.statusReason = 'exit status $code, no test failed';
+		r.endedIn = endedIn;
 	}
 
 	static function compare(a:String, b:String):Int

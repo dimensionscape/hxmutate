@@ -414,9 +414,11 @@ That one round doesn't find every such test. So when it names one, each mutant t
 hxmutate: 1 more test is unreliable under load: media.FadeTest.testFadeOut
 ```
 
+A test that your program crashes in the middle of counts as a test that failed. When a run fails with no failing test, such as a program that exits with an error after its last test, the same tests run again.
+
 When the round names no test, a kill counts after one run, as it does with one worker.
 
-Any `Timeout`, any mutant killed by an unreliable test, and any crash that didn't happen again is run again alone at the end, a few at a time (a quarter of the workers, at least one), and the new status replaces the old one. If an unreliable test fails there too, the mutant runs once more with nothing else running, and that run decides. A run stopped at its limit isn't run again while the others go on: the run alone has three times the limit, and that is the only second try:
+Any `Timeout`, any mutant killed by an unreliable test, and any other kill that didn't happen again is run again alone at the end, a few at a time (a quarter of the workers, at least one), and the new status replaces the old one. If that run fails, the mutant runs once more with nothing else running, and that run decides. Those last runs go one at a time, so they can add a lot to a run with many of them: tests that each use their own files and ports (see `HXMUTATE_WORKER` below) keep them few. A run stopped at its limit isn't run again while the others go on: the run alone has three times the limit, and that is the only second try:
 
 ```
 hxmutate: alone: Survived (was Timeout) EqualityOperator src/Calc.hx:3 age > 18

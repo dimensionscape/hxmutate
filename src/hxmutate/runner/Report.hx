@@ -20,6 +20,8 @@ typedef MutantResult = {
 	?coveredBy:Array<String>,
 	/** With `perTest`, a Killed mutant: the test that failed. **/
 	?killedBy:Array<String>,
+	/** With `perTest`, a Killed mutant with no `killedBy`: the test the program ended in the middle of. For `Load`; the report has the `statusReason`. **/
+	?endedIn:String,
 	/** The function the mutant is in, when it is in one: kept in the report so `merge` can write `survivors.txt` from report files alone. **/
 	?functionName:String,
 	/** The `#if` conditions the mutant's file, function and own code are compiled under, for `survivors.txt` (a survivor only). **/

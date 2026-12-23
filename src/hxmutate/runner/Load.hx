@@ -24,7 +24,7 @@ typedef Loaded = {
 		those, the ones whose kill didn't happen again (`Load.doubt`). Workers share it: with several, hold their lock.
 	**/
 	unreliable:Array<String>,
-	/** The ids of the mutants whose run failed with no failing test, such as a crash, and didn't fail again (`Load.confirm`). **/
+	/** The ids of the mutants whose run failed with no failing test, such as an exit after the last one, and didn't fail again (`Load.confirm`). **/
 	unconfirmed:Map<String, Bool>,
 	/** The timeout of a run with the machine to itself: the baseline's. **/
 	aloneTimeout:Float
@@ -39,8 +39,8 @@ typedef Loaded = {
 class Load {
 	/**
 		The load round. `runs` is the number of mutants to run: no more workers than that are used. A run
-		that fails although the baseline passed: with `perTest` the tests that failed are named as
-		unreliable and the run goes on; else the workers are halved and the round is made again, down to 1.
+		that fails although the baseline passed: with `perTest` the tests that failed, the one the program ended
+		in too, are named as unreliable and the run goes on; else the workers are halved and the round is made again, down to 1.
 	**/
 	public static function round(plan:PlanData, cfg:Settings, runs:Int, workers:Int, baselineSeconds:Float, perTest:Bool, print:String->Void):Loaded {
 		var loaded:Loaded = {
@@ -64,9 +64,14 @@ class Load {
 				if (r.code == 0 && !r.timedOut)
 					continue;
 				failed = true;
-				for (t in Selection.ran(plan, w + 1))
-					if (!t.passed && unreliable.indexOf(t.name) < 0)
-						unreliable.push(t.name);
+				var names = [for (t in Selection.ran(plan, w + 1)) if (!t.passed) t.name];
+				// A run stopped at the limit is no failure of the test it was in.
+				var endedIn = r.timedOut ? null : Selection.stoppedIn(plan, w + 1);
+				if (endedIn != null)
+					names.push(endedIn);
+				for (n in names)
+					if (unreliable.indexOf(n) < 0)
+						unreliable.push(n);
 			}
 			if (!failed || (perTest && unreliable.length > 0)) {
 				unreliable.sort((a, b) -> a < b ? -1 : a > b ? 1 : 0);
@@ -113,11 +118,17 @@ class Load {
 		return results;
 	}
 
-	/** Whether load could have caused `r`'s verdict: a `Timeout`, or a `Killed` whose failing test is unreliable under load or whose crash didn't happen again. **/
+	/** The test that failed in the run of `r`, a `Killed`: the one the program ended in the middle of is one too. Null when none did. **/
+	static function failing(r:MutantResult):Null<String> {
+		return r.killedBy == null ? r.endedIn : r.killedBy[0];
+	}
+
+	/** Whether load could have caused `r`'s verdict: a `Timeout`, or a `Killed` whose failing test is unreliable under load or, with no failing test, that didn't happen again. **/
 	public static function suspect(load:Loaded, r:MutantResult):Bool {
 		if (r.status == "Timeout")
 			return true;
-		return r.status == "Killed" && (r.killedBy == null ? load.unconfirmed.exists(r.id) : load.unreliable.indexOf(r.killedBy[0]) >= 0);
+		var test = failing(r);
+		return r.status == "Killed" && (test == null ? load.unconfirmed.exists(r.id) : load.unreliable.indexOf(test) >= 0);
 	}
 
 	/**
@@ -126,28 +137,28 @@ class Load {
 		again; `r` then is that run's. A run stopped at its limit is no failing test. `fullLimit` is the limit of a run of every test.
 	**/
 	public static function confirm(plan:PlanData, r:MutantResult, worker:Int, choice:Null<Choice>, fullLimit:Float, selected:Selected, load:Loaded):Bool {
-		var again = r.killedBy == null ? choice : Selection.classOnly(r.killedBy[0], selected);
+		var test = failing(r);
+		var again = test == null ? choice : Selection.classOnly(test, selected);
 		var limit = again == null ? fullLimit : Selection.timeout(again, selected.observed, selected.cfg, load.scale);
-		var run = Selection.test(plan, r.id, worker, again, limit, fullLimit, Accept);
+		var run = Selection.test(plan, r.id, worker, again, limit, fullLimit, Accept, true);
 		if (run.timedOut || run.code == 0)
 			return false;
-		var ran = Selection.ran(plan, worker);
-		if (r.killedBy != null && !Lambda.exists(ran, t -> !t.passed))
+		var ran = Selection.ran(plan, worker), endedIn = Selection.stoppedIn(plan, worker);
+		if (test != null && endedIn == null && !Lambda.exists(ran, t -> !t.passed))
 			return false;
 		r.duration = run.seconds * 1000;
-		r.killedBy = null;
-		r.statusReason = null;
-		TestFiles.killed(r, ran, run.code);
+		TestFiles.killed(r, ran, endedIn, run.code);
 		return true;
 	}
 
 	/** `r`, a `Killed`, didn't happen again: the test that failed is unreliable under load too, and `r` is `suspect`. Call it with the workers' lock held. **/
 	public static function doubt(load:Loaded, r:MutantResult, print:String->Void):Void {
-		if (r.killedBy == null)
+		var test = failing(r);
+		if (test == null)
 			load.unconfirmed.set(r.id, true);
-		else if (load.unreliable.indexOf(r.killedBy[0]) < 0) {
-			load.unreliable.push(r.killedBy[0]);
-			print(moreLine(r.killedBy[0]));
+		else if (load.unreliable.indexOf(test) < 0) {
+			load.unreliable.push(test);
+			print(moreLine(test));
 		}
 	}
 
@@ -159,9 +170,8 @@ class Load {
 	/**
 		Runs again, after every other run, each of `jobs` (indices into `built.mutants`) whose verdict load
 		could have caused, a few at a time (`aloneAtOnce`). The status of that run replaces the first. It is
-		one run, with three times the limit (`time.md`, "One long try for a timeout"). One that fails in a test
-		that is unreliable under load is run once more after those, with nothing else running, and that run's status
-		is the one kept. The lines are printed in the order of `jobs`, whatever the order the runs end in, those of
+		one run, with three times the limit (`time.md`, "One long try for a timeout"). One that fails, whichever
+		test failed, is run once more after those, with nothing else running, and that run's status is the one kept. The lines are printed in the order of `jobs`, whatever the order the runs end in, those of
 		the last runs after the others.
 	**/
 	public static function checkAlone(plan:PlanData, built:Built, results:Array<MutantResult>, jobs:Array<Int>, selected:Null<Selected>, load:Loaded, saved:Null<Saved>, print:String->Void):Void {
@@ -181,8 +191,9 @@ class Load {
 			r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
 			r.killedBy = null;
 			r.statusReason = null;
+			r.endedIn = null;
 			if (r.status == "Killed" && selected != null)
-				TestFiles.killed(r, Selection.ran(plan, worker), run.code);
+				TestFiles.killed(r, Selection.ran(plan, worker), Selection.stoppedIn(plan, worker), run.code);
 			return r;
 		}
 		// The job is decided: it is saved, and this is its line.
@@ -203,7 +214,7 @@ class Load {
 			Pool.run(again.length, atOnce, (job, worker) -> {
 				var r = test(job, worker);
 				lock.acquire();
-				if (r.status == "Killed" && r.killedBy != null && load.unreliable.indexOf(r.killedBy[0]) >= 0) {
+				if (r.status == "Killed") {
 					last.push(job);
 					lines[job] = "";
 				} else
