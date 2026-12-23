@@ -93,6 +93,20 @@ class Lime {
 		};
 	}
 
+	/** The arguments of the `haxelib` that writes in `folder` what a build is made from, and compiles nothing (`LimeInputs`). **/
+	public static function update(cfg:Settings, folder:String):Array<String> {
+		return ["run", "lime", "update"].concat(common(cfg)).concat(["--app-path=" + folder]);
+	}
+
+	/**
+		The files of a build that its test runs use, in the build's folder: all but the `obj` folder, which holds what
+		the compiler made them from.
+	**/
+	public static function built(workDir:String):Array<String> {
+		var build = buildDir(workDir);
+		return LimeInputs.under(build, p -> p.endsWith("/obj") && Path.directory(Path.directory(p)) == build);
+	}
+
 	/**
 		The test run: the program `lime display --output-file` names, started in its folder; or
 		`run` of the configuration (also started there). Asks Lime now, so a project it can't read stops the run early.

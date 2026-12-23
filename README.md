@@ -186,7 +186,7 @@ hxmutate: warning: the tests passed with no mutant active, but no test ran: chec
 
 hxmutate reads the target from your hxml. With `-neko`, `-cpp` or `-js`, Haxe compiles once with every mutant in the build, and each mutant is one run of the program. That's much faster than `--interp`, which compiles again for every mutant.
 
-hxmutate keeps the build and uses it again when nothing it was made from has changed: the files the compiler read, the hxml, the libraries, the settings that change the build, hxmutate, Haxe, and the program it wrote. It prints `hxmutate: using the last build: nothing it was made from has changed`, so `--list` or a run that stopped at the baseline doesn't make you wait for the build again. `--fresh` builds again. A Lime build is made on every run.
+hxmutate keeps the build and uses it again when nothing it was made from has changed: the files the compiler read, the hxml, the libraries, the settings that change the build, hxmutate, Haxe, and the program it wrote. It prints `hxmutate: using the last build: nothing it was made from has changed`, so `--list` or a run that stopped at the baseline doesn't make you wait for the build again. `--fresh` builds again. A Lime build is kept too (see Lime).
 
 | The hxml has | Each test run |
 | --- | --- |
@@ -266,6 +266,8 @@ For Lime, hxmutate runs `lime build html5` once and serves its output folder; fo
 ## Lime
 
 If you build with Lime, use `lime` in place of `hxml` (see Configuration). hxmutate runs `lime build` once, into `.hxmutate/build/`, so your own build is untouched, and starts each test run there.
+
+That build stays when the run ends, and the next run uses it again when nothing it was made from has changed. To find out, hxmutate runs `lime update` in a folder of its own, which takes a second or two, and looks at what comes out: the project file, the assets, the templates, the libraries and their native parts all count. In a Git checkout Lime compiles the number of commits into the program, so a commit builds again. A project file with `<prebuild>`, `<postbuild>` or `<module>`, or with a `${...}` in the path of an `<include>`, `<icon>`, `<dependency>` or `<template>`, is built on every run, since hxmutate can't tell what those read.
 
 `lime.target` can be `neko`, `html5`, or `windows`, `linux` or `mac`, which Lime builds with hxcpp. A native target only works on the machine of that name: `windows` on Windows, and so on. Asked for another machine's target, or any other target (`hl`, `android`), hxmutate says so and exits with 2.
 

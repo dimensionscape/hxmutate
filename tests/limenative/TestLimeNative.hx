@@ -100,16 +100,22 @@ class TestLimeNative extends FixtureTest {
 			Assert.stringContains("(at src/Buffer.hx:3)", m.statusReason);
 		}
 		Assert.equals("hxmutate: 5 mutants, 2 killed, 0 timeout, 0 survived, 0 no coverage, 3 compile errors", out[out.length - 3]);
-		// Only the C++ folder is left of the run's working folder: its object files are the next run's cache.
-		Assert.same(["build"], FileSystem.readDirectory(AGAIN + "/.hxmutate"));
-		Assert.same([Lime.machine()], FileSystem.readDirectory(AGAIN + "/.hxmutate/build"));
-		Assert.same(["obj"], FileSystem.readDirectory(AGAIN + "/.hxmutate/build/" + Lime.machine()));
+		// Only the kept build is left of the run's working folder, with its object files.
+		var left = FileSystem.readDirectory(AGAIN + "/.hxmutate");
+		left.sort((a, b) -> a < b ? -1 : a > b ? 1 : 0);
+		Assert.same(["build", "kept"], left);
 		var first = objects();
 		Assert.isTrue(first.keys().hasNext());
 
-		// Nothing changed: the C++ that was written is the same and the compiler is not asked for more than
-		// the file whose C++ had an error in the first pass (Buffer), Lime's own application file and the tables.
+		// Nothing changed: the build is used again, and nothing is compiled.
 		Assert.equals(0, run("limenative/out/again"), err.join("\n"));
+		Assert.contains("hxmutate: using the last build: nothing it was made from has changed", out);
+		Assert.same([], compiled(first, objects()));
+		Assert.equals("hxmutate: 5 mutants, 2 killed, 0 timeout, 0 survived, 0 no coverage, 3 compile errors", out[out.length - 3]);
+
+		// Built again with nothing changed: the C++ that was written is the same and the compiler is not asked for more than
+		// the file whose C++ had an error in the first pass (Buffer), Lime's own application file and the tables.
+		Assert.equals(0, hxmutate.runner.Runner.run("fixtures/limenative/out/again", Sys.getCwd(), s -> out.push(s), s -> err.push(s), {list: true, fresh: true}), err.join("\n"));
 		var second = objects();
 		var again = compiled(first, second);
 		Assert.isTrue(again.length <= 6, again.join(", "));

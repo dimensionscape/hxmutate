@@ -99,7 +99,13 @@ A build is kept in `kept/` of its working folder (`.hxmutate/kept/`, with severa
 - `outputs`: the file the build wrote (`Plan.output`), which must have the same size and time.
 - `reasons`: the compiler's message for each mutant left out, by the mutant's key, for its `statusReason`.
 
-A Lime build is not kept (`Plan.keepable`). `--fresh` doesn't look at the kept build, and the build it makes replaces it.
+A Lime build is kept the same way, with these differences (`runner/LimeInputs.hx`):
+
+- its place in the `key` is one hash of: every file `lime update` writes for the project (run with `--app-path=.hxmutate/update`, read and deleted; it compiles nothing and takes a second or two), so the project file, the assets, the templates and the resolved hxml; the files those name (embedded assets, `-resource` files); the files the project file and the project files it includes name (icons, dependencies, templates); `~/.lime/config.xml`; `haxelib path` of `lime`, `hxcpp` for a native target, and any `-lib` in the hxml; and for each library on the class path its `haxelib.json`, `include.xml`, tools, and the size and time of everything in `ndll/`, `templates/` and `dependencies/`;
+- `outputs` is every file of `.hxmutate/build/` but `<target>/obj/` (`Lime.built`). That folder stays beside `kept/` as long as `kept.json` does. Files the last run's tests left there are deleted when the build is used again;
+- there is no key, and the build is made on every run, when `lime update` fails, when a project file has `<prebuild>`, `<postbuild>` or `<module>` or a `${...}` in the path of an include, icon, dependency or template, when Lime would pick a project file by a name of its own, or with `-rebuild` or `-watch` in `lime.args`.
+
+The key is worked out before the build, so a change made while it builds isn't taken for part of it. `--fresh` doesn't look at the kept build, and the build it makes replaces it.
 
 ## Environment variables
 

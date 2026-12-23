@@ -57,11 +57,11 @@ typedef PlanData = {
 	lib:String,
 	/** The hxml files and the `-resource` files of the build, absolute: what a kept build is made from besides the files the compiler read. **/
 	inputs:Array<String>,
-	/** The file the build writes, absolute (the program, or the page's script); null when it writes none, as with `--interp`. **/
+	/** The file the build writes, absolute (the program, or the page's script); null when it writes none, as with `--interp`, and for a Lime build, which writes a folder (`Lime.built`). **/
 	output:Null<String>,
 	/** The libraries of the hxml (`-lib NAME`, as written, `NAME:VERSION` included): which version each is now is part of what a kept build is made from. **/
 	libs:Array<String>,
-	/** Whether the build can be kept between runs (`Kept`): not a Lime build, nor one whose output isn't a file hxmutate can name. **/
+	/** Whether the build can be kept between runs (`Kept`): not one whose output isn't a file hxmutate can name. **/
 	keepable:Bool
 }
 
@@ -105,8 +105,7 @@ class Plan {
 				inputs: [],
 				output: null,
 				libs: [],
-				// Lime reads project files, assets and templates that hxmutate can't list: the build is made each run.
-				keepable: false
+				keepable: true
 			};
 		}
 

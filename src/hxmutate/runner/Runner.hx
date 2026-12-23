@@ -135,7 +135,8 @@ class Runner {
 		for (s in all) {
 			Sys.setCwd(s.plan.runDir);
 			var list = options != null && options.list; // a list is only the mutants
-			var kept = options != null && options.fresh ? null : inBuild(s.name, () -> Kept.reuse(s.plan, s.cfg, pool));
+			var made = inBuild(s.name, () -> Kept.key(s.plan, s.cfg));
+			var kept = options != null && options.fresh ? null : inBuild(s.name, () -> Kept.reuse(s.plan, s.cfg, made, pool));
 			if (kept != null) {
 				s.built = kept;
 				if (!list)
@@ -143,9 +144,9 @@ class Runner {
 			} else {
 				if (!list)
 					print(s.name == null ? 'hxmutate: building the tests' : 'hxmutate: building ${s.name}');
-				Kept.forget(s.plan);
+				inBuild(s.name, () -> Kept.forget(s.plan, s.cfg));
 				s.built = inBuild(s.name, () -> Build.run(s.plan, s.cfg, pool));
-				Kept.save(s.plan, s.cfg, s.built);
+				Kept.save(s.plan, s.cfg, made, s.built);
 			}
 			s.compiled = {mutants: s.built.mutants, files: s.built.files};
 		}
