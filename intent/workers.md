@@ -29,6 +29,19 @@ When one of those runs fails although the baseline passed, the tests can't all s
 
 Example: `system.TimerTest.testDelay` passes alone and fails when 16 copies of the tests run at once. The run goes on with 16 workers, and prints `hxmutate: 1 test is unreliable under load: system.TimerTest.testDelay`.
 
+## Kills confirmed
+
+One round under load doesn't find every test that load can make fail. So when it names at least one test as unreliable, hxmutate confirms each `Killed` before it counts: the mutant runs again at once, against only the class of the test that failed.
+
+- If a test fails again, the mutant is `Killed`.
+- If none does, the test that failed first is unreliable under load too, and the mutant is checked alone (see Verdicts checked alone).
+
+A mutant whose run failed with no failing test, such as a crash, runs again against the same tests as before.
+
+When the round names no test, a `Killed` stands as it is: a project whose tests all stand the load takes no longer.
+
+Example: the round names 25 tests, and `media.FadeTest.testFadeOut` isn't one of them. Later that test fails with a mutant active. The mutant runs again against `media.FadeTest` alone and everything passes, so hxmutate prints `hxmutate: 1 more test is unreliable under load: media.FadeTest.testFadeOut` and checks the mutant alone at the end. There it passes: the mutant is `Survived`.
+
 ## Verdicts checked alone
 
 A verdict that load could have caused is checked before it is reported: the mutant runs again with no other test run on the machine, and the status of that run is the one reported. That goes for:
@@ -37,6 +50,8 @@ A verdict that load could have caused is checked before it is reported: the muta
 - every `Killed` whose failing test is unreliable under load.
 
 These runs come after all the others, a few at a time (see `time.md`).
+
+When such a run fails in a test that is unreliable under load, the mutant runs once more, this time with nothing else running, and is `Killed` only if that run fails too.
 
 Example: with 16 workers, a mutant's run is stopped at its timeout of 5.6 seconds. At the end it runs again alone and passes in 0.4 seconds: the mutant is `Survived`.
 
