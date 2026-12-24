@@ -3,6 +3,7 @@ package hxmutate.runner;
 import haxe.io.Path;
 import hxmutate.runner.Plan.Command;
 import sys.FileSystem;
+import sys.io.File;
 import sys.io.Process;
 
 using StringTools;
@@ -46,6 +47,75 @@ class Tree {
 	}
 
 	/**
+		For the watchdog: stops the processes that the files in `watch` list (a file's name is the pid, its text the mode),
+		everything under them, and what `sweep` stops. A pid may stay listed after its process has ended, and the system
+		gives pids out again. So a process that started after its pid was listed is another program, and is left alone.
+	**/
+	public static function killListed(watch:String, dirs:Array<String>):Void {
+		if (Sys.systemName() == "Windows") {
+			File.saveContent(watch + "/folders", programFolders(dirs).join("\n"));
+			Sys.putEnv("HXMUTATE_WATCH", watch);
+			var args = ["-NoProfile", "-NonInteractive", "-Command", KILL_LISTED];
+			// `conhost --headless` gives the command a console of its own, with no window. The one this process has may be
+			// gone, and there PowerShell hangs. A Windows too old for it leaves no `stopped`.
+			output(conhost(), ["--headless", "powershell"].concat(args));
+			if (!FileSystem.exists(watch + "/stopped"))
+				output("powershell", args);
+			return;
+		}
+		for (name in FileSystem.readDirectory(watch)) {
+			var pid = Std.parseInt(name);
+			if (pid == null)
+				continue;
+			var file = watch + "/" + name;
+			var listed = try FileSystem.stat(file).mtime catch (_:Dynamic) continue;
+			var age = elapsed(output("ps", ["-o", "etime=", "-p", "" + pid]));
+			// Both times are in whole seconds. With no answer it is taken for the one that was listed: its group may still have others in it.
+			if (age == null || (Date.now().getTime() - listed.getTime()) / 1000 - age <= 2)
+				kill(pid, try File.getContent(file).trim() catch (_:Dynamic) "walk");
+		}
+		sweep(dirs);
+	}
+
+	/**
+		What `killListed` runs on Windows, in one command. Processes are taken in the order they started, so a parent
+		comes before what it started, and the list is read again until it has nothing new: one of them may have started
+		another meanwhile. A child counts only if it started while its parent was running. `stopped` says it ran to the end.
+	**/
+	static final KILL_LISTED = [
+		"$ErrorActionPreference='SilentlyContinue'",
+		"$w=$env:HXMUTATE_WATCH",
+		"$listed=@{}",
+		"Get-ChildItem -LiteralPath $w | Where-Object { $_.Name -match '^[0-9]+$' } | ForEach-Object { $listed[$_.Name]=$_.LastWriteTime }",
+		"$folders=@(Get-Content -LiteralPath ($w+'/folders') -Encoding UTF8 | Where-Object { $_ })",
+		"$ended=@()",
+		"do { $before=$ended.Count; foreach ($p in (Get-CimInstance Win32_Process | Sort-Object CreationDate)) {"
+		+ " $born=$p.CreationDate; $exe=([string]$p.ExecutablePath).Replace('\\','/'); $name=[string]$p.ProcessId;"
+		+ " $ours=$listed.ContainsKey($name) -and $born -le $listed[$name];"
+		+ " foreach ($f in $folders) { if ($exe.StartsWith($f,[StringComparison]::OrdinalIgnoreCase)) { $ours=$true } };"
+		+ " foreach ($e in $ended) { if ($p.ParentProcessId -eq $e.pid -and $born -ge $e.born -and $born -le $e.end) { $ours=$true } };"
+		+ " foreach ($e in $ended) { if ($p.ProcessId -eq $e.pid -and $born -eq $e.born) { $ours=$false } };"
+		+ " if ($ours) { Stop-Process -Id $p.ProcessId -Force; $ended+=@{pid=$p.ProcessId;born=$born;end=(Get-Date)} }"
+		+ " } } while ($ended.Count -gt $before)",
+		"Set-Content -LiteralPath ($w+'/stopped') 'ok'"
+	].join("; ");
+
+	/** The program that hosts a console; a 32-bit Neko sees the folder it is in as `Sysnative`. **/
+	static function conhost():String {
+		var path = Sys.getEnv("SystemRoot") + "\\Sysnative\\conhost.exe";
+		return FileSystem.exists(path) ? path : "conhost";
+	}
+
+	/** The seconds in what `ps` prints for `etime`, `[[days-]hours:]minutes:seconds`; null for anything else. **/
+	public static function elapsed(said:String):Null<Int> {
+		var time = ~/^(?:(?:([0-9]+)-)?([0-9]+):)?([0-9]+):([0-9]+)$/;
+		if (!time.match(said.trim()))
+			return null;
+		var n = [for (i in 1...5) time.matched(i) == null ? 0 : Std.parseInt(time.matched(i))];
+		return ((n[0] * 24 + n[1]) * 60 + n[2]) * 60 + n[3];
+	}
+
+	/**
 		Whether the process `pid` is running (a process that has ended and not been collected isn't). It is running
 		unless the system says that it isn't: the command that asks may be stopped before it answers.
 	**/
@@ -69,13 +139,10 @@ class Tree {
 		folder is the usual one.
 	**/
 	public static function sweep(dirs:Array<String>):Void {
-		var folders = [for (d in dirs) if (d != "" && FileSystem.exists(d)) Path.removeTrailingSlashes(FileSystem.fullPath(d)).replace("\\", "/").toLowerCase() + "/"];
+		var folders = programFolders(dirs);
 		if (folders.length == 0)
 			return;
 		var windows = Sys.systemName() == "Windows";
-		// Nothing there that could run: no need to list the machine's processes.
-		if (!Lambda.exists(folders, f -> hasProgram(f, windows, 0)))
-			return;
 		var lines = windows ? output("powershell", [
 			"-NoProfile",
 			"-NonInteractive",
@@ -93,6 +160,13 @@ class Tree {
 				if (program.startsWith(f))
 					kill(pid, windows ? "tree" : "walk");
 		}
+	}
+
+	/** The folders of `dirs` that hold something that could run, as `sweep` compares them. With none there is no need to list the machine's processes. **/
+	static function programFolders(dirs:Array<String>):Array<String> {
+		var windows = Sys.systemName() == "Windows";
+		var folders = [for (d in dirs) if (d != "" && FileSystem.exists(d)) Path.removeTrailingSlashes(FileSystem.fullPath(d)).replace("\\", "/").toLowerCase() + "/"];
+		return folders.filter(f -> hasProgram(f, windows, 0));
 	}
 
 	/** Whether a program (`.exe` on Windows, a file anyone can run elsewhere) is under `folder`. **/

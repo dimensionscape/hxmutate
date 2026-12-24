@@ -14,11 +14,12 @@ using StringTools;
 
 	The watch folder, in the temp folder, is the only thing the two share: a file per test run
 	(named by its pid, holding its mode: see `Tree`), `progress` (`DONE TOTAL`), `sweep` (the
-	folders for `Tree.sweep`) and, from hxmutate, `done`.
+	folders for `Tree.sweep`), on Windows `open` (see `hold`) and, from hxmutate, `done`.
 **/
 class Watchdog {
 	static var program:Null<String>;
 	static var dir:Null<String>;
+	static var held:Dynamic;
 
 	/** The module to start as the watchdog (`run.n`); the haxelib entry sets it. With none, there is no watchdog. **/
 	public static function enable(module:String):Void {
@@ -37,10 +38,39 @@ class Watchdog {
 				wipe(where);
 			FileSystem.createDirectory(where);
 			File.saveContent(where + "/sweep", sweepDirs.join("\n"));
-			var started = Sys.systemName() == "Windows" ? Sys.command('start /b "" neko "$program" --hxmutate-watch $me "$where"') : Sys.command("(trap '' INT HUP; exec neko '" + program + "' --hxmutate-watch " + me + " '" + where + "' </dev/null) &");
-			if (started == 0)
+			var windows = Sys.systemName() == "Windows";
+			if (windows)
+				held = hold(where + "/open");
+			var started = windows ? Sys.command('start /b "" neko "$program" --hxmutate-watch $me "$where"') : Sys.command("(trap '' INT HUP; exec neko '" + program + "' --hxmutate-watch " + me + " '" + where + "' </dev/null) &");
+			if (started == 0) {
 				dir = where;
+			} else {
+				release();
+				wipe(where);
+			}
 		} catch (_:Dynamic) {}
+	}
+
+	/**
+		Keeps a file open until hxmutate ends, however it ends. Windows deletes no file that is open this way, so the
+		watchdog sees that hxmutate has ended when it can delete it. Asking `tasklist` needs a console, and hxmutate's
+		may be gone with it. `N`: the test runs don't inherit the file, or it would stay open while one of them runs.
+	**/
+	static function hold(path:String):Dynamic {
+		#if neko
+		var open:Dynamic = neko.Lib.load("std", "file_open", 2);
+		return try open(neko.NativeString.ofString(path), neko.NativeString.ofString("wbN")) catch (_:Dynamic) null;
+		#else
+		return null;
+		#end
+	}
+
+	static function release():Void {
+		#if neko
+		if (held != null)
+			try (neko.Lib.load("std", "file_close", 1) : Dynamic)(held) catch (_:Dynamic) {}
+		#end
+		held = null;
 	}
 
 	/** Lists a test run, so the watchdog can stop it. **/
@@ -69,6 +99,7 @@ class Watchdog {
 		if (dir == null)
 			return;
 		try File.saveContent(dir + "/done", "") catch (_:Dynamic) {}
+		release();
 		wipe(dir);
 		dir = null;
 	}
@@ -84,11 +115,9 @@ class Watchdog {
 	}
 
 	static function loop(owner:Int, where:String):Void {
-		while (true) {
-			if (!FileSystem.exists(where) || FileSystem.exists(where + "/done"))
-				break;
-			if (!Tree.alive(owner)) {
-				if (!FileSystem.exists(where + "/done"))
+		while (!over(where)) {
+			if (ended(owner, where)) {
+				if (!over(where))
 					stopped(where);
 				break;
 			}
@@ -96,15 +125,26 @@ class Watchdog {
 		}
 	}
 
+	/** hxmutate said it was done: `done` is there, or it is already taking the folder away. **/
+	static function over(where:String):Bool {
+		return FileSystem.exists(where + "/done") || !FileSystem.exists(where + "/sweep");
+	}
+
+	/** Whether hxmutate has ended: the file it holds can be deleted, or, with no such file, the system says so. **/
+	static function ended(owner:Int, where:String):Bool {
+		var open = where + "/open";
+		if (!FileSystem.exists(open))
+			return !Tree.alive(owner);
+		return try {
+			FileSystem.deleteFile(open);
+			true;
+		} catch (_:Dynamic) false;
+	}
+
 	/** hxmutate ended on its own and left its test runs behind: stops them and says so. **/
 	static function stopped(where:String):Void {
-		for (name in FileSystem.readDirectory(where)) {
-			var pid = Std.parseInt(name);
-			if (pid != null)
-				Tree.kill(pid, try File.getContent(where + "/" + name).trim() catch (_:Dynamic) "walk");
-		}
 		var sweep = try File.getContent(where + "/sweep").split("\n").filter(s -> s != "") catch (_:Dynamic) [];
-		Tree.sweep(sweep);
+		Tree.killListed(where, sweep);
 		var counts = try File.getContent(where + "/progress").trim().split(" ") catch (_:Dynamic) [];
 		Sys.println(counts.length == 2 ? 'hxmutate: stopped: ${counts[0]} of ${counts[1]} mutants have results. Run again to continue, or with --fresh to start over.' : "hxmutate: stopped before any mutant was run.");
 		Sys.stdout().flush();

@@ -80,7 +80,8 @@ class TestNode extends FixtureTest {
 		var pids = "bin/jsnode-hang-pids.txt";
 		if (FileSystem.exists(pids))
 			FileSystem.deleteFile(pids);
-		var r = Exec.run("node", ["bin/jsnode-hang.js", pids], 2);
+		// On a busy machine Node can take some seconds to start and write the file.
+		var r = Exec.run("node", ["bin/jsnode-hang.js", pids], 15);
 		Assert.isTrue(r.timedOut);
 		var lines = [for (l in readText(pids).split("\n")) if (l.trim() != "") l.trim().split(" ")];
 		Assert.equals(3, lines.length);
