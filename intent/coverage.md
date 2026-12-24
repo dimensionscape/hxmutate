@@ -84,13 +84,15 @@ Example: a lookup table built in `static var table = build();` is reached once, 
 
 ## Choosing tests
 
-`tests` in `hxmutate.json` is a list of patterns for test names, where `*` stands for any characters. Only tests that match take part: in the baseline and in every mutant's run. A pattern that starts with `!` takes tests out again. `--tests PATTERN` on the command line, any number of times, replaces the list for one run.
+`tests` in `hxmutate.json` is a list of patterns for test names, where `*` stands for any characters. Only tests that match take part: in the baseline and in every mutant's run. A pattern that starts with `!` takes tests out again. A list of only such patterns takes them out of all the tests. `--tests PATTERN` on the command line, any number of times, replaces the list for one run.
 
 A mutant only other tests reach is `NoCoverage`.
 
 `tests` needs a framework hxmutate knows. Without one it is an error (see Exit status in `hxmutate.md`).
 
 Example: `"tests": ["math.*", "!math.Matrix4Test.*"]` runs the tests of every class in the `math` package but `Matrix4Test`. A mutant in `lime/utils/Bytes.hx` that only `utils.BytesTest` reaches is `NoCoverage` in that run.
+
+Example: `"tests": ["!media.OpenALTest.*"]` runs every test but those of `OpenALTest`.
 
 ## First failure
 
