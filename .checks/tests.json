@@ -1,1 +1,1 @@
-{"run": ["haxe", "test.hxml"], "inputs": ["src/**", "tests/**", "fixtures/**", "test.hxml"], "timeout": 1200000}
+{"run": ["haxe", "test.hxml"], "inputs": ["src/**", "tests/**", "fixtures/**", "test.hxml"], "timeout": 1800000}

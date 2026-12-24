@@ -1,1 +1,1 @@
-{"hxml": "test.hxml", "mutate": ["src/**/*.hx"], "timeoutMS": 500}
+{"hxml": "test.hxml", "mutate": ["src/**/*.hx"], "timeoutMS": 500, "concurrency": 2}
