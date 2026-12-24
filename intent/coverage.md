@@ -66,6 +66,10 @@ A mutant's run that was given tests and ran none of them is never a verdict: hxm
 
 Example: a mutant reached only by `math.Vector2Test.testAdd`, in a project whose runner adds that case only under some condition the mutant run doesn't meet: the selected run executes no test, so the mutant is run with every test, and its status comes from that run.
 
+If no test starts in a run against every test either, hxmutate runs one test with no mutant active, the quickest, and runs it once more if it doesn't start. If it still doesn't, the tests can't run any more, whatever the mutant: the mutant gets no result, and hxmutate stops with an error. If it does start, the mutant is what kept the tests from running, and its status comes from its own run.
+
+Example: a library the test program loads is deleted halfway through a run. The next mutant's run exits with status 1 before any test, and so does the run with no mutant: `hxmutate: error: the tests no longer start, even with no mutant active (exit status 1)`. The mutants left are not `Killed`: they have no result, and the next run continues with them.
+
 ## Code that runs outside tests
 
 A mutant reached only outside tests (in a static initialiser, while the application starts, in `setupClass`, between two tests) runs against every test: no test can be said to cover it.
