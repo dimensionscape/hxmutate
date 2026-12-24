@@ -34,6 +34,6 @@ Example: a mutant is `NoCoverage` in `tools`, and `Survived` in `unit`: it is `S
 
 ## Tests of several builds
 
-With several builds, a test's name starts with its build's name and a colon, in the report and in `tests` patterns: `unit:math.Vector2Test.testAdd`. A pattern with no build name applies to the tests of every build.
+With several builds, a test's name starts with its build's name and a colon, in the report and in `tests` patterns: `unit:math.Vector2Test.testAdd`. A pattern with no build name applies to the tests of every build. A pattern may name the build when `builds` has only one, too.
 
 Example: `"tests": ["tools:*", "unit:math.*"]` keeps the `unit` build to its `math` tests and leaves `tools` whole.
