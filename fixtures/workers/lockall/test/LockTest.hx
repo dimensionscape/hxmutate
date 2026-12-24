@@ -14,8 +14,9 @@ class LockTest extends utest.Test {
 			return;
 		}
 		File.saveContent(lock, "held");
-		// Held long enough that runs started a second or two apart on a busy machine still overlap.
-		Sys.sleep(3.0);
+		// With no mutant it is held long enough that runs started some seconds apart on a busy machine still overlap.
+		var active = Sys.getEnv("HXMUTATE_ACTIVE");
+		Sys.sleep(active == null || active == "" || active == "none" ? 10.0 : 0.3);
 		FileSystem.deleteFile(lock);
 		Assert.isTrue(Size.small(1));
 		Assert.isTrue(Size.big(20));
