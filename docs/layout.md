@@ -38,6 +38,7 @@ src/hxmutate/
     Build.hx              builds with every mutant; leaves out those that don't type-check
     CompilerErrors.hx     finds mutants in the compiler's errors
     Baseline.hx           the run with no mutant; its time; records coverage
+    Program.hx            stops the run when the test program isn't the one hxmutate built any more, or no longer starts a test
     CoverageFile.hx       reads the coverage file
     Reach.hx              which mutants the baseline reached, through the manifest
     Mutants.hx            one test run per mutant: outcome, timeout, progress lines in the report's order

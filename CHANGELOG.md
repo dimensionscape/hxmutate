@@ -15,6 +15,10 @@
 - A run of many `builds` no longer stops without a message. Each build kept its own copy of the list of mutants, about 3 KB a mutant, though builds over the same sources list the same ones, and on Neko on Windows the program stops dead at a heap of about 1.75 GB. OpenFL's 26 builds of 21,600 mutants got there at the 24th. A mutant is now kept once, whatever the number of builds.
 - On macOS, a mutant that Haxe accepts and clang rejects gets clang's message and the Haxe line as its `statusReason`, as it does on Windows and Linux. hxcpp prints the first line of a failed compile after `Error: `, and with clang that line is the error, which hxmutate didn't read.
 - On Neko, a mutant in a class's `__init__` no longer makes the baseline fail with `Invalid call`. Recording what the tests reach used `Std.int`, which on Neko needs `Math`, and `Math` isn't ready when `__init__` runs. Found on Lime's `CFFI.hx`.
+- Building the tests while hxmutate runs no longer gives wrong results. With a plain hxml both write the same file, so the mutants after that ran against a program without them: all `Survived`, or all `Killed`. hxmutate now stops with an error that names the file, and the next run continues.
+- When the tests can't start any more, whatever the mutant, hxmutate stops with an error. It used to give every mutant left `Killed`.
+- hxmutate's test runs are no longer stopped under it when the command that checks whether hxmutate is still running gives no answer.
+- A result whose new code has several lines, such as `n -= switch ...`, is printed on one line, as it is in `--list` and `survivors.txt`.
 
 ## 0.9.2 - 2026-12-17
 

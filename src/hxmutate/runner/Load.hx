@@ -236,7 +236,7 @@ class Load {
 		function decided(job:Int, r:MutantResult):String {
 			if (saved != null)
 				saved.add(r);
-			return 'hxmutate: alone: ${r.status} (was ${was[job]}) ${r.mutatorName} ${r.file}:${r.location.start.line} ${r.replacement}';
+			return 'hxmutate: alone: ${r.status} (was ${was[job]}) ${r.mutatorName} ${r.file}:${r.location.start.line} ${Runner.spaced(r.replacement)}';
 		}
 		var lock = new sys.thread.Mutex();
 		// A line is empty for a job that is left to the last runs.

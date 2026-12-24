@@ -335,6 +335,15 @@ class Selection {
 		return name;
 	}
 
+	/** Whether the last run on `worker` started a test. **/
+	public static function started(plan:PlanData, worker:Int):Bool {
+		return Lambda.exists(resultLines(plan, worker), l -> l.startsWith("start\t"));
+	}
+
+	/** Takes the results of the last run on `worker` away. **/
+	public static function forget(plan:PlanData, worker:Int):Void
+		removeFile(resultsFile(plan, worker));
+
 	static function resultLines(plan:PlanData, ?worker:Int):Array<String> {
 		var path = resultsFile(plan, worker);
 		if (!FileSystem.exists(path))
@@ -356,11 +365,12 @@ class Selection {
 		worker has its own files, so runs on two workers never share one.
 	**/
 	public static function test(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, fullLimit:Float, on:OnStop = Retry, begun = false):ExecResult {
-		if (choice == null || choice.all)
-			return confirmed(plan, id, worker, null, fullLimit, on);
-		var run = confirmed(plan, id, worker, choice, limit, on);
-		if (!run.timedOut && ran(plan, worker).length == 0 && !(begun && stoppedIn(plan, worker) != null))
+		var every = choice == null || choice.all;
+		var run = confirmed(plan, id, worker, every ? null : choice, every ? fullLimit : limit, on);
+		if (!every && !run.timedOut && ran(plan, worker).length == 0 && !(begun && stoppedIn(plan, worker) != null))
 			run = confirmed(plan, id, worker, null, fullLimit, on);
+		if (!run.timedOut && plan.quickest != null && !started(plan, worker))
+			Program.starts(plan, worker, fullLimit);
 		return run;
 	}
 
@@ -389,12 +399,14 @@ class Selection {
 			tests = testsFile(plan, worker);
 			File.saveContent(tests, choice.patterns.join("\n") + "\n");
 		}
-		return Plan.runTests(plan, limit, [
+		var run = Plan.runTests(plan, limit, [
 			Env.ACTIVE => id,
 			Env.WORKER => "" + worker,
 			Env.TESTS => tests,
 			Env.RESULTS => resultsFile(plan, worker),
 			Env.COVERAGE => ""
 		]);
+		Program.check(plan);
+		return run;
 	}
 }

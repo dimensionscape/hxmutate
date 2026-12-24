@@ -126,7 +126,7 @@ class Mutants {
 				var ran = !(m.excluded || r.status == "NoCoverage" || r.status == "Ignored" || reused[printed]);
 				if (ran)
 					done++;
-				print((ran ? '[$done/$n] ' : "") + '${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${m.replacement}');
+				print((ran ? '[$done/$n] ' : "") + '${r.status} ${m.mutatorName} ${m.file}:${m.location.start.line} ${Runner.spaced(m.replacement)}');
 				printed++;
 			}
 		}

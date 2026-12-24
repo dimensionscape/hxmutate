@@ -149,6 +149,7 @@ class Runner {
 				Kept.save(s.plan, s.cfg, made, s.built);
 			}
 			s.compiled = {mutants: s.built.mutants, files: s.built.files};
+			Program.made(s.plan);
 		}
 		var compiledFiles = Builds.files(all);
 		var hasFiles = Lambda.exists(all, s -> s.compiled != null && s.compiled.files != null);
@@ -222,17 +223,19 @@ class Runner {
 			Selection.beforeBaseline(plan, s.cfg.tests);
 			print(s.name == null ? 'hxmutate: running the tests without mutants' : 'hxmutate: ${s.name}: running the tests without mutants');
 			s.baselineSeconds = inBuild(s.name, () -> Baseline.run(plan, s.cfg.dryRunTimeoutMinutes, s.coverage));
+			Program.afterBaseline(plan);
 			var noTest = Baseline.warnIfNoTest(plan, said(s));
 			var depends = Selection.afterBaseline(plan);
 			s.reached = s.coverage == null ? null : inBuild(s.name, () -> reachedBy(s.coverage, s.built.mutants, noTest));
 			s.selected = s.coverage == null || noTest ? null : Selection.prepare(plan, s.cfg, s.built, CoverageFile.read(s.coverage), s.baselineSeconds, depends, said(s));
+			plan.quickest = s.selected == null ? null : Program.quickest(s.selected.observed);
 		}
 		// With several workers: the tests run all at once first, and that sets the timeouts (`Load`).
 		for (s in sessions) {
 			Sys.setCwd(s.plan.runDir);
 			Selection.useTests(s.cfg.tests);
 			var mine = onlyIds == null ? s.built : Builds.only(s.built, onlyIds);
-			s.load = Load.round(s.plan, s.cfg, Mutants.runs(mine, s.reached, s.selected, ignores), workers, s.baselineSeconds, s.selected != null, said(s));
+			s.load = inBuild(s.name, () -> Load.round(s.plan, s.cfg, Mutants.runs(mine, s.reached, s.selected, ignores), workers, s.baselineSeconds, s.selected != null, said(s)));
 		}
 		var killed = new Map<String, Bool>();
 		if (only != null) {
@@ -241,7 +244,7 @@ class Runner {
 				Selection.useTests(s.cfg.tests);
 				// Every build that compiles a mutant tests it, one that another build killed included: the status is printed for each build.
 				var mine = Builds.only(s.built, onlyIds);
-				s.results = Mutants.run(s.plan, mine, Mutants.timeout(s.load.seconds, s.cfg), said(s), s.reached, s.selected, ignores, s.load.workers, null, s.load);
+				s.results = inBuild(s.name, () -> Mutants.run(s.plan, mine, Mutants.timeout(s.load.seconds, s.cfg), said(s), s.reached, s.selected, ignores, s.load.workers, null, s.load));
 			}
 			var named = Builds.merge(only, [for (s in sessions) s]);
 			Saved.clean(root);
@@ -331,7 +334,7 @@ class Runner {
 			Sys.setCwd(s.plan.runDir);
 			Selection.useTests(s.cfg.tests);
 			var mine = Builds.notKilled(s.built, killed);
-			s.results = Mutants.run(s.plan, mine, Mutants.timeout(s.load.seconds, s.cfg), said(s), s.reached, s.selected, ignores, s.load.workers, saved.scope(s.name), s.load, incremental ? reuse[sessions.indexOf(s)] : null, estimate);
+			s.results = inBuild(s.name, () -> Mutants.run(s.plan, mine, Mutants.timeout(s.load.seconds, s.cfg), said(s), s.reached, s.selected, ignores, s.load.workers, saved.scope(s.name), s.load, incremental ? reuse[sessions.indexOf(s)] : null, estimate));
 			Builds.addKilled(s, killed);
 		}
 		var results = Builds.merge(built, sessions);

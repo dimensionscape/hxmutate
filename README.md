@@ -188,6 +188,8 @@ hxmutate reads the target from your hxml. With `-neko`, `-cpp` or `-js`, Haxe co
 
 hxmutate keeps the build and uses it again when nothing it was made from has changed: the files the compiler read, the hxml, the libraries, the settings that change the build, hxmutate, Haxe, and the program it wrote. It prints `hxmutate: using the last build: nothing it was made from has changed`, so `--list` or a run that stopped at the baseline doesn't make you wait for the build again. `--fresh` builds again. A Lime build is kept too (see Lime).
 
+Don't build or run the tests yourself in the same folder while hxmutate runs: both write the program your hxml names. hxmutate notices and stops with an error, and the next run carries on.
+
 | The hxml has | Each test run |
 | --- | --- |
 | `--interp` or `--run` | `haxe`, which compiles again each time |

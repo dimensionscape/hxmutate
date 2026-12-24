@@ -2,11 +2,13 @@ package hxmutate.runner;
 
 import haxe.io.Path;
 import hxmutate.Failure;
+import hxmutate.Reads.Read;
 import hxmutate.runner.BrowserRun.Page;
 import hxmutate.runner.Exec.ExecResult;
 import hxmutate.runner.Hxml.Analysis;
 import hxmutate.Paths;
 import hxmutate.runner.Config.Settings;
+import hxmutate.runner.Selection.Choice;
 import sys.FileSystem;
 
 /** A program and its arguments: what `Exec.run` starts. **/
@@ -62,7 +64,11 @@ typedef PlanData = {
 	/** The libraries of the hxml (`-lib NAME`, as written, `NAME:VERSION` included): which version each is now is part of what a kept build is made from. **/
 	libs:Array<String>,
 	/** Whether the build can be kept between runs (`Kept`): not one whose output isn't a file hxmutate can name. **/
-	keepable:Bool
+	keepable:Bool,
+	/** The build's `output` as hxmutate left it, set once it is built: a test run that ends with another file there gives no result (`Program`). Null when it isn't checked. **/
+	?made:Null<Read>,
+	/** The quickest test of the baseline, set with a test framework hxmutate knows: what says whether the tests still start (`Program`). **/
+	?quickest:Null<Choice>
 }
 
 class Plan {

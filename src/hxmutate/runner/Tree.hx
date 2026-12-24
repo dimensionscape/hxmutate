@@ -45,12 +45,22 @@ class Tree {
 		}
 	}
 
-	/** Whether the process `pid` is running (a process that has ended and not been collected isn't). **/
+	/**
+		Whether the process `pid` is running (a process that has ended and not been collected isn't). It is running
+		unless the system says that it isn't: the command that asks may be stopped before it answers.
+	**/
 	public static function alive(pid:Int):Bool {
 		if (Sys.systemName() == "Windows")
-			return output("tasklist", ["/FI", "PID eq " + pid, "/NH", "/FO", "CSV"]).indexOf('"$pid"') >= 0;
-		var state = output("ps", ["-o", "stat=", "-p", "" + pid]).trim();
-		return state != "" && !state.startsWith("Z");
+			return !ended(pid, answer("tasklist", ["/FI", "PID eq " + pid, "/NH", "/FO", "CSV"]), true);
+		return !ended(pid, answer("ps", ["-o", "stat=", "-p", "" + pid]), false);
+	}
+
+	/** Whether what `tasklist` or `ps` answered says that `pid` has ended. `tasklist` prints a line either way; `ps` prints nothing and exits with 1. **/
+	public static function ended(pid:Int, said:{code:Null<Int>, out:String}, windows:Bool):Bool {
+		var out = said.out.trim();
+		if (windows)
+			return said.code == 0 && out != "" && out.indexOf('"$pid"') < 0;
+		return out == "" ? said.code == 1 : out.startsWith("Z");
 	}
 
 	/**
@@ -135,16 +145,20 @@ class Tree {
 	}
 
 	/** Runs a short command and returns what it printed; an empty string when it can't start. **/
-	static function output(program:String, args:Array<String>):String {
+	static function output(program:String, args:Array<String>):String
+		return answer(program, args).out;
+
+	/** The same with its exit status, null when it can't start. **/
+	static function answer(program:String, args:Array<String>):{code:Null<Int>, out:String} {
 		try {
 			var p = new Process(program, args);
 			var out = p.stdout.readAll().toString();
 			p.stderr.readAll();
-			p.exitCode();
+			var code = p.exitCode();
 			p.close();
-			return out;
+			return {code: code, out: out};
 		} catch (_:Dynamic) {
-			return "";
+			return {code: null, out: ""};
 		}
 	}
 }
