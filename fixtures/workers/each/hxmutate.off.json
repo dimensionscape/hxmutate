@@ -1,0 +1,1 @@
+{"hxml": "test.hxml", "timeoutMS": 500, "coverageAnalysis": "off", "mutator": {"excludedMutations": ["EqualityOperator"]}}

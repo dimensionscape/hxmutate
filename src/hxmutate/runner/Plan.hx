@@ -9,6 +9,7 @@ import hxmutate.runner.Hxml.Analysis;
 import hxmutate.Paths;
 import hxmutate.runner.Config.Settings;
 import hxmutate.runner.Selection.Choice;
+import hxmutate.runner.TestClock.TestLimits;
 import sys.FileSystem;
 
 /** A program and its arguments: what `Exec.run` starts. **/
@@ -68,7 +69,9 @@ typedef PlanData = {
 	/** The build's `output` as hxmutate left it, set once it is built: a test run that ends with another file there gives no result (`Program`). Null when it isn't checked. **/
 	?made:Null<Read>,
 	/** The quickest test of the baseline, set with a test framework hxmutate knows: what says whether the tests still start (`Program`). **/
-	?quickest:Null<Choice>
+	?quickest:Null<Choice>,
+	/** How long each test may take in a mutant's run, set after the baseline with a test framework hxmutate knows (`TestClock`). **/
+	?eachTest:Null<TestLimits>
 }
 
 class Plan {
@@ -236,14 +239,14 @@ class Plan {
 
 	/**
 		One test run: starts the plan's commands in order, giving them `timeout` seconds in all. Stops at the first that fails or times out.
-		`env` is the run's own environment variables (a mutant's id, its worker, its files): see `Exec.run`.
+		`env` is the run's own environment variables (a mutant's id, its worker, its files), and `clock` the limit for each of its tests: see `Exec.run`.
 	**/
-	public static function runTests(plan:PlanData, ?timeout:Float, ?env:Map<String, String>):ExecResult {
+	public static function runTests(plan:PlanData, ?timeout:Float, ?env:Map<String, String>, ?clock:TestClock):ExecResult {
 		var total:ExecResult = {code: 0, timedOut: false, stdout: "", stderr: "", seconds: 0};
 		env = Setup.environment(plan.env, env);
 		for (c in plan.test) {
 			var left = timeout == null ? null : Math.max(0.001, timeout - total.seconds);
-			var r = c.page != null ? BrowserRun.run(c.page, left, env) : Exec.run(c.program, c.args, left, c.cwd, env);
+			var r = c.page != null ? BrowserRun.run(c.page, left, env, clock) : Exec.run(c.program, c.args, left, c.cwd, env, null, clock);
 			total = {code: r.code, timedOut: r.timedOut, stdout: total.stdout + r.stdout, stderr: total.stderr + r.stderr, seconds: total.seconds + r.seconds};
 			if (r.code != 0)
 				break;

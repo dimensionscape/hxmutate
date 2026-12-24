@@ -585,7 +585,7 @@ To keep hxmutate away from something, mark it `@:noMutate`. That works on a clas
 | `Ignored` | It's in `ignore`, or `ignoreStatic` skipped it. Not counted |
 | `CompileError` | The mutant didn't compile. Not counted |
 
-The time limit is `baseline × timeoutFactor + timeoutMS`, where the baseline is how long your tests take with no mutant. A mutant that hits the limit gets a second try at three times the limit, so a busy machine doesn't turn a survivor into a timeout. With more than one worker that second try is the check alone at the end (see Several at once), so a mutant that never ends is stopped twice, not four times.
+The time limit is `baseline × timeoutFactor + timeoutMS`, where the baseline is how long your tests take with no mutant. With utest, each test has such a limit of its own as well, so a mutant that loops forever in a quick test is stopped within seconds, however long the other tests take. A mutant that hits the limit gets a second try at three times the limit, so a busy machine doesn't turn a survivor into a timeout. With more than one worker that second try is the check alone at the end (see Several at once), so a mutant that never ends is stopped twice, not four times.
 
 The score is killed plus timeouts, out of everything except compile errors and ignored mutants. The score in brackets also leaves out `NoCoverage`, so it judges only the code your tests reach. Before any mutant runs, your tests must pass on their own; if they don't, hxmutate stops.
 

@@ -3,6 +3,7 @@ package browser;
 import hxmutate.Failure;
 import hxmutate.runner.Browser;
 import hxmutate.runner.BrowserRun;
+import hxmutate.runner.TestClock;
 import sys.FileSystem;
 import sys.io.File;
 import utest.Assert;
@@ -63,6 +64,23 @@ class TestPages extends utest.Test {
 		Assert.isTrue(r.timedOut);
 		Assert.isNull(r.code);
 		Assert.isTrue(r.seconds < 20, "took " + r.seconds);
+		assertNothingLeft();
+	}
+
+	/** `time.md`, "A time limit for each test": the page is stopped at the limit of the test that loops, long before the run's. **/
+	function testAPageIsStoppedAtItsTestsLimit() {
+		if (!Skip.haveBrowser())
+			return;
+		var results = FileSystem.fullPath(PAGES) + "/out/loop.txt";
+		if (FileSystem.exists(results))
+			FileSystem.deleteFile(results);
+		FileSystem.createDirectory(FileSystem.fullPath(PAGES) + "/out");
+		var clock = new TestClock(results, {seconds: ["A.quick" => 0.1], factor: 1, plus: 0.9});
+		var r = BrowserRun.run(page("loop.html"), 60, ["HXMUTATE_RESULTS" => results], clock);
+		Assert.isTrue(r.timedOut);
+		Assert.isNull(r.code);
+		Assert.equals("start\tA.quick\n", File.getContent(results));
+		Assert.isTrue(r.seconds < 45, "took " + r.seconds);
 		assertNothingLeft();
 	}
 

@@ -35,7 +35,7 @@ typedef Page = {
 	program's process tree is (`Tree`), and its profile folder is taken away.
 
 	The result has the shape of `Exec.run`'s, so that a run in a browser is a test run like any other: 0 is
-	every test passed, 1 a test failed or the page had an error, `timedOut` the time limit.
+	every test passed, 1 a test failed or the page had an error, `timedOut` the time limit, the run's or a test's.
 
 	Besides the files of the build, the server answers (`rt/Host.hx` asks):
 	- `GET /hxmutate/env?name=NAME`: the variable the run was given, for the names the runtime reads;
@@ -78,9 +78,11 @@ class BrowserRun {
 
 	/**
 		One test run of `page`, taking at most `timeout` seconds (none when null). `env` holds the run's variables over the
-		process's own (`Plan.runTests`).
+		process's own (`Plan.runTests`). With `clock` the run is also stopped when one of its tests runs longer than its own limit.
 	**/
-	public static function run(page:Page, ?timeout:Float, ?env:Map<String, String>):ExecResult {
+	public static function run(page:Page, ?timeout:Float, ?env:Map<String, String>, ?clock:TestClock):ExecResult {
+		if (clock != null)
+			clock.begin(starting);
 		var start = Timer.stamp();
 		var visit = new Visit(page, name -> {
 			var v = env != null && env.exists(name) ? env.get(name) : Sys.getEnv(name);
@@ -135,7 +137,7 @@ class BrowserRun {
 		var timedOut = false;
 		var browserEnded = false;
 		while (!visit.over()) {
-			if (timeout != null && Timer.stamp() - start >= timeout) {
+			if ((timeout != null && Timer.stamp() - start >= timeout) || (clock != null && clock.late(starting))) {
 				timedOut = true;
 				break;
 			}
@@ -195,7 +197,7 @@ class BrowserRun {
 		var lines = [];
 		for (l in File.getContent(results).replace("\r", "").split("\n")) {
 			var f = l.split("\t");
-			if (f.length == 3 && f[0] == "test" && f[2] == "fail")
+			if (f.length > 2 && f[0] == "test" && f[2] == "fail")
 				lines.push("failed: " + f[1] + "\n");
 		}
 		return lines.join("");

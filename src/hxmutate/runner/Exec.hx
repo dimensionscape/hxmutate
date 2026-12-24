@@ -47,8 +47,13 @@ class Exec {
 	/** Held while a process starts: the folder and the environment it takes are the whole process's. **/
 	static final starting = new Mutex();
 
-	/** `env` sets environment variables for this process only (an empty value unsets one for it). **/
-	public static function run(cmd:String, args:Array<String>, ?timeout:Float, ?cwd:String, ?env:Map<String, String>, ?hung:Hung):ExecResult {
+	/**
+		`env` sets environment variables for this process only (an empty value unsets one for it). With `clock` the process is
+		also stopped, as at its timeout, when one of its tests runs longer than its own limit.
+	**/
+	public static function run(cmd:String, args:Array<String>, ?timeout:Float, ?cwd:String, ?env:Map<String, String>, ?hung:Hung, ?clock:TestClock):ExecResult {
+		if (clock != null)
+			clock.begin(starting);
 		var start = Timer.stamp();
 		var c = command(cmd, args);
 		var how = Tree.wrap(c);
@@ -90,11 +95,11 @@ class Exec {
 			exited.release();
 		});
 		var timedOut = false;
-		if (watch != null) {
-			// Looked at four times a second: the process is stopped at its timeout, or when it is hung.
-			while (!exited.wait(0.25)) {
-				var late = timeout != null && Timer.stamp() - start >= timeout;
-				if (late || watch.silentAfterError(hung.seconds)) {
+		if (watch != null || clock != null) {
+			// Looked at four times a second: the process is stopped at its timeout or a test's limit, or when it is hung.
+			while (!exited.wait(timeout == null ? 0.25 : Math.max(0.001, Math.min(0.25, start + timeout - Timer.stamp())))) {
+				var late = (timeout != null && Timer.stamp() - start >= timeout) || (clock != null && clock.late(starting));
+				if (late || (watch != null && watch.silentAfterError(hung.seconds))) {
 					timedOut = true;
 					stop(p, pid, how.mode, exited, late);
 					break;

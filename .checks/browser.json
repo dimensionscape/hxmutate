@@ -1,1 +1,1 @@
-{"run": ["haxe", "tests/browser.hxml"], "inputs": ["src/hxmutate/runner/Browser.hx", "src/hxmutate/runner/BrowserRun.hx", "src/hxmutate/rt/**", "tests/browser/**", "tests/browser.hxml", "fixtures/browser/**"]}
+{"run": ["haxe", "tests/browser.hxml"], "inputs": ["src/hxmutate/runner/Browser.hx", "src/hxmutate/runner/BrowserRun.hx", "src/hxmutate/runner/TestClock.hx", "src/hxmutate/rt/**", "tests/browser/**", "tests/browser.hxml", "fixtures/browser/**"]}

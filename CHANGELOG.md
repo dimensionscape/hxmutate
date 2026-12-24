@@ -19,6 +19,9 @@
 - When the tests can't start any more, whatever the mutant, hxmutate stops with an error. It used to give every mutant left `Killed`.
 - hxmutate's test runs are no longer stopped under it when the command that checks whether hxmutate is still running gives no answer.
 - A result whose new code has several lines, such as `n -= switch ...`, is printed on one line, as it is in `--list` and `survivors.txt`.
+- With `tests` patterns and thousands of tests, hxmutate no longer takes many minutes after the baseline to work out which tests each mutant needs: 16 seconds instead of 22 minutes for Lime's unit tests. Each test run starts sooner too, by up to several seconds.
+- A mutant that never ends is stopped much sooner in a slow test suite. With utest, each test has a time limit of its own, worked out from its time in the baseline as the run's limit is. Such a mutant used to run until the limit for all its tests, and then three times that.
+- `mutation.json` is valid JSON when a mutant's code holds a control character, such as the one in `split("\x1f")`.
 
 ## 0.9.2 - 2026-12-17
 

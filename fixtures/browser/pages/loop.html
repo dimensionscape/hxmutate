@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head><title>a test starts and never ends</title></head>
+<body>
+<script>
+function ask(method, url, body) {
+	var x = new XMLHttpRequest();
+	x.open(method, url, false);
+	x.send(body);
+	return x.responseText;
+}
+var results = ask("GET", "/hxmutate/env?name=HXMUTATE_RESULTS");
+ask("POST", "/hxmutate/append?path=" + encodeURIComponent(results), "start\tA.quick\n");
+while (true) {}
+</script>
+</body>
+</html>

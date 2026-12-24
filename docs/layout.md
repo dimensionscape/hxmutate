@@ -51,6 +51,7 @@ src/hxmutate/
     Tree.hx               stops a process and everything it started (taskkill /T, setsid, ps), and the sweep by path
     Watchdog.hx           a second process that stops the test runs if hxmutate is stopped (Ctrl-C), and says how far it got
     Selection.hx          which tests each mutant runs, their time limit, the run that tests nothing
+    TestClock.hx          the time limit for each test of a run, from the results file the tests write
     Report.hx             the JSON and HTML report, the summary, the score
     Shard.hx              --shard K/N: which mutants a part takes
     Merge.hx              `merge FILE... --out DIR`: report files as one report

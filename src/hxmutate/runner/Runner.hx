@@ -228,6 +228,7 @@ class Runner {
 			var depends = Selection.afterBaseline(plan);
 			s.reached = s.coverage == null ? null : inBuild(s.name, () -> reachedBy(s.coverage, s.built.mutants, noTest));
 			s.selected = s.coverage == null || noTest ? null : Selection.prepare(plan, s.cfg, s.built, CoverageFile.read(s.coverage), s.baselineSeconds, depends, said(s));
+			plan.eachTest = Selection.eachTest(plan, s.cfg);
 			plan.quickest = s.selected == null ? null : Program.quickest(s.selected.observed);
 		}
 		// With several workers: the tests run all at once first, and that sets the timeouts (`Load`).

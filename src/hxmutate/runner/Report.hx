@@ -172,13 +172,17 @@ class Report {
 	}
 
 	public static function json(report:Dynamic):String {
-		return Json.stringify(report, null, "  ");
+		return valid(Json.stringify(report, null, "  "));
 	}
+
+	/** `json` with the control characters that `Json` leaves as they are in a string (such as the one in `split("\x1f")`) escaped: JSON doesn't allow them, and a page or a tool can't read a report that has one. **/
+	static function valid(json:String):String
+		return ~/[\x00-\x09\x0B-\x1F]/g.map(json, r -> "\\u" + r.matched(0).charCodeAt(0).hex(4));
 
 	/** A page that shows the report with mutation-testing-elements, opened from disk. **/
 	public static function html(report:Dynamic):String {
 		// Inside a <script>, "</" would end it; "<\/" is the same JSON.
-		var data = Json.stringify(report).replace("</", "<\\/").replace("<!--", "<\\!--");
+		var data = valid(Json.stringify(report)).replace("</", "<\\/").replace("<!--", "<\\!--");
 		return '<!DOCTYPE html>
 <html lang="en">
 <head>

@@ -5,6 +5,17 @@ import hxmutate.runner.Report;
 import utest.Assert;
 
 class TestReport extends utest.Test {
+	/** `split("\x1f")` in a mutant: JSON has no raw control characters in a string, and Haxe's `Json` leaves most as they are. **/
+	function testAControlCharacterIsEscapedInTheJson() {
+		var text = [for (i in 0...128) String.fromCharCode(i)].join("");
+		var json = Report.json({files: {a: {source: text}}});
+		for (i in 0...json.length)
+			if (json.charCodeAt(i) < 32 && json.charAt(i) != "\n")
+				Assert.fail("a raw character " + json.charCodeAt(i));
+		Assert.isTrue(json.indexOf("\\u001F") > 0);
+		Assert.equals(text, haxe.Json.parse(json).files.a.source);
+	}
+
 	function testSummaryAsTheIntentShowsIt() {
 		var c = {total: 42, killed: 35, timeout: 2, survived: 5, compileErrors: 0};
 		Assert.same([

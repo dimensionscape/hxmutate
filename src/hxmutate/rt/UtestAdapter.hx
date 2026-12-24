@@ -13,7 +13,7 @@ import utest.TestFixture;
 	  before the first runs: a class with none is skipped whole, `setupClass` included. A class
 	  that a kept class depends on (`@:depends`) is kept with all its tests.
 	- With `HXMUTATE_RESULTS`, it appends a line to that file for each test that finished
-	  (`test<TAB>NAME<TAB>pass` or `fail`) and, when the run starts, one for each class with
+	  (`test<TAB>NAME<TAB>pass` or `fail`, and the seconds it took) and, when the run starts, one for each class with
 	  dependencies (`depends<TAB>CLASS<TAB>DEPENDENCY...`).
 	- On JS a failing test also sets the exit status to 1 (`Host.failed`): utest's report ends the
 	  program with its own status, and a run with no report would end with 0. In a browser, which has no
@@ -48,8 +48,10 @@ class UtestAdapter {
 		// A page has no exit status: in a browser the end of the run is told to hxmutate's server (elsewhere this does nothing).
 		r.onComplete.add(_ -> Host.finish());
 		// `start` names the test that began, so a run stopped for taking too long can say which one it was in.
+		var began = 0.0;
 		r.onTestStart.add(h -> {
 			write("start	" + nameOf(h.fixture));
+			began = Host.time();
 			Coverage.testStart(nameOf(h.fixture));
 		});
 		r.onTestComplete.add(h -> {
@@ -60,7 +62,7 @@ class UtestAdapter {
 					case Success(_), Warning(_), Ignore(_):
 					default: failed = true;
 				}
-			write("test\t" + nameOf(h.fixture) + "\t" + (failed ? "fail" : "pass"));
+			write("test\t" + nameOf(h.fixture) + "\t" + (failed ? "fail" : "pass") + "\t" + (Host.time() - began));
 			if (failed)
 				Host.failed();
 			// With a mutant active, the first failure kills it: the rest need not run.
@@ -103,9 +105,10 @@ class UtestAdapter {
 	static function select(r:Runner, patterns:Array<String>):Void {
 		var picked:Array<String> = [];
 		var whole:Array<String> = [];
+		var pick = new TestPick(patterns);
 		for (cls in r.iTestFixtures.keys()) {
 			var data = r.iTestFixtures.get(cls);
-			var keep = [for (f in data.fixtures) if (TestPick.selects(patterns, nameOf(f))) f];
+			var keep = [for (f in data.fixtures) if (pick.has(nameOf(f))) f];
 			if (keep.length > 0) {
 				picked.push(cls);
 				data.fixtures = keep;
@@ -130,7 +133,7 @@ class UtestAdapter {
 		var i = r.fixtures.length;
 		while (i-- > 0) {
 			var f = r.fixtures[i];
-			if (f.isITest ? kept.indexOf(f) < 0 : !TestPick.selects(patterns, nameOf(f)))
+			if (f.isITest ? kept.indexOf(f) < 0 : !pick.has(nameOf(f)))
 				r.fixtures.splice(i, 1);
 		}
 		Reflect.setField(r, "length", r.fixtures.length);

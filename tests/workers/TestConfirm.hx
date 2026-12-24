@@ -331,22 +331,21 @@ class TestConfirm extends FixtureTest {
 
 	/** The class of the test, whole whatever `testSelection` is, with the classes it depends on, and only the tests `tests` picks. **/
 	function testTheChoiceOfOneClass() {
-		function selected(tests:String):Selected
-			return {
-				choices: new Map(),
-				observed: {
-					tests: [
-						{name: "a.A.one", seconds: 1, ids: []},
-						{name: "a.A.two", seconds: 2, ids: []},
-						{name: "B.b", seconds: 4, ids: []},
-						{name: "C.c", seconds: 8, ids: []}
-					],
-					outside: [],
-					depends: ["a.A" => ["B"]],
-					baselineSeconds: 20
-				},
-				cfg: hxmutate.runner.Config.parse('{"hxml": "test.hxml", "testSelection": "method"$tests}')
-			};
+		var observed = {
+			tests: [
+				{name: "a.A.one", seconds: 1.0, ids: []},
+				{name: "a.A.two", seconds: 2.0, ids: []},
+				{name: "B.b", seconds: 4.0, ids: []},
+				{name: "C.c", seconds: 8.0, ids: []}
+			],
+			outside: [],
+			depends: ["a.A" => ["B"]],
+			baselineSeconds: 20.0
+		};
+		function selected(tests:String):Selected {
+			var cfg = hxmutate.runner.Config.parse('{"hxml": "test.hxml", "testSelection": "method"$tests}');
+			return {choices: new Map(), observed: observed, cfg: cfg, picked: Selection.pickedBy(observed, cfg.tests)};
+		}
 		var c = Selection.classOnly("a.A.two", selected(""));
 		Assert.isFalse(c.all);
 		Assert.same(["a.A.*", "B.*"], c.patterns);

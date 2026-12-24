@@ -8,6 +8,7 @@ import hxmutate.runner.Config.Settings;
 import hxmutate.runner.CoverageFile.CoverageData;
 import hxmutate.runner.Exec.ExecResult;
 import hxmutate.runner.Plan.PlanData;
+import hxmutate.runner.TestClock.TestLimits;
 import sys.FileSystem;
 import sys.io.File;
 
@@ -59,7 +60,9 @@ enum OnStop {
 typedef Selected = {
 	choices:Map<String, Choice>,
 	observed:Observed,
-	cfg:Settings
+	cfg:Settings,
+	/** The observed tests that `tests` picks, by class (`restrict`); null when `tests` is empty. **/
+	picked:Null<Map<String, Array<String>>>
 }
 
 /**
@@ -82,11 +85,12 @@ class Selection {
 		var observed = observe(built, data, depends, baselineSeconds);
 		var ids = [for (m in built.mutants) if (!m.excluded) m.id];
 		var choices = choose(observed, ids, cfg.testSelection == "method", cfg.ignoreStatic);
-		restrict(choices, observed, cfg.tests);
+		var picked = pickedBy(observed, cfg.tests);
+		restrict(choices, observed, picked);
 		var outside = outsideOnly(choices);
 		if (outside > 0)
 			print(outsideLine(outside, cfg.ignoreStatic));
-		return {choices: choices, observed: observed, cfg: cfg};
+		return {choices: choices, observed: observed, cfg: cfg, picked: picked};
 	}
 
 	/** The coverage file's build indices, turned into mutant ids through the manifest. **/
@@ -206,7 +210,7 @@ class Selection {
 			if (classes.indexOf(classOf(t.name)) >= 0)
 				seconds += t.seconds;
 		var choice:Choice = {all: false, ignored: false, patterns: [for (c in classes) c + ".*"], seconds: seconds, reachedBy: []};
-		restrict([choice], selected.observed, selected.cfg.tests);
+		restrict([choice], selected.observed, selected.picked);
 		return choice;
 	}
 
@@ -278,13 +282,43 @@ class Selection {
 	static function filterValue(plan:PlanData):String
 		return filter.length == 0 ? "" : filterFile(plan);
 
-	/** Each choice's tests, as the names of the observed tests that `tests` also picks: the baseline ran only those. **/
-	static function restrict(choices:Iterable<Choice>, reach:Observed, tests:Array<String>):Void {
+	/** The observed tests that the `tests` patterns pick, by class, in the order they ran; null when there are no patterns. **/
+	public static function pickedBy(reach:Observed, tests:Array<String>):Null<Map<String, Array<String>>> {
 		if (tests.length == 0)
+			return null;
+		var pick = new TestPick(tests);
+		var byClass = new Map<String, Array<String>>();
+		for (t in reach.tests)
+			if (pick.has(t.name)) {
+				var c = classOf(t.name);
+				if (!byClass.exists(c))
+					byClass.set(c, []);
+				byClass.get(c).push(t.name);
+			}
+		return byClass;
+	}
+
+	/**
+		Each choice's tests, as the names of the observed tests that `tests` also picks (`picked`): the baseline ran only
+		those. A choice's patterns are whole classes and names (`choose`), so they are looked up and not matched: there may be ten thousand choices and thousands of tests.
+	**/
+	static function restrict(choices:Iterable<Choice>, reach:Observed, picked:Null<Map<String, Array<String>>>):Void {
+		if (picked == null)
 			return;
-		for (c in choices)
-			if (!c.all)
-				c.patterns = [for (t in reach.tests) if (TestPick.selects(c.patterns, t.name) && TestPick.selects(tests, t.name)) t.name];
+		for (c in choices) {
+			if (c.all)
+				continue;
+			var names = new Map<String, Bool>();
+			for (p in c.patterns) {
+				var whole = p.endsWith(".*");
+				var of = picked.get(whole ? p.substr(0, p.length - 2) : classOf(p));
+				if (of != null)
+					for (n in of)
+						if (whole || n == p)
+							names.set(n, true);
+			}
+			c.patterns = [for (t in reach.tests) if (names.exists(t.name)) t.name];
+		}
 	}
 
 	/** The classes' dependencies the baseline's run wrote, and no more. **/
@@ -309,6 +343,22 @@ class Selection {
 				tests.push({name: f[1], passed: f[2] == "pass"});
 		}
 		return tests;
+	}
+
+	/** How long each test may take in a mutant's run, from the seconds the baseline's results give it; null when they give none. A test that ran twice has its longest time. **/
+	public static function eachTest(plan:PlanData, cfg:Settings):Null<TestLimits> {
+		var seconds = new Map<String, Float>();
+		var any = false;
+		for (line in resultLines(plan)) {
+			var f = line.split("\t");
+			var s = f[0] == "test" && f.length > 3 ? Std.parseFloat(f[3]) : Math.NaN;
+			if (Math.isNaN(s))
+				continue;
+			any = true;
+			if (!seconds.exists(f[1]) || seconds.get(f[1]) < s)
+				seconds.set(f[1], s);
+		}
+		return any ? {seconds: seconds, factor: cfg.timeoutFactor, plus: cfg.timeoutMS / 1000} : null;
 	}
 
 	/** The test the baseline's run began last, or null when none did or the framework tells no names. **/
@@ -362,13 +412,14 @@ class Selection {
 		(`Load.checkAlone`). With a choice that selects tests, the run executes those only, and one that ran no
 		test is no verdict: the mutant is run again with every test, at `fullLimit`, treated the same way. With
 		`begun`, a run that ended in the middle of its first test did run one (`Load.confirm`). Each
-		worker has its own files, so runs on two workers never share one.
+		worker has its own files, so runs on two workers never share one. A run is stopped as at its limit when one of its
+		tests runs longer than its own (`time.md`, "A time limit for each test"): `scale` is the allowance for load in it, the one `limit` has.
 	**/
-	public static function test(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, fullLimit:Float, on:OnStop = Retry, begun = false):ExecResult {
+	public static function test(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, fullLimit:Float, scale:Float, on:OnStop = Retry, begun = false):ExecResult {
 		var every = choice == null || choice.all;
-		var run = confirmed(plan, id, worker, every ? null : choice, every ? fullLimit : limit, on);
+		var run = confirmed(plan, id, worker, every ? null : choice, every ? fullLimit : limit, scale, on);
 		if (!every && !run.timedOut && ran(plan, worker).length == 0 && !(begun && stoppedIn(plan, worker) != null))
-			run = confirmed(plan, id, worker, null, fullLimit, on);
+			run = confirmed(plan, id, worker, null, fullLimit, scale, on);
 		if (!run.timedOut && plan.quickest != null && !started(plan, worker))
 			Program.starts(plan, worker, fullLimit);
 		return run;
@@ -382,16 +433,19 @@ class Selection {
 		return once(plan, Env.NO_MUTANT, worker, choice, limit);
 	}
 
-	static function confirmed(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, on:OnStop):ExecResult {
+	static function confirmed(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, scale:Float, on:OnStop):ExecResult {
+		function tried(times:Int):ExecResult
+			return once(plan, id, worker, choice, limit * times, plan.eachTest == null ? null : TestClock.scaled(plan.eachTest, scale, times));
 		if (on == Long)
-			return once(plan, id, worker, choice, limit * 3);
-		var run = once(plan, id, worker, choice, limit);
+			return tried(3);
+		var run = tried(1);
 		if (run.timedOut && on == Retry)
-			run = once(plan, id, worker, choice, limit * 3);
+			run = tried(3);
 		return run;
 	}
 
-	static function once(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float):ExecResult {
+	/** One run, stopped at `limit` or when a test runs longer than `each` gives it. **/
+	static function once(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, ?each:TestLimits):ExecResult {
 		removeFile(resultsFile(plan, worker));
 		// With no choice every test runs, and still writes its result: the test that killed a mutant is named (`killedBy`).
 		var tests = filterValue(plan);
@@ -405,7 +459,7 @@ class Selection {
 			Env.TESTS => tests,
 			Env.RESULTS => resultsFile(plan, worker),
 			Env.COVERAGE => ""
-		]);
+		], each == null ? null : new TestClock(resultsFile(plan, worker), each));
 		Program.check(plan);
 		return run;
 	}

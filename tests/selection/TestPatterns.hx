@@ -37,6 +37,13 @@ class TestPatterns extends utest.Test {
 		Assert.isFalse(TestPick.selects([], "math.A.b"));
 	}
 
+	function testAListIsReadOnceForManyNames() {
+		var pick = new TestPick(["math.Vector2Test.testAdd", "utils.*", "!utils.BytesTest.testTwo", "*.test*Slow", "!utils.BytesTest.testSlow"]);
+		var names = ["math.Vector2Test.testAdd", "math.Vector2Test.testAdd2", "utils.BytesTest.testOne", "utils.BytesTest.testTwo", "math.A.testVerySlow", "utils.BytesTest.testSlow", "util"];
+		Assert.same(["math.Vector2Test.testAdd", "utils.BytesTest.testOne", "math.A.testVerySlow"], names.filter(pick.has));
+		Assert.isFalse(new TestPick([]).has("math.A.b"));
+	}
+
 	function testAListOfOnlyExclusionsTakesThemOutOfAllTheTests() {
 		var list = ["!media.OpenALTest.*", "!*.testSlow"];
 		Assert.isTrue(TestPick.selects(list, "math.Vector2Test.testAdd"));

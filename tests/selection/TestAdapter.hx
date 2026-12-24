@@ -47,11 +47,21 @@ class TestAdapter extends utest.Test {
 		return {
 			code: r.code,
 			out: r.stdout + r.stderr,
-			results: lines(results).filter(l -> !l.startsWith("start	")),
+			results: [for (l in lines(results)) if (!l.startsWith("start	")) withoutSeconds(l)],
 			started: [for (l in lines(results)) if (l.startsWith("start	")) l.substr(6)],
 			log: lines(log),
 			framework: FileSystem.exists(work + "/" + UtestHook.FRAMEWORK) ? File.getContent(work + "/" + UtestHook.FRAMEWORK) : null
 		};
+	}
+
+	/** A `test` line ends with the seconds the test took, which `time.md`'s limit for each test is made from. **/
+	static function withoutSeconds(line:String):String {
+		if (!line.startsWith("test\t"))
+			return line;
+		var f = line.split("\t");
+		var seconds = Std.parseFloat(f[3]);
+		Assert.isTrue(f.length == 4 && seconds >= 0 && seconds < 60, line);
+		return f.slice(0, 3).join("\t");
 	}
 
 	function testEveryTestRunsWithNoFile() {

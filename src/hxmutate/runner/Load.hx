@@ -146,7 +146,7 @@ class Load {
 		var test = failing(r);
 		var again = test == null ? choice : Selection.classOnly(test, selected);
 		var limit = again == null ? fullLimit : Selection.timeout(again, selected.observed, selected.cfg, load.scale);
-		var run = Selection.test(plan, r.id, worker, again, limit, fullLimit, Accept, true);
+		var run = Selection.test(plan, r.id, worker, again, limit, fullLimit, load.scale, Accept, true);
 		if (run.timedOut || run.code == 0)
 			return false;
 		var ran = Selection.ran(plan, worker), endedIn = Selection.stoppedIn(plan, worker);
@@ -222,7 +222,7 @@ class Load {
 			var m = built.mutants[again[job]], r = results[again[job]];
 			var choice = selected == null ? null : selected.choices.get(m.id);
 			var limit = choice == null ? load.aloneTimeout : Selection.timeout(choice, selected.observed, selected.cfg);
-			var run = Selection.test(plan, m.id, worker, choice, limit, load.aloneTimeout, Long);
+			var run = Selection.test(plan, m.id, worker, choice, limit, load.aloneTimeout, 1.0, Long);
 			r.duration = run.seconds * 1000;
 			r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
 			r.killedBy = null;
