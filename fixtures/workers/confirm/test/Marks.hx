@@ -43,12 +43,19 @@ class Marks {
 	/** Leaves the mark of one more run of `name` with a mutant, and returns its number; 0 with no mutant. **/
 	public static function mark(name:String):Int {
 		var id = active();
-		if (id == null)
-			return 0;
+		return id == null ? 0 : next('$name-$id');
+	}
+
+	/** Leaves the mark of one more copy of `name` with no mutant, and returns its number on this worker; 0 with a mutant, and on worker 1. **/
+	public static function copy(name:String):Int {
+		return inTheRound() ? next('copy-$name-' + Sys.getEnv("HXMUTATE_WORKER")) : 0;
+	}
+
+	static function next(name:String):Int {
 		var k = 1;
-		while (FileSystem.exists('out/$name-$id-$k'))
+		while (FileSystem.exists('out/$name-$k'))
 			k++;
-		File.saveContent('out/$name-$id-$k', stamp);
+		File.saveContent('out/$name-$k', stamp);
 		return k;
 	}
 }

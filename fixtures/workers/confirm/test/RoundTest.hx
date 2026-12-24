@@ -6,6 +6,7 @@ class RoundTest extends utest.Test {
 		Size.both(false, false);
 		Size.same(2, 2);
 		Marks.mark("round");
+		Marks.copy("round");
 		if (Marks.inTheRound() && Marks.has("crash"))
 			Sys.exit(4);
 		Assert.isFalse(Marks.inTheRound() && !Marks.has("quiet"));

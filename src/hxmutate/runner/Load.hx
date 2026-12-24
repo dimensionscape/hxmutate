@@ -33,7 +33,8 @@ typedef Loaded = {
 /**
 	Tests under load, and verdicts checked alone (`workers.md`). Before any mutant runs, with more than
 	one worker, the unmutated tests run on every worker at once: `round`. When that names a test, each
-	`Killed` is run again at once: `confirm`. After all the other runs, a verdict that load could have
+	`Killed` is run again at once: `confirm`. After all the other runs, so do the classes of the tests that
+	killed, with no mutant and on every worker at once: `classRounds`. Then a verdict that load could have
 	caused is run again, a few at a time: `checkAlone`.
 **/
 class Load {
@@ -56,25 +57,11 @@ class Load {
 		while (at > 1) {
 			var results = together(plan, at, cfg.dryRunTimeoutMinutes * 60);
 			var slowest = 0.0;
-			var unreliable:Array<String> = [];
-			var failed = false;
-			for (w in 0...results.length) {
-				var r = results[w];
+			for (r in results)
 				slowest = Math.max(slowest, r.seconds);
-				if (r.code == 0 && !r.timedOut)
-					continue;
-				failed = true;
-				var names = [for (t in Selection.ran(plan, w + 1)) if (!t.passed) t.name];
-				// A run stopped at the limit is no failure of the test it was in.
-				var endedIn = r.timedOut ? null : Selection.stoppedIn(plan, w + 1);
-				if (endedIn != null)
-					names.push(endedIn);
-				for (n in names)
-					if (unreliable.indexOf(n) < 0)
-						unreliable.push(n);
-			}
+			var failed = Lambda.exists(results, r -> r.code != 0 || r.timedOut);
+			var unreliable = failures(plan, results);
 			if (!failed || (perTest && unreliable.length > 0)) {
-				unreliable.sort((a, b) -> a < b ? -1 : a > b ? 1 : 0);
 				if (unreliable.length > 0)
 					print(unreliableLine(unreliable));
 				loaded.shared = true;
@@ -91,6 +78,25 @@ class Load {
 		return loaded;
 	}
 
+	/** The tests that failed in the copies `together` ran, sorted: the one a program ended in the middle of too, but not the one a run stopped at its limit was in. **/
+	public static function failures(plan:PlanData, results:Array<ExecResult>):Array<String> {
+		var names:Array<String> = [];
+		for (w in 0...results.length) {
+			var r = results[w];
+			if (r.code == 0 && !r.timedOut)
+				continue;
+			var failed = [for (t in Selection.ran(plan, w + 1)) if (!t.passed) t.name];
+			var endedIn = r.timedOut ? null : Selection.stoppedIn(plan, w + 1);
+			if (endedIn != null)
+				failed.push(endedIn);
+			for (n in failed)
+				if (names.indexOf(n) < 0)
+					names.push(n);
+		}
+		names.sort((a, b) -> a < b ? -1 : a > b ? 1 : 0);
+		return names;
+	}
+
 	/** `hxmutate: 1 test is unreliable under load: system.TimerTest.testDelay` **/
 	public static function unreliableLine(names:Array<String>):String {
 		var n = names.length;
@@ -102,13 +108,13 @@ class Load {
 		return 'hxmutate: 1 more test is unreliable under load: $name';
 	}
 
-	/** The unmutated tests on `n` workers at once, worker `w` being `HXMUTATE_WORKER` `w`; the results by worker. **/
-	static function together(plan:PlanData, n:Int, limit:Float):Array<ExecResult> {
+	/** The unmutated tests, or those of `choice`, on `n` workers at once, worker `w` being `HXMUTATE_WORKER` `w`; the results by worker. **/
+	static function together(plan:PlanData, n:Int, limit:Float, ?choice:Choice):Array<ExecResult> {
 		var results:Array<ExecResult> = [for (_ in 0...n) null];
 		// A sweep at one run's timeout would stop the others too: it is made once, at the end.
 		Exec.sweepOnTimeout = false;
 		try {
-			Pool.run(n, n, (job, _) -> results[job] = Selection.unmutated(plan, job + 1, limit));
+			Pool.run(n, n, (job, _) -> results[job] = Selection.unmutated(plan, job + 1, limit, choice));
 		} catch (e:Dynamic) {
 			Exec.sweepOnTimeout = true;
 			throw e;
@@ -119,7 +125,7 @@ class Load {
 	}
 
 	/** The test that failed in the run of `r`, a `Killed`: the one the program ended in the middle of is one too. Null when none did. **/
-	static function failing(r:MutantResult):Null<String> {
+	public static function failing(r:MutantResult):Null<String> {
 		return r.killedBy == null ? r.endedIn : r.killedBy[0];
 	}
 
@@ -159,6 +165,36 @@ class Load {
 		else if (load.unreliable.indexOf(test) < 0) {
 			load.unreliable.push(test);
 			print(moreLine(test));
+		}
+	}
+
+	/**
+		After every run under load and before any check alone: copies of a test that share a file fail together, so the
+		run that confirmed a kill may have failed for the reason the first one did (`workers.md`, "Kills confirmed"). `jobs`
+		(indices into `results`) are the mutants whose kills were confirmed: the class of each test that killed one runs once,
+		with no mutant, on every worker at once. A test that fails there is unreliable under load too, so its kills are `suspect`.
+		A run has three times the limit of a confirming run: one that is stopped all the same says nothing.
+	**/
+	public static function classRounds(plan:PlanData, results:Array<MutantResult>, jobs:Array<Int>, selected:Selected, load:Loaded, print:String->Void):Void {
+		// With one worker the copies would be one: it says nothing about load.
+		if (load.workers < 2)
+			return;
+		var tests = new Map<String, String>();
+		for (i in jobs) {
+			var test = failing(results[i]);
+			if (results[i].status == "Killed" && test != null && !suspect(load, results[i]))
+				tests.set(Selection.classOf(test), test);
+		}
+		var classes = [for (c in tests.keys()) c];
+		classes.sort((a, b) -> a < b ? -1 : a > b ? 1 : 0);
+		for (c in classes) {
+			var choice = Selection.classOnly(tests.get(c), selected);
+			var limit = 3 * Selection.timeout(choice, selected.observed, selected.cfg, load.scale);
+			for (test in failures(plan, together(plan, load.workers, limit, choice)))
+				if (load.unreliable.indexOf(test) < 0) {
+					load.unreliable.push(test);
+					print(moreLine(test));
+				}
 		}
 	}
 

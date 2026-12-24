@@ -365,11 +365,11 @@ class Selection {
 	}
 
 	/**
-		One run of every test with no mutant on `worker`, for the load round (`Load`): it stops at no failing
-		test, and writes each test's result to the worker's file.
+		One run of every test, or of `choice`'s, with no mutant on `worker`, for the rounds under load (`Load`): it stops
+		at no failing test, and writes each test's result to the worker's file.
 	**/
-	public static function unmutated(plan:PlanData, worker:Int, limit:Float):ExecResult {
-		return once(plan, Env.NO_MUTANT, worker, null, limit);
+	public static function unmutated(plan:PlanData, worker:Int, limit:Float, ?choice:Choice):ExecResult {
+		return once(plan, Env.NO_MUTANT, worker, choice, limit);
 	}
 
 	static function confirmed(plan:PlanData, id:String, worker:Int, choice:Null<Choice>, limit:Float, on:OnStop):ExecResult {

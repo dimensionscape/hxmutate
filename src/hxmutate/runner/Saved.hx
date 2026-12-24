@@ -88,10 +88,21 @@ class Saved {
 			r.duration = o.duration;
 		if (o.killedBy != null)
 			r.killedBy = o.killedBy;
+		else if (o.confirmedBy != null)
+			r.endedIn = o.confirmedBy;
 	}
 
-	/** Saves the result of a mutant that has finished. A later one for the same id replaces the earlier. **/
-	public function add(r:MutantResult):Void {
+	/** Whether the saved result of mutant `id` is a kill whose test's class hadn't run again under load when the run stopped (`Load.classRounds`). **/
+	public function isConfirmed(id:String):Bool {
+		var o = get(id);
+		return o != null && o.confirmedBy != null;
+	}
+
+	/**
+		Saves the result of a mutant that has finished. A later one for the same id replaces the earlier. `confirmedBy` is the
+		test that killed it twice under load, whose class is still to run again: a run that is continued does that.
+	**/
+	public function add(r:MutantResult, ?confirmedBy:String):Void {
 		var o:Dynamic = {id: r.id, status: r.status};
 		if (build != "")
 			o.build = build;
@@ -101,6 +112,8 @@ class Saved {
 			o.duration = r.duration;
 		if (r.killedBy != null)
 			o.killedBy = r.killedBy;
+		if (confirmedBy != null)
+			o.confirmedBy = confirmedBy;
 		var out = File.append(path);
 		out.writeString(Json.stringify(o) + "\n");
 		out.close();

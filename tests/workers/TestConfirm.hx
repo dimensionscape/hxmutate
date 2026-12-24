@@ -18,6 +18,8 @@ using StringTools;
 	a mark. `RoundTest` fails in the load round, so the round names a test and kills are confirmed.
 **/
 class TestConfirm extends FixtureTest {
+	var home:String;
+
 	static inline var FIXTURE = "workers/confirm";
 	static inline var OUT = "fixtures/workers/confirm/out";
 	static inline var MORE = "hxmutate: 1 more test is unreliable under load: LoadTest.testLoad";
@@ -41,6 +43,7 @@ class TestConfirm extends FixtureTest {
 			Assert.isTrue(alsoRanRound(m.id, runs("load", m.id)), "alone, every test of the mutant runs");
 		}
 		Assert.isTrue(confirmed >= 1);
+		Assert.equals(1, copies("load"), "with no confirmed kill no class runs again");
 	}
 
 	/** A test that fails twice kills the mutant: nothing is named and nothing is checked alone. **/
@@ -53,6 +56,98 @@ class TestConfirm extends FixtureTest {
 			Assert.same(["LoadTest.testLoad"], m.killedBy);
 			Assert.equals(2, runs("load", m.id));
 		}
+		Assert.equals(2, copies("load"), "its class runs once more, however many mutants it killed");
+		Assert.equals(1, copies("round"), "and no other class");
+	}
+
+	/** The confirming runs failed for the same reason as the first ones: copies of the class with no mutant fail too, so the test is named and its kills are checked alone. **/
+	function testAConfirmedKillByATestWhoseCopiesFailTogetherIsCheckedAlone() {
+		for (how in ["together", "quit"]) {
+			confirmWith('fail:1,2;$how:2');
+			Assert.equals(1, linesWith(MORE).length, out.join("\n"));
+			Assert.isTrue(out.indexOf(MORE) < out.indexOf(linesWith(" to check again, alone")[0]), "named before any verdict is checked alone");
+			Assert.equals(mutants().length, linesWith("alone: Survived (was Killed)").length, out.join("\n"));
+			for (m in mutants()) {
+				Assert.equals("Survived", m.status);
+				Assert.isNull(m.killedBy);
+				Assert.isNull(m.statusReason);
+				Assert.equals(3, runs("load", m.id));
+			}
+			Assert.equals(2, copies("load"));
+			Assert.equals(1, copies("round"));
+		}
+	}
+
+	/** Alone a real kill fails again, twice: it stays `Killed`. **/
+	function testAKillByATestWhoseCopiesFailTogetherCanStillBeReal() {
+		confirmWith("fail:1,2,3,4;together:2");
+		Assert.equals(mutants().length, linesWith("alone: Killed (was Killed)").length, out.join("\n"));
+		for (m in mutants()) {
+			Assert.equals("Killed", m.status);
+			Assert.same(["LoadTest.testLoad"], m.killedBy);
+			Assert.equals(4, runs("load", m.id));
+		}
+	}
+
+	/** Only the kills of the test that failed: one by another test of its class stands. **/
+	function testAKillByAnotherTestOfTheClassStands() {
+		confirmWith("fail:1;other:2;together:2");
+		Assert.equals(1, linesWith(MORE).length, out.join("\n"));
+		Assert.equals(0, linesWith("alone").length, out.join("\n"));
+		for (m in mutants()) {
+			Assert.equals("Killed", m.status);
+			Assert.same(["LoadTest.testOther"], m.killedBy);
+			Assert.equals(2, runs("load", m.id));
+		}
+	}
+
+	/** A run stopped before its classes ran again: the run that continues it has every result, and runs the classes. **/
+	function testAStoppedRunLeavesTheClassesToTheNext() {
+		for (kill in ["fail:1,2", "exit:1,2"]) {
+			// The 3rd copy is the next run's load round, and the 4th is its class's.
+			var name = kill == "fail:1,2" ? MORE : MORE.replace("testLoad", "testOther");
+			var mode = kill == "fail:1,2" ? 'together:2,4' : 'leave:2,4';
+			start('$kill;$mode');
+			var stopped = false;
+			try {
+				Runner.run("fixtures/" + FIXTURE, Sys.getCwd(), s -> {
+					out.push(s);
+					if (s == name)
+						throw "stop";
+				}, s -> err.push(s), {concurrency: 2});
+			} catch (e:Dynamic) {
+				stopped = Std.string(e) == "stop";
+			}
+			Sys.setCwd(home);
+			Assert.isTrue(stopped, "the run was stopped: " + out.join("\n"));
+			out = [];
+			Assert.equals(0, Runner.run("fixtures/" + FIXTURE, Sys.getCwd(), s -> out.push(s), s -> err.push(s), {concurrency: 2}), err.join("\n"));
+			Assert.equals(1, linesWith("hxmutate: continuing: ").length, out.join("\n"));
+			Assert.contains("hxmutate: 0 mutants to run", out);
+			Assert.equals(1, linesWith(name).length, out.join("\n"));
+			Assert.equals(mutants().length, linesWith("alone: Survived (was Killed)").length, out.join("\n"));
+			for (m in mutants()) {
+				Assert.equals("Survived", m.status);
+				Assert.equals(3, runs("load", m.id), "two runs before the stop, and one alone");
+			}
+		}
+	}
+
+	/** A run stopped at its limit is no failure of the test it was in; the tests that failed before are. **/
+	function testWhatFailedInARound() {
+		var dir = OUT + "/rounds";
+		FileSystem.createDirectory(dir);
+		File.saveContent(dir + "/results-1.txt", "start\tA.a\ntest\tA.a\tpass\nstart\tB.b\n");
+		File.saveContent(dir + "/results-2.txt", "start\tC.c\ntest\tC.c\tfail\nstart\tA.a\n");
+		File.saveContent(dir + "/results-3.txt", "start\tB.b\ntest\tB.b\tfail\nstart\tD.d\n");
+		File.saveContent(dir + "/results-4.txt", "start\tE.e\ntest\tE.e\tpass\n");
+		var plan:hxmutate.runner.Plan.PlanData = cast {workDir: dir};
+		function ended(code:Null<Int>, timedOut:Bool):hxmutate.runner.Exec.ExecResult
+			return {code: code, timedOut: timedOut, stdout: "", stderr: "", seconds: 1};
+		Assert.same(["B.b", "C.c"], Load.failures(plan, [ended(3, false), ended(null, true), ended(null, true), ended(0, false)]));
+		for (f in FileSystem.readDirectory(dir))
+			FileSystem.deleteFile(dir + "/" + f);
+		FileSystem.deleteDirectory(dir);
 	}
 
 	/** Any test that fails in the second run confirms the kill, and `killedBy` is the test of the last run. **/
@@ -133,6 +228,7 @@ class TestConfirm extends FixtureTest {
 			Assert.equals("exit status 3, no test failed", m.statusReason);
 			Assert.equals(2, runs("load", m.id));
 		}
+		Assert.equals(1, copies("load"), "no test failed, so there is no class to run again");
 	}
 
 	/** A program that ends in a test of the round names that test, and the run goes on with its workers. **/
@@ -199,6 +295,7 @@ class TestConfirm extends FixtureTest {
 			Assert.equals("Killed", m.status);
 			Assert.equals(1, runs("load", m.id));
 		}
+		Assert.equals(1, copies("load"));
 	}
 
 	function testTheMoreLine() {
@@ -259,6 +356,17 @@ class TestConfirm extends FixtureTest {
 
 	/** Runs the fixture with 2 workers; `mode` says which of each mutant's runs fail. **/
 	function confirmWith(mode:String):Void {
+		start(mode);
+		Assert.equals(0, Runner.run("fixtures/" + FIXTURE, Sys.getCwd(), s -> out.push(s), s -> err.push(s), {concurrency: 2}), err.join("\n"));
+		Assert.isTrue(mutants().length >= 2);
+	}
+
+	/** Takes the marks of the last run away and writes `mode`. **/
+	function start(mode:String):Void {
+		home = Sys.getCwd();
+		var saved = "fixtures/" + FIXTURE + "/.hxmutate/saved.jsonl";
+		if (FileSystem.exists(saved))
+			FileSystem.deleteFile(saved);
 		if (FileSystem.exists(OUT))
 			for (f in FileSystem.readDirectory(OUT))
 				FileSystem.deleteFile(OUT + "/" + f);
@@ -267,8 +375,6 @@ class TestConfirm extends FixtureTest {
 		File.saveContent(OUT + "/mode", mode);
 		out = [];
 		err = [];
-		Assert.equals(0, Runner.run("fixtures/" + FIXTURE, Sys.getCwd(), s -> out.push(s), s -> err.push(s), {concurrency: 2}), err.join("\n"));
-		Assert.isTrue(mutants().length >= 2);
 	}
 
 	function mutants():Array<Dynamic> {
@@ -282,6 +388,11 @@ class TestConfirm extends FixtureTest {
 	/** How many runs of mutant `id` got as far as test `name`. **/
 	function runs(name:String, id:String):Int {
 		return [for (f in FileSystem.readDirectory(OUT)) if (f.startsWith('$name-$id-')) f].length;
+	}
+
+	/** How many copies with no mutant got as far as test `name` on worker 2: 1 in the load round, and 1 each time its class runs again. **/
+	function copies(name:String):Int {
+		return [for (f in FileSystem.readDirectory(OUT)) if (f.startsWith('copy-$name-2-')) f].length;
 	}
 
 	/** Whether run `k` of `LoadTest` with mutant `id` ran `RoundTest` too: both marks have the program's stamp. **/

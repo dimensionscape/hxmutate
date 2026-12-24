@@ -42,7 +42,7 @@ src/hxmutate/
     Reach.hx              which mutants the baseline reached, through the manifest
     Mutants.hx            one test run per mutant: outcome, timeout, progress lines in the report's order
     Pool.hx               runs jobs on several workers at once (concurrency)
-    Load.hx               tests under load (the unmutated tests on every worker at once, before any mutant) and the runs of verdicts that load could have caused, again, a quarter of the workers at a time, at the end
+    Load.hx               tests under load (the unmutated tests on every worker at once, before any mutant, and the classes that killed, after them all) and the runs of verdicts that load could have caused, again, a quarter of the workers at a time, at the end
     Saved.hx              saves each result as it finishes, and decides whether a stopped run can be continued
     Incremental.hx        keeps every result for the next run, and the key a result rests on (`incremental.md`)
     Cpu.hx                the logical processors, for concurrency's default
@@ -91,7 +91,7 @@ A check in `.checks/` is a command and the files it depends on. Each area's chec
 | `report` | `haxe tests/report.hxml` | `runner/Report.hx` | 1 s |
 | `reading` | `haxe tests/reading.hxml` | `runner/Survivors.hx`, `fixtures/reading/` | 8 s |
 | `exec` | `haxe tests/exec.hxml` | `runner/Exec.hx`, `Tree.hx`, `Watchdog.hx`, `Run.hx`, `fixtures/exec/`: also stopping whole process trees, and Ctrl-C (`TestStop`) | 15 s |
-| `workers` | `haxe tests/workers.hxml` | `runner/Pool.hx`, `Load.hx`, `Cpu.hx`, `Mutants.hx`, `Exec.hx`, `Selection.hx`, `fixtures/workers/`: the same run on 1 and 4 workers, `HXMUTATE_WORKER`, tests under load, kills confirmed, verdicts checked alone | 2 min |
+| `workers` | `haxe tests/workers.hxml` | `runner/Pool.hx`, `Load.hx`, `Cpu.hx`, `Mutants.hx`, `Exec.hx`, `Selection.hx`, `Saved.hx`, `fixtures/workers/`: the same run on 1 and 4 workers, `HXMUTATE_WORKER`, tests under load, kills confirmed, the classes that killed run again under load, verdicts checked alone | 3 min |
 | `saved` | `haxe tests/saved.hxml` | `runner/Saved.hx`, `Mutants.hx`, `Runner.hx`, `Cli.hx`, `fixtures/saved/`: a run stopped part-way and run again, a changed source, `--fresh` | 2 min |
 | `configfile` | `haxe tests/configfile.hxml` | `runner/Config.hx`, `Saved.hx`, `Cli.hx`, `Runner.hx`, `Plan.hx`, `fixtures/configfile/`: `--config FILE`, a missing file, saved results kept apart per config file | 1 min |
 | `rt` | `haxe tests/rt.hxml` | `rt/` | 1 s |
