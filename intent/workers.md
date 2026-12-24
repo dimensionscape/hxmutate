@@ -40,9 +40,13 @@ One round under load doesn't find every test that load can make fail. So when it
 
 A mutant whose run failed with no failing test, such as a program that exits with an error after its last test, runs again against the same tests as before.
 
+Copies of a test that share a file or a port fail together, so a confirming run can fail for the same reason as the first run. So before any verdict is checked alone, hxmutate runs each test class with a confirmed kill once more, with no mutant, on every worker at once. A test that fails there is unreliable under load too, and each mutant it killed is checked alone.
+
 When the round names no test, a `Killed` stands as it is: a project whose tests all stand the load takes no longer.
 
 Example: the round names 25 tests, and `media.FadeTest.testFadeOut` isn't one of them. Later that test fails with a mutant active. The mutant runs again against `media.FadeTest` alone and everything passes, so hxmutate prints `hxmutate: 1 more test is unreliable under load: media.FadeTest.testFadeOut` and checks the mutant alone at the end. There it passes: the mutant is `Survived`.
+
+Example: `media.CacheTest.testOldFilesAreCleared` always writes the same two files, and the round doesn't name it. Two mutants run it at the same moment and both fail; their confirming runs overlap and fail again. With no mutant, 16 copies of `media.CacheTest` at once fail in that test too, so both mutants are checked alone. There they pass: both are `Survived`.
 
 ## Verdicts checked alone
 
