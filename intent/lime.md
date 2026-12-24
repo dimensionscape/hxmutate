@@ -26,7 +26,7 @@ Example: on a Linux machine with no display, `"run": ["xvfb-run", "-a", "bin/nek
 
 On Windows and macOS, every test run of a Lime build opens a window, several at a time. Unless `env` sets `SDL_VIDEODRIVER`, `run` is given or the target is `html5`, hxmutate says so once, before the baseline, with how to run without one.
 
-Example: `hxmutate: each test run opens a window. If your tests don't need one, add "env": {"SDL_VIDEODRIVER": "dummy"} to hxmutate.json`.
+Example: `hxmutate: each test run opens a window. If your tests don't need one (a program that draws with OpenGL does), add "env": {"SDL_VIDEODRIVER": "dummy"} to hxmutate.json`.
 
 ## Lime targets
 
