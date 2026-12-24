@@ -39,7 +39,7 @@ class Lime {
 		var here = on == null ? machine() : on;
 		if (cfg.lime == null || here == "linux" || cfg.lime.target == "html5" || cfg.run != null || cfg.env.exists("SDL_VIDEODRIVER"))
 			return null;
-		return 'hxmutate: each test run opens a window. If your tests don\x27t need one, add "env": {"SDL_VIDEODRIVER": "dummy"} to hxmutate.json';
+		return 'hxmutate: each test run opens a window. If your tests don\x27t need one (a program that draws with OpenGL does), add "env": {"SDL_VIDEODRIVER": "dummy"} to hxmutate.json';
 	}
 
 	/** Stops a run whose `lime.target` is a native target of another machine. **/

@@ -22,7 +22,18 @@ class TestKept extends utest.Test {
 	var err:Array<String>;
 	var project:String;
 
+	/** The machine's own haxelib repository. **/
+	static var machine:Null<String>;
+
 	function setup() {
+		if (machine == null) {
+			var p = new sys.io.Process("haxelib", ["config"]);
+			machine = p.stdout.readAll().toString().trim();
+			p.close();
+			// Some tests give their runs another repository. Neko 2.3 can't unset a variable on Linux, so putting back
+			// one that wasn't set leaves it empty, and haxelib then finds no repository: it is set from the start.
+			Sys.putEnv("HAXELIB_PATH", machine);
+		}
 		forget(SCRATCH);
 		copy("fixtures/build/kept", SCRATCH);
 		project = SCRATCH + "/project";
@@ -232,10 +243,7 @@ class AddField {
 		}
 		File.saveContent(repo + "/mylib/.current", "1.0.0");
 		// The tests need utest, which comes from the machine's own repository.
-		var p = new sys.io.Process("haxelib", ["config"]);
-		var global = p.stdout.readAll().toString().trim();
-		p.close();
-		copy(global + "/utest", repo + "/utest");
+		copy(machine + "/utest", repo + "/utest");
 		File.saveContent(project + "/hxmutate.json", Json.stringify({hxml: "test.hxml", concurrency: 1, env: {HAXELIB_PATH: repo}}));
 		File.saveContent(project + "/test.hxml", File.getContent(project + "/test.hxml") + "-lib mylib
 ");

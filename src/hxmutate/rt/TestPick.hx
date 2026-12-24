@@ -4,11 +4,17 @@ package hxmutate.rt;
 	Which tests a list of patterns picks. A test is named `pack.Class.method`; a pattern is that
 	name with `*` for any characters (`math.Vector2Test.*` is a whole class). Patterns are read in
 	order: a match picks the test, a match of a pattern that starts with `!` takes it out again.
+	A list of only `!` patterns starts from every test. An empty list picks none.
 	Compiled into the user's tests: strings and arrays only.
 **/
 class TestPick {
 	public static function selects(patterns:Array<String>, name:String):Bool {
-		var picked = false;
+		var picked = patterns.length > 0;
+		for (p in patterns)
+			if (p.charAt(0) != "!") {
+				picked = false;
+				break;
+			}
 		for (p in patterns) {
 			if (p.charAt(0) == "!") {
 				if (picked && matches(p.substr(1), name))

@@ -89,7 +89,7 @@ class TestCommands extends utest.Test {
 	}
 
 	function testTheWindowTipIsForWindowsAndMacOnly() {
-		var tip = 'hxmutate: each test run opens a window. If your tests don\'t need one, add "env": {"SDL_VIDEODRIVER": "dummy"} to hxmutate.json';
+		var tip = 'hxmutate: each test run opens a window. If your tests don\'t need one (a program that draws with OpenGL does), add "env": {"SDL_VIDEODRIVER": "dummy"} to hxmutate.json';
 		var cfg = settings('{"lime": {"target": "neko"}}');
 		Assert.equals(tip, Lime.windowTip(cfg, "windows"));
 		Assert.equals(tip, Lime.windowTip(cfg, "mac"));

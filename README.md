@@ -338,6 +338,71 @@ mutation score: 72.2% (75.7% of covered)
 
 That took 73 seconds on 16 workers.
 
+## OpenFL
+
+OpenFL's tests are one program for each folder under `tests/`, built by a script. One hxml does for all of them. With `lime` and `utest` installed, save this in a checkout as `tests/neko.hxml`:
+
+```
+-main Tests
+-cp src
+-cp ../../src
+-lib utest
+-lib lime
+-D openfl
+-D openfl-unit-testing
+-neko bin/neko/Test.n
+```
+
+and this in its root as `hxmutate.json`:
+
+```json
+{
+  "mutate": ["src/openfl/geom/Point.hx"],
+  "builds": [
+    {"name": "displayobject", "dir": "tests/displayobject", "hxml": "../neko.hxml"},
+    {"name": "errors", "dir": "tests/errors", "hxml": "../neko.hxml"},
+    {"name": "eventdispatcher", "dir": "tests/eventdispatcher", "hxml": "../neko.hxml"},
+    {"name": "externalinterface", "dir": "tests/externalinterface", "hxml": "../neko.hxml"},
+    {"name": "filters", "dir": "tests/filters", "hxml": "../neko.hxml"},
+    {"name": "geom", "dir": "tests/geom", "hxml": "../neko.hxml"},
+    {"name": "globalization", "dir": "tests/globalization", "hxml": "../neko.hxml"},
+    {"name": "graphics", "dir": "tests/graphics", "hxml": "../neko.hxml"},
+    {"name": "input", "dir": "tests/input", "hxml": "../neko.hxml"},
+    {"name": "loader", "dir": "tests/loader", "hxml": "../neko.hxml"},
+    {"name": "movieclip", "dir": "tests/movieclip", "hxml": "../neko.hxml"},
+    {"name": "renderer-dom", "dir": "tests/renderer-dom", "hxml": "../neko.hxml"},
+    {"name": "security", "dir": "tests/security", "hxml": "../neko.hxml"},
+    {"name": "sensors", "dir": "tests/sensors", "hxml": "../neko.hxml"},
+    {"name": "shader", "dir": "tests/shader", "hxml": "../neko.hxml"},
+    {"name": "sharedobject", "dir": "tests/sharedobject", "hxml": "../neko.hxml"},
+    {"name": "socket", "dir": "tests/socket", "hxml": "../neko.hxml"},
+    {"name": "sound", "dir": "tests/sound", "hxml": "../neko.hxml"},
+    {"name": "stage", "dir": "tests/stage", "hxml": "../neko.hxml"},
+    {"name": "stage3d", "dir": "tests/stage3d", "hxml": "../neko.hxml"},
+    {"name": "system", "dir": "tests/system", "hxml": "../neko.hxml"},
+    {"name": "textfield", "dir": "tests/textfield", "hxml": "../neko.hxml"},
+    {"name": "tilemap", "dir": "tests/tilemap", "hxml": "../neko.hxml"},
+    {"name": "urlloader", "dir": "tests/urlloader", "hxml": "../neko.hxml"},
+    {"name": "urlrequest", "dir": "tests/urlrequest", "hxml": "../neko.hxml"},
+    {"name": "utils", "dir": "tests/utils", "hxml": "../neko.hxml"}
+  ]
+}
+```
+
+```
+$ haxelib run hxmutate
+hxmutate: 19 mutants to run, up to 20 runs
+...
+hxmutate: 40 mutants, 16 killed, 0 timeout, 3 survived, 21 no coverage, 0 compile errors
+mutation score: 40.0% (84.2% of covered)
+```
+
+That took two and a half minutes on 16 workers, nearly all of it the 26 builds. The next run uses them again. To go faster, keep only the builds whose tests matter to the files you mutate.
+
+These are the folders whose tests run on Neko without a window. `application`, `bitmapdata`, `filesystem` and `nativewindow` build too, but run no test there.
+
+OpenFL's `.gitignore` doesn't cover `.hxmutate/` or `reports/`, so add them to `.git/info/exclude`.
+
 ## Configuration
 
 Only `hxml`, `lime` or `builds` is required.
@@ -364,7 +429,7 @@ Only `hxml`, `lime` or `builds` is required.
 | `reportDir` | `reports` | Where the reports go |
 | `coverageAnalysis` | `perTest` | `off`, `all` or `perTest`: how much the first run records |
 | `testSelection` | `class` | `class` or `method`: run whole test classes, or only the methods that reach a mutant |
-| `tests` | all | Test name patterns, `*` for anything and `!` to leave out: `["math.*", "!math.Matrix4Test.*"]` |
+| `tests` | all | Test name patterns, `*` for anything and `!` to leave out: `["math.*", "!math.Matrix4Test.*"]`. With only `!` patterns, every other test runs |
 | `ignoreStatic` | `false` | Skip mutants reached only outside tests, like static initialisers |
 | `ignore` | none | Mutants to skip, each with an `id` and a `reason` |
 | `incremental` | `false` | The same as `--incremental`, on every run |

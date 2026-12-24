@@ -11,7 +11,7 @@ import sys.io.File;
 
 using StringTools;
 
-/** A file the compiler read: its path (absolute), size and modification time (milliseconds), and its SHA-1 where it was worth computing. A size of -1 is a file that wasn't there. **/
+/** A file the compiler read: its path (absolute), size and modification time (milliseconds, of a whole second), and its SHA-1 where it was worth computing. A size of -1 is a file that wasn't there. **/
 typedef Read = {
 	f:String,
 	s:Int,
@@ -26,11 +26,14 @@ typedef Read = {
 	The format is in `docs/formats.md`.
 **/
 class Reads {
-	/** How a file is told apart from what it was: its size and time, then its hash when those differ. **/
+	/**
+		How a file is told apart from what it was: its size and time, then its hash when those differ. The compiler gives
+		a time with its fraction of a second and Neko without, and both are compared here: whole seconds.
+	**/
 	public static function stamp(path:String):Read {
 		return try {
 			var st = sys.FileSystem.stat(path);
-			{f: path, s: st.size, m: st.mtime.getTime()};
+			{f: path, s: st.size, m: Math.ffloor(st.mtime.getTime() / 1000) * 1000};
 		} catch (_:Dynamic) {
 			{f: path, s: -1, m: 0.0};
 		}
@@ -52,6 +55,19 @@ class Reads {
 
 	#if macro
 	/**
+		`stamp` with the hash of a file that is there. A file written in the last two seconds gets a time that no file has:
+		an edit in the same second would leave its size and time as they are, so its hash decides.
+	**/
+	public static function taken(path:String):Read {
+		var r = stamp(path);
+		if (r.s >= 0)
+			r.h = Sha1.make(File.getBytes(path)).toHex();
+		if (r.s >= 0 && Date.now().getTime() - r.m < 2000)
+			r.m = -1;
+		return r;
+	}
+
+	/**
 		Writes the list: the file of each position, and the `import.hx` that could apply to it (a folder of a
 		class path from the file's up to the class path's own; one that isn't there is listed too, as a file that must stay absent).
 	**/
@@ -64,11 +80,8 @@ class Reads {
 			if (seen.exists(key))
 				return;
 			seen.set(key, true);
-			var r = stamp(file);
 			// The standard library is told by the compiler's version; its files are compared by size and time only.
-			if (r.s >= 0 && hash && file.indexOf("/std/") < 0)
-				r.h = Sha1.make(File.getBytes(file)).toHex();
-			out.push(r);
+			out.push(hash && file.indexOf("/std/") < 0 ? taken(file) : stamp(file));
 		}
 		for (pos in positions) {
 			var raw = Context.getPosInfos(pos).file;

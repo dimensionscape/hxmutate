@@ -112,6 +112,15 @@ class TestAdapter extends utest.Test {
 		Assert.same(["test\tParentTest.testItRuns\tpass"], alone.results.filter(l -> l.startsWith("test")));
 	}
 
+	function testAListOfOnlyExclusionsRunsTheOtherTests() {
+		var all = run("classes", null).results.filter(l -> l.startsWith("test\t"));
+		var r = run("classes", ["!WordsTest.*"]);
+		Assert.equals(0, r.code);
+		var left = all.filter(l -> !l.startsWith("test\tWordsTest."));
+		Assert.isTrue(left.length > 0 && left.length < all.length);
+		Assert.same(sortedWithin(left), sortedWithin(r.results.filter(l -> l.startsWith("test\t"))));
+	}
+
 	function testNoTestPickedRunsNoTest() {
 		var r = run("classes", ["NoSuchTest.*"]);
 		Assert.notEquals(0, r.code);

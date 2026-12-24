@@ -36,4 +36,13 @@ class TestPatterns extends utest.Test {
 		Assert.isTrue(TestPick.selects(["!math.*", "math.A.b"], "math.A.b"));
 		Assert.isFalse(TestPick.selects([], "math.A.b"));
 	}
+
+	function testAListOfOnlyExclusionsTakesThemOutOfAllTheTests() {
+		var list = ["!media.OpenALTest.*", "!*.testSlow"];
+		Assert.isTrue(TestPick.selects(list, "math.Vector2Test.testAdd"));
+		Assert.isFalse(TestPick.selects(list, "media.OpenALTest.testPlay"));
+		Assert.isFalse(TestPick.selects(list, "math.Vector2Test.testSlow"));
+		// One pattern that picks, wherever it is, and the list picks only what it names.
+		Assert.isFalse(TestPick.selects(["!media.*", "math.*"], "utils.BytesTest.testOne"));
+	}
 }

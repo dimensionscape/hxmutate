@@ -72,14 +72,16 @@ class TestBuildsConfig extends utest.Test {
 	}
 
 	function testOneBuildIsAPlainBuild() {
-		var s = Config.parse('{"builds": [{"name": "a", "dir": "d", "hxml": "a.hxml", "run": ["x"]}], "tests": ["a:m.*"]}');
+		var s = Config.parse('{"builds": [{"name": "a", "dir": "d", "hxml": "a.hxml", "run": ["x"]}], "tests": ["a:m.*", "!a:m.Slow*", "n.*"]}');
 		var e = Config.expand(s);
 		Assert.equals(1, e.length);
 		Assert.isNull(e[0].name);
 		Assert.equals("d", e[0].cfg.dir);
 		Assert.equals("a.hxml", e[0].cfg.hxml);
 		Assert.same(["x"], e[0].cfg.run);
-		Assert.same(["a:m.*"], e[0].cfg.tests);
+		// Its name may be in a pattern all the same, and a name that isn't its own is an error.
+		Assert.same(["m.*", "!m.Slow*", "n.*"], e[0].cfg.tests);
+		Assert.stringContains('names the build "c" in "c:m.*", which isn\'t in builds: they are a', fails('{"builds": [{"name": "a", "hxml": "a.hxml"}], "tests": ["c:m.*"]}'));
 	}
 
 	function testNoBuildsIsOneUnnamedBuild() {

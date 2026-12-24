@@ -498,7 +498,7 @@ class Config {
 	/**
 		The builds of a run, each as the settings of a project of that one build: `dir`, `hxml`, `lime`, `run`
 		and `prepare` its own (the top-level `prepare` when it has none), `tests` the patterns that apply to it, the rest shared. A project with no `builds` is one
-		build with no name. With more than one build each has its name; one build in `builds` is a plain one.
+		build with no name. With more than one build each has its name; one build in `builds` is a plain one, though a `tests` pattern may name it.
 	**/
 	public static function expand(cfg:Settings):Array<{name:Null<String>, cfg:Settings}> {
 		if (cfg.builds == null)
@@ -514,7 +514,7 @@ class Config {
 			c.run = b.run;
 			c.page = b.page;
 			c.prepare = b.prepare != null ? b.prepare : cfg.prepare;
-			c.tests = several ? testsFor(cfg.tests, b.name) : cfg.tests;
+			c.tests = testsFor(cfg.tests, b.name);
 			out.push({name: several ? b.name : null, cfg: c});
 		}
 		return out;
@@ -543,7 +543,7 @@ class Config {
 
 	/** A pattern that names a build must name one of `builds`, and say which tests of it. Used for `tests` and `--tests`. **/
 	public static function checkTests(tests:Array<String>, builds:Null<Array<BuildSettings>>):Void {
-		if (builds == null || builds.length < 2)
+		if (builds == null)
 			return;
 		for (p in tests) {
 			var s = splitPattern(p);
