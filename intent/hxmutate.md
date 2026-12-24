@@ -262,6 +262,12 @@ A baseline that takes longer than `dryRunTimeoutMinutes` is stopped, and that is
 
 Example: with the default of 5 minutes, a test run that hangs is stopped after 5 minutes with `hxmutate: error: the tests ran for more than 5 minutes with no mutant active (dryRunTimeoutMinutes); the last test to start was app.FutureTest.testWaitForAll`.
 
+## A test program that changes during the run
+
+With a plain hxml, the program hxmutate builds and runs is the hxml's own output file. Building the tests without hxmutate during a run replaces it with one that has no mutants, and results from that would mean nothing. So after each test run, hxmutate checks that the file is still the one it built, by its size and time. If it isn't, or it is gone, that test run gives no result and hxmutate stops with an error (see Exit status) that names the file. The results from before it are kept, and the next run builds again and continues (see Continuing a stopped run in `workers.md`). A file that the baseline run itself changes isn't checked: a `--cmd` line writes it.
+
+Example: 200 of 300 mutants have a result when `haxe test.hxml` is run in another terminal. hxmutate stops: `hxmutate: error: bin/test.n changed during the run, so it no longer has the mutants. Don't build the tests while hxmutate runs. Run again to continue.`
+
 ## Outcomes
 
 Each mutant ends with one status:
