@@ -1,6 +1,6 @@
 # Time
 
-Three changes to how long a run takes and what hxmutate says about it. This file adds to `hxmutate.md`, and replaces the rule in Verdicts checked alone in `workers.md` that those runs go one at a time. With more than one worker, it also replaces the rule in `Timeout` in `hxmutate.md` that a run stopped at its limit is run once more with three times that limit.
+Four changes to how long a run takes and what hxmutate says about it. This file adds to `hxmutate.md`, and replaces the rule in Verdicts checked alone in `workers.md` that those runs go one at a time. With more than one worker, it also replaces the rule in `Timeout` in `hxmutate.md` that a run stopped at its limit is run once more with three times that limit.
 
 ## Checked alone, a few at a time
 
@@ -15,6 +15,12 @@ With more than one worker, a run stopped at its limit isn't run again while the 
 With one worker there is no check alone: a run stopped at its limit is run once more with three times the limit, as in `hxmutate.md`.
 
 Example: with 8 workers and a limit of 10 s, a mutant that loops forever was stopped at 10 s and 30 s while the other runs went on, then at 10 s and 30 s alone: 80 s in all. Now it is stopped at 10 s, then at 30 s alone: 40 s. On Feathers UI's layout code, 62 such mutants took about 88 minutes of runs; they would take about 44.
+
+## A time limit for each test
+
+With a test framework hxmutate knows (see Tests in `coverage.md`), a mutant's run is also stopped when one of its tests runs much longer than it did in the baseline. The limit for a test is worked out as the limit for a run is: the test's time in the baseline × `timeoutFactor` + `timeoutMS`, with the same allowance for load, and three times that where a run gets three times its limit (see One long try for a timeout). A run stopped this way is a `Timeout` like any other, and is checked again like any other. The limit for the whole run still holds, for code that runs outside tests.
+
+Example: the tests that reach a mutant take 240 s, and the mutant makes a test of 0.1 s loop forever. The run's limit is 365 s, and 1,095 s when it is checked alone. With a limit for the test, the first run is stopped about 5 s into that test, and the check alone about 15 s into it.
 
 ## What the estimate leaves out
 
