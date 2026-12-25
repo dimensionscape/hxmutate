@@ -308,17 +308,17 @@ Lime's `tests/tools` suite is a plain Neko build of about 2,000 tests, run from 
 {"dir": "tests/tools", "hxml": "test.hxml", "mutate": ["src/lime/tools/ConfigData.hx"]}
 ```
 
-A bigger file like `ConfigData.hx` takes a few minutes. For a quicker first run, try a smaller one:
+A bigger file like `ConfigData.hx` takes about ten minutes on 16 workers. For a quicker first run, try a smaller one:
 
 ```
 $ haxelib run hxmutate --mutate src/lime/tools/Asset.hx
-hxmutate: 34 mutants to run
+hxmutate: 33 mutants to run
 ...
-hxmutate: 38 mutants, 26 killed, 0 timeout, 8 survived, 4 no coverage, 0 compile errors
-mutation score: 68.4% (76.5% of covered)
+hxmutate: 37 mutants, 25 killed, 0 timeout, 8 survived, 4 no coverage, 0 compile errors
+mutation score: 67.6% (75.8% of covered)
 ```
 
-That took about two and a half minutes on 16 workers.
+That took a little over five minutes on 16 workers.
 
 Lime's `.gitignore` doesn't cover `.hxmutate/`, `reports/` or `tests/tools/bin/`, so add them to `.git/info/exclude`.
 
@@ -332,13 +332,13 @@ To test Lime's math classes, put this in the root of the checkout:
 
 ```
 $ haxelib run hxmutate
-hxmutate: 734 mutants to run
+hxmutate: 731 mutants to run
 ...
-hxmutate: 772 mutants, 556 killed, 0 timeout, 178 survived, 36 no coverage, 2 compile errors
-mutation score: 72.2% (75.7% of covered)
+hxmutate: 763 mutants, 556 killed, 0 timeout, 175 survived, 32 no coverage, 0 compile errors
+mutation score: 72.9% (76.1% of covered)
 ```
 
-That took 73 seconds on 16 workers.
+That took about a minute on 16 workers.
 
 ## OpenFL
 
@@ -399,7 +399,7 @@ hxmutate: 40 mutants, 16 killed, 0 timeout, 3 survived, 21 no coverage, 0 compil
 mutation score: 40.0% (84.2% of covered)
 ```
 
-That took two and a half minutes on 16 workers, nearly all of it the 26 builds. The next run uses them again. To go faster, keep only the builds whose tests matter to the files you mutate.
+That took about four and a half minutes on 16 workers, nearly all of it the 26 builds. The next run uses them again. To go faster, keep only the builds whose tests matter to the files you mutate.
 
 These are the folders whose tests run on Neko without a window. `application`, `bitmapdata`, `filesystem` and `nativewindow` build too, but run no test there.
 
