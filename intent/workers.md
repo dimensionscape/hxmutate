@@ -55,7 +55,7 @@ A verdict that load could have caused is checked before it is reported: the muta
 - every `Timeout`;
 - every `Killed` whose failing test is unreliable under load.
 
-These runs come after all the others, a few at a time (see `time.md`).
+These runs come after all the others, a few at a time (see `time.md`). With `perTest`, only the tests in doubt run again (see Only the doubtful tests run again in `time.md`).
 
 When such a run fails, whichever test failed, the mutant runs once more, this time with nothing else running, and the status of that run is the one reported.
 
