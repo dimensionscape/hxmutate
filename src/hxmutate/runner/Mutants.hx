@@ -137,36 +137,32 @@ class Mutants {
 		var shared = workers > 1 && jobs.length > 1;
 		// A result load could have caused is saved once it is checked alone, so a stopped run does it again.
 		var alone = shared && load != null && load.shared;
+		// With `perTest`, load puts single tests in doubt and not whole runs.
+		var doubts = selected == null || load == null ? null : new Doubts(plan, selected, load, timeout, lock, print);
 		if (shared)
 			Exec.sweepOnTimeout = false;
 		try {
 			Pool.run(jobs.length, workers, (job, worker) -> {
 				var i = jobs[job];
 				var m = built.mutants[i], r = results[i];
-				// A run stopped at the limit is confirmed by one more run (thread 60fec781e6c4), and a selected run that ran no test is run again with every test: `Selection.test`.
-				var choice = selected == null ? null : selected.choices.get(m.id);
-				var scale = load == null ? 1.0 : load.scale;
-				var limit = choice == null ? timeout : Selection.timeout(choice, selected.observed, selected.cfg, scale);
-				// With a check alone at the end, a run stopped at the limit is a `Timeout` that the check decides (`time.md`, "One long try for a timeout").
-				var run = Selection.test(plan, m.id, worker, choice, limit, timeout, scale, alone ? Accept : Retry);
-				r.duration = run.seconds * 1000;
-				r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
-				if (r.status == "Killed" && selected != null)
-					TestFiles.killed(r, Selection.ran(plan, worker), Selection.stoppedIn(plan, worker), run.code);
-				// Once the load round has named a test, a kill is confirmed (`workers.md`, "Kills confirmed"). One by a test already known to be unreliable is left to the check alone, which decides it whatever a run under load says.
-				var again = false, doubtful = false;
-				if (alone && selected != null && r.status == "Killed") {
-					lock.acquire();
-					again = load.unreliable.length > 0 && !Load.suspect(load, r);
-					lock.release();
-					doubtful = again && !Load.confirm(plan, r, worker, choice, timeout, selected, load);
+				// The test that killed the mutant twice under load, whose class is to run again before the kill stands.
+				var by:Null<String> = null;
+				if (alone && doubts != null)
+					by = doubts.run(r, worker);
+				else {
+					// A run stopped at the limit is confirmed by one more run (thread 60fec781e6c4), and a selected run that ran no test is run again with every test: `Selection.test`.
+					var choice = selected == null ? null : selected.choices.get(m.id);
+					var scale = load == null ? 1.0 : load.scale;
+					var limit = choice == null ? timeout : Selection.timeout(choice, selected.observed, selected.cfg, scale);
+					// With a check alone at the end, a run stopped at the limit is a `Timeout` that the check decides (`time.md`, "One long try for a timeout").
+					var run = Selection.test(plan, m.id, worker, choice, limit, timeout, scale, alone ? Accept : Retry);
+					r.duration = run.seconds * 1000;
+					r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
+					if (r.status == "Killed" && selected != null)
+						TestFiles.killed(r, Selection.ran(plan, worker), Selection.stoppedIn(plan, worker), run.code);
 				}
 				lock.acquire();
-				if (doubtful)
-					Load.doubt(load, r, print);
-				var stands = !(alone && Load.suspect(load, r));
-				// A kill with no failing test has no class to run again.
-				var by = again && stands ? Load.failing(r) : null;
+				var stands = !alone || (doubts == null ? !Load.suspect(load, r) : !doubts.has(r.id));
 				if (by != null)
 					confirmed.push(i);
 				if (saved != null && stands)
@@ -187,14 +183,17 @@ class Mutants {
 			Exec.sweepOnTimeout = true;
 			Tree.sweep(Exec.sweepDirs);
 		}
-		if (confirmed.length > 0 && selected != null && load != null)
+		if (confirmed.length > 0 && doubts != null) {
 			Load.classRounds(plan, results, confirmed, selected, load, print);
+			for (i in confirmed)
+				doubts.reopen(results[i]);
+		}
 		// What load could have changed is run again, alone, after all the others (`workers.md`, "Verdicts checked alone"): of the saved results, only the confirmed kills.
 		if (load != null) {
 			var check = [for (_ in results) false];
 			for (i in (alone ? jobs.concat(confirmed) : confirmed))
 				check[i] = true;
-			Load.checkAlone(plan, built, results, [for (i in 0...total) if (check[i]) i], selected, load, saved, print);
+			Load.checkAlone(plan, built, results, [for (i in 0...total) if (check[i]) i], doubts, load, saved, print);
 		}
 		return results;
 	}

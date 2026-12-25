@@ -40,7 +40,7 @@ class TestConfirm extends FixtureTest {
 				Assert.isFalse(alsoRanRound(m.id, 2), "the second run is of LoadTest alone");
 			} else
 				Assert.equals(2, runs("load", m.id));
-			Assert.isTrue(alsoRanRound(m.id, runs("load", m.id)), "alone, every test of the mutant runs");
+			Assert.isFalse(alsoRanRound(m.id, runs("load", m.id)), "alone, only the test in doubt runs");
 		}
 		Assert.isTrue(confirmed >= 1);
 		Assert.equals(1, copies("load"), "with no confirmed kill no class runs again");
@@ -171,11 +171,12 @@ class TestConfirm extends FixtureTest {
 		for (m in mutants()) {
 			Assert.equals("Survived", m.status);
 			Assert.isNull(m.statusReason);
-			if (runs("load", m.id) == 3) {
+			// Alone, testOther runs without testLoad, which leaves the mark: it passes without it.
+			if (runs("load", m.id) == 2) {
 				confirmed++;
 				Assert.isFalse(alsoRanRound(m.id, 2), "the second run is of LoadTest alone");
 			} else
-				Assert.equals(2, runs("load", m.id));
+				Assert.equals(1, runs("load", m.id));
 		}
 		Assert.isTrue(confirmed >= 1);
 	}
@@ -264,9 +265,9 @@ class TestConfirm extends FixtureTest {
 		Assert.equals(killed, linesWith("alone: Killed (was Killed)").length, out.join("\n"));
 	}
 
-	/** Whichever test failed alone, one that nothing has named too, and a crash. **/
-	function testAKillAloneByAnyTestIsRunOnceMore() {
-		for (how in ["other", "exit", "after"]) {
+	/** However it failed alone: a crash, or an exit after the last test. Another test of its class is in `TestAside`. **/
+	function testAnyFailureAloneIsRunOnceMore() {
+		for (how in ["die", "after"]) {
 			confirmWith('fail:1;$how:3');
 			var most = 0;
 			for (m in mutants()) {
@@ -277,11 +278,12 @@ class TestConfirm extends FixtureTest {
 			Assert.equals(4, most);
 		}
 
-		confirmWith("fail:1;other:3,4");
+		confirmWith("fail:1;die:3,4");
 		for (m in mutants())
 			if (runs("load", m.id) == 4) {
 				Assert.equals("Killed", m.status);
-				Assert.same(["LoadTest.testOther"], m.killedBy);
+				Assert.isNull(m.killedBy);
+				Assert.equals("exit status 3, no test failed", m.statusReason);
 			} else
 				Assert.equals("Survived", m.status);
 		Assert.isTrue(linesWith("alone: Killed (was Killed)").length >= 1, out.join("\n"));

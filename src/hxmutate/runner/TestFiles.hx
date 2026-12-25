@@ -66,9 +66,7 @@ class TestFiles {
 		ended in the middle of, if any. What an earlier run said is gone.
 	**/
 	public static function killed(r:MutantResult, ran:Array<{name:String, passed:Bool}>, endedIn:Null<String>, code:Null<Int>):Void {
-		r.killedBy = null;
-		r.statusReason = null;
-		r.endedIn = null;
+		clear(r);
 		for (t in ran)
 			if (!t.passed) {
 				r.killedBy = [t.name];
@@ -76,6 +74,13 @@ class TestFiles {
 			}
 		r.statusReason = 'exit status $code, no test failed';
 		r.endedIn = endedIn;
+	}
+
+	/** Takes away what an earlier run said about a kill. **/
+	public static function clear(r:MutantResult):Void {
+		r.killedBy = null;
+		r.statusReason = null;
+		r.endedIn = null;
 	}
 
 	static function compare(a:String, b:String):Int

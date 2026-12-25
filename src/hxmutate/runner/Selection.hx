@@ -214,6 +214,37 @@ class Selection {
 		return choice;
 	}
 
+	/** The observed tests that `choice` runs, each once, in the order the baseline ran them. Its patterns are whole classes and names, so they are looked up (as in `restrict`). **/
+	public static function testsOf(choice:Choice, selected:Selected):Array<String> {
+		var patterns = [for (p in choice.patterns) p => true];
+		var found = new Map<String, Bool>();
+		var tests:Array<String> = [];
+		for (t in selected.observed.tests) {
+			var c = classOf(t.name);
+			var runs = if (choice.all) selected.picked == null || (selected.picked.exists(c) && selected.picked.get(c).indexOf(t.name) >= 0) else patterns.exists(t.name) || patterns.exists(c + ".*");
+			if (runs && !found.exists(t.name)) {
+				found.set(t.name, true);
+				tests.push(t.name);
+			}
+		}
+		return tests;
+	}
+
+	/** The choice that runs these observed tests and no others (`Doubts`), with the classes theirs depend on: one that has none of `tests` runs whole. **/
+	public static function only(tests:Array<String>, selected:Selected):Choice {
+		var names = [for (t in tests) t => true];
+		var classes:Array<String> = [];
+		for (t in tests)
+			if (classes.indexOf(classOf(t)) < 0)
+				classes.push(classOf(t));
+		var whole = dependencies(classes, selected.observed);
+		var seconds = 0.0;
+		for (t in selected.observed.tests)
+			if (names.exists(t.name) || whole.indexOf(classOf(t.name)) >= 0)
+				seconds += t.seconds;
+		return {all: false, ignored: false, patterns: tests.copy(), seconds: seconds, reachedBy: []};
+	}
+
 	static function compare(a:String, b:String):Int
 		return a < b ? -1 : a > b ? 1 : 0;
 

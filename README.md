@@ -493,6 +493,13 @@ Any `Timeout`, any mutant killed by an unreliable test, and any other kill that 
 hxmutate: alone: Survived (was Timeout) EqualityOperator src/Calc.hx:3 age > 18
 ```
 
+With `perTest`, only the tests in doubt run again. A test that runs out of time, or that fails and is unreliable under load, is set aside, and the mutant's other tests go on at once. At the end only the tests set aside run again:
+
+- If another test killed the mutant, one that failed isn't run again. One that ran out of time is, as it decides between `Killed` and `Timeout`.
+- After three timeouts the mutant's run stops there. If the first of the three runs out of time again, the mutant is a `Timeout`. If not, the rest of its tests follow.
+- A test that passes only after another test of its class runs with its whole class.
+- When hxmutate can't tell which test it was, all the mutant's tests run again.
+
 Each test run gets an environment variable, `HXMUTATE_WORKER`, set to its worker's number, from 1 up to `concurrency`. The first run, with no mutant, is worker 1, so a test that needs its own file or port can build the name from it.
 
 If there were timeouts, the summary says how long they took, such as `(timeouts took 9 min 20 s)`. That is the sum over the workers, so it can be longer than the run.

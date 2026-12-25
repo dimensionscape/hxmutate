@@ -33,7 +33,7 @@ typedef Loaded = {
 /**
 	Tests under load, and verdicts checked alone (`workers.md`). Before any mutant runs, with more than
 	one worker, the unmutated tests run on every worker at once: `round`. When that names a test, each
-	`Killed` is run again at once: `confirm`. After all the other runs, so do the classes of the tests that
+	`Killed` is run again at once: `confirm`, and a test that load made fail is set aside (`Doubts`). After all the other runs, so do the classes of the tests that
 	killed, with no mutant and on every worker at once: `classRounds`. Then a verdict that load could have
 	caused is run again, a few at a time: `checkAlone`.
 **/
@@ -138,14 +138,13 @@ class Load {
 	}
 
 	/**
-		Runs the mutant of `r`, a `Killed`, again at once on `worker` (`workers.md`, "Kills confirmed"): against the class of
-		the test that failed, or with no failing test, against `choice`, the tests of the first run. Whether it failed
+		Runs the mutant of `r`, a `Killed`, again at once on `worker` (`workers.md`, "Kills confirmed"): against `again`, the
+		class of the test that failed, or with no failing test, the tests of the first run (`Doubts`). Whether it failed
 		again; `r` then is that run's. A run stopped at its limit is no failing test. `fullLimit` is the limit of a run of every test.
 	**/
-	public static function confirm(plan:PlanData, r:MutantResult, worker:Int, choice:Null<Choice>, fullLimit:Float, selected:Selected, load:Loaded):Bool {
+	public static function confirm(plan:PlanData, r:MutantResult, worker:Int, again:Choice, fullLimit:Float, selected:Selected, load:Loaded):Bool {
 		var test = failing(r);
-		var again = test == null ? choice : Selection.classOnly(test, selected);
-		var limit = again == null ? fullLimit : Selection.timeout(again, selected.observed, selected.cfg, load.scale);
+		var limit = Selection.timeout(again, selected.observed, selected.cfg, load.scale);
 		var run = Selection.test(plan, r.id, worker, again, limit, fullLimit, load.scale, Accept, true);
 		if (run.timedOut || run.code == 0)
 			return false;
@@ -182,7 +181,8 @@ class Load {
 		var tests = new Map<String, String>();
 		for (i in jobs) {
 			var test = failing(results[i]);
-			if (results[i].status == "Killed" && test != null && !suspect(load, results[i]))
+			// A mutant with a test that ran out of time besides is a `Timeout` so far, and has this kill all the same (`Doubts`).
+			if (test != null && load.unreliable.indexOf(test) < 0)
 				tests.set(Selection.classOf(test), test);
 		}
 		var classes = [for (c in tests.keys()) c];
@@ -205,35 +205,32 @@ class Load {
 
 	/**
 		Runs again, after every other run, each of `jobs` (indices into `built.mutants`) whose verdict load
-		could have caused, a few at a time (`aloneAtOnce`). The status of that run replaces the first. It is
-		one run, with three times the limit (`time.md`, "One long try for a timeout"). One that fails, whichever
-		test failed, is run once more after those, with nothing else running, and that run's status is the one kept. The lines are printed in the order of `jobs`, whatever the order the runs end in, those of
+		could have caused, a few at a time (`aloneAtOnce`): with `doubts` (`perTest`) the tests in doubt, else every test. The
+		status of that check replaces the first. A run has three times the limit (`time.md`, "One long try for a timeout").
+		A mutant that fails, whichever test failed, is run once more after those, with nothing else running, and that
+		run's status is the one kept. The lines are printed in the order of `jobs`, whatever the order the runs end in, those of
 		the last runs after the others.
 	**/
-	public static function checkAlone(plan:PlanData, built:Built, results:Array<MutantResult>, jobs:Array<Int>, selected:Null<Selected>, load:Loaded, saved:Null<Saved>, print:String->Void):Void {
-		var again = [for (i in jobs) if (suspect(load, results[i])) i];
+	public static function checkAlone(plan:PlanData, built:Built, results:Array<MutantResult>, jobs:Array<Int>, doubts:Null<Doubts>, load:Loaded, saved:Null<Saved>, print:String->Void):Void {
+		var again = [for (i in jobs) if (doubts == null ? suspect(load, results[i]) : doubts.has(results[i].id)) i];
 		if (again.length == 0)
 			return;
 		print('hxmutate: ${again.length} result' + (again.length == 1 ? "" : "s") + ' to check again, alone');
 		var atOnce = aloneAtOnce(load.workers);
 		var was = [for (i in again) results[i].status];
-		// One run of a job, whose result replaces the last one.
-		function test(job:Int, worker:Int):MutantResult {
-			var m = built.mutants[again[job]], r = results[again[job]];
-			var choice = selected == null ? null : selected.choices.get(m.id);
-			var limit = choice == null ? load.aloneTimeout : Selection.timeout(choice, selected.observed, selected.cfg);
-			var run = Selection.test(plan, m.id, worker, choice, limit, load.aloneTimeout, 1.0, Long);
+		// Checks a job: whether it is decided. In the last runs it always is.
+		function test(job:Int, worker:Int, last:Bool):Bool {
+			var r = results[again[job]];
+			if (doubts != null)
+				return doubts.check(r, worker, last);
+			var run = Selection.test(plan, r.id, worker, null, load.aloneTimeout, load.aloneTimeout, 1.0, Long);
 			r.duration = run.seconds * 1000;
 			r.status = run.timedOut ? "Timeout" : (run.code == 0 ? "Survived" : "Killed");
-			r.killedBy = null;
-			r.statusReason = null;
-			r.endedIn = null;
-			if (r.status == "Killed" && selected != null)
-				TestFiles.killed(r, Selection.ran(plan, worker), Selection.stoppedIn(plan, worker), run.code);
-			return r;
+			return last || r.status != "Killed";
 		}
 		// The job is decided: it is saved, and this is its line.
-		function decided(job:Int, r:MutantResult):String {
+		function decided(job:Int):String {
+			var r = results[again[job]];
 			if (saved != null)
 				saved.add(r);
 			return 'hxmutate: alone: ${r.status} (was ${was[job]}) ${r.mutatorName} ${r.file}:${r.location.start.line} ${Runner.spaced(r.replacement)}';
@@ -248,13 +245,14 @@ class Load {
 			Exec.sweepOnTimeout = false;
 		try {
 			Pool.run(again.length, atOnce, (job, worker) -> {
-				var r = test(job, worker);
+				var done = test(job, worker, false);
 				lock.acquire();
-				if (r.status == "Killed") {
+				if (done)
+					lines[job] = decided(job);
+				else {
 					last.push(job);
 					lines[job] = "";
-				} else
-					lines[job] = decided(job, r);
+				}
 				while (printed < lines.length && lines[printed] != null) {
 					if (lines[printed] != "")
 						print(lines[printed]);
@@ -272,7 +270,9 @@ class Load {
 		}
 		// Nothing else runs now (`workers.md`, "Verdicts checked alone").
 		last.sort((a, b) -> a - b);
-		for (job in last)
-			print(decided(job, test(job, 1)));
+		for (job in last) {
+			test(job, 1, true);
+			print(decided(job));
+		}
 	}
 }
