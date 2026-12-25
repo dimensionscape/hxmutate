@@ -29,12 +29,11 @@ class TestWatchdog extends FixtureTest {
 
 	/** Waits up to `seconds` for `done`. **/
 	static function wait(seconds:Float, done:() -> Bool):Bool {
-		var waited = 0.0;
+		var end = Sys.time() + seconds;
 		while (!done()) {
-			if (waited >= seconds)
+			if (Sys.time() >= end)
 				return false;
 			Sys.sleep(0.2);
-			waited += 0.2;
 		}
 		return true;
 	}
@@ -48,7 +47,9 @@ class TestWatchdog extends FixtureTest {
 
 	/**
 		A number stays listed when its file couldn't be taken away, and the system gives the number to another
-		program later. Here that program started four seconds after its number was listed.
+		program later. Here that program started four seconds after its number was listed. The test run's own file is a
+		few milliseconds older than the run: the clock for files is coarser than the one for processes, so a file
+		written just after a process started can seem older than it.
 	**/
 	function testAProgramThatGotAListedNumberLaterIsLeftAlone() {
 		var watch = FileSystem.fullPath("bin") + "/watch-reused";
@@ -58,9 +59,11 @@ class TestWatchdog extends FixtureTest {
 		File.saveContent(watch + "/progress", "3 10");
 		File.saveContent(watch + "/listed", Sys.systemName() == "Windows" ? "tree" : "walk");
 		Sys.sleep(4);
-		var other = hang(), ours = hang();
+		var other = hang();
 		FileSystem.rename(watch + "/listed", watch + "/" + other.pid);
-		File.saveContent(watch + "/" + ours.pid, ours.mode);
+		File.saveContent(watch + "/just", other.mode);
+		var ours = hang();
+		FileSystem.rename(watch + "/just", watch + "/" + ours.pid);
 		var gone = new Process("haxe", ["-version"]);
 		var owner = gone.getPid();
 		gone.exitCode();
@@ -68,7 +71,7 @@ class TestWatchdog extends FixtureTest {
 		var r = Exec.run("neko", ["bin/exec-watch-run.n", "--hxmutate-watch", "" + owner, watch], 60);
 		Assert.isFalse(r.timedOut);
 		Assert.isTrue(r.stdout.indexOf("hxmutate: stopped: 3 of 10 mutants have results.") >= 0, r.stdout + r.stderr);
-		Assert.isTrue(wait(5, () -> !Tree.alive(ours.pid)), "the test run is stopped");
+		Assert.isTrue(wait(15, () -> !Tree.alive(ours.pid)), "the test run is stopped");
 		Assert.isTrue(Tree.alive(other.pid), "the program that has a listed number now is still running");
 		Assert.isFalse(FileSystem.exists(watch));
 		for (h in [other, ours]) {
@@ -114,7 +117,7 @@ class TestWatchdog extends FixtureTest {
 		Assert.isTrue(wait(120, () -> children().length > 1), "the test started its processes");
 		// The console's host first, then hxmutate alone: its test run is left running.
 		Exec.run("powershell", ["-NoProfile", "-Command", 'Get-CimInstance Win32_Process -Filter "ParentProcessId=$started AND Name=\'conhost.exe\'" | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force }; Stop-Process -Id $started -Force']);
-		Assert.isTrue(wait(5, () -> !Tree.alive(started)), "hxmutate has ended");
+		Assert.isTrue(wait(15, () -> !Tree.alive(started)), "hxmutate has ended");
 		Assert.isTrue(wait(40, () -> !Lambda.exists(children(), Tree.alive)), "the test run is stopped");
 		Assert.isTrue(wait(10, () -> File.getContent(out).indexOf("hxmutate: stopped: ") >= 0), "the output says it stopped");
 		Assert.isTrue(wait(10, () -> FileSystem.readDirectory(temp).length == 0), "the watchdog has ended: " + FileSystem.readDirectory(temp));

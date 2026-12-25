@@ -49,7 +49,9 @@ class Tree {
 	/**
 		For the watchdog: stops the processes that the files in `watch` list (a file's name is the pid, its text the mode),
 		everything under them, and what `sweep` stops. A pid may stay listed after its process has ended, and the system
-		gives pids out again. So a process that started after its pid was listed is another program, and is left alone.
+		gives pids out again. So a process that started more than two seconds after its pid was listed is another program,
+		and is left alone. Not sooner: the clock for files is coarser than the one for processes, so the file of a test run
+		can seem a little older than the run.
 	**/
 	public static function killListed(watch:String, dirs:Array<String>):Void {
 		if (Sys.systemName() == "Windows") {
@@ -80,7 +82,8 @@ class Tree {
 	/**
 		What `killListed` runs on Windows, in one command. Processes are taken in the order they started, so a parent
 		comes before what it started, and the list is read again until it has nothing new: one of them may have started
-		another meanwhile. A child counts only if it started while its parent was running. `stopped` says it ran to the end.
+		another meanwhile. A child counts only if it started while its parent was running (`Get-Date` is the coarser clock
+		too, so its end is taken a second later). `stopped` says it ran to the end.
 	**/
 	static final KILL_LISTED = [
 		"$ErrorActionPreference='SilentlyContinue'",
@@ -91,11 +94,11 @@ class Tree {
 		"$ended=@()",
 		"do { $before=$ended.Count; foreach ($p in (Get-CimInstance Win32_Process | Sort-Object CreationDate)) {"
 		+ " $born=$p.CreationDate; $exe=([string]$p.ExecutablePath).Replace('\\','/'); $name=[string]$p.ProcessId;"
-		+ " $ours=$listed.ContainsKey($name) -and $born -le $listed[$name];"
+		+ " $ours=$listed.ContainsKey($name) -and $born -le $listed[$name].AddSeconds(2);"
 		+ " foreach ($f in $folders) { if ($exe.StartsWith($f,[StringComparison]::OrdinalIgnoreCase)) { $ours=$true } };"
 		+ " foreach ($e in $ended) { if ($p.ParentProcessId -eq $e.pid -and $born -ge $e.born -and $born -le $e.end) { $ours=$true } };"
 		+ " foreach ($e in $ended) { if ($p.ProcessId -eq $e.pid -and $born -eq $e.born) { $ours=$false } };"
-		+ " if ($ours) { Stop-Process -Id $p.ProcessId -Force; $ended+=@{pid=$p.ProcessId;born=$born;end=(Get-Date)} }"
+		+ " if ($ours) { Stop-Process -Id $p.ProcessId -Force; $ended+=@{pid=$p.ProcessId;born=$born;end=(Get-Date).AddSeconds(1)} }"
 		+ " } } while ($ended.Count -gt $before)",
 		"Set-Content -LiteralPath ($w+'/stopped') 'ok'"
 	].join("; ");
